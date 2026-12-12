@@ -1,116 +1,150 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus, Ruler, Scale, ScanLine } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
+import type { FormEvent } from 'react'
+import { api, ApiError } from '../api/client'
+import type { Measurement, MeasurementInput } from '../api/contracts'
+import { queries } from '../api/queries'
+import { ModalForm } from '../components/ModalForm'
+import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
+import { Button, Field, Input, Segments, SelectField, Table } from '../components/ui'
+import { formatValue, isDate, localDate, recordDate, shiftDate } from '../utils/format'
+import { mobileMedia, useMedia } from '../utils/useMedia'
+import { useSave } from '../utils/useSave'
+import { fieldErrors, numberError, numberFrom } from '../utils/validation'
 
-import { createBodyMetric, listBodyMetrics } from "@/api/bodyMetricsApi";
-import { ApiError } from "@/api/httpClient";
-import { ChartPanel } from "@/components/ChartPanel";
-import { ErrorState } from "@/components/ErrorState";
-import { LoadingState } from "@/components/LoadingState";
-import { PageHeader } from "@/components/PageHeader";
-import { BodyMetricChart } from "@/features/bodyMetrics/components/BodyMetricChart";
-import { BodyMetricForm } from "@/features/bodyMetrics/components/BodyMetricForm";
-import { BodyMetricHistory } from "@/features/bodyMetrics/components/BodyMetricHistory";
-import type { BodyMetric, BodyMetricRequest } from "@/types/bodyMetric";
-import { formatDateInputValue } from "@/utils/dates";
-import { formatMetricValue } from "@/utils/formatters";
+const TrendChart = lazy(() => import('../components/TrendChart'))
 
-export function MeasurementsPage() {
-  const [metrics, setMetrics] = useState<BodyMetric[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string>();
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+const metrics = ['Weight', 'Waist', 'Body fat'] as const
+const definitions = {
+  Weight: { field: 'weightKg', unit: 'kg', icon: Scale },
+  Waist: { field: 'waistCm', unit: 'cm', icon: Ruler },
+  'Body fat': { field: 'bodyFatPercentage', unit: '%', icon: ScanLine },
+} as const
+const ranges = [{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'all', label: 'All time' }]
+const weightLimits = { min: 0.01, max: 9999.99, decimals: 2 }
 
-  useEffect(() => {
-    async function loadInitialMetrics() {
-      try {
-        setMetrics(await listBodyMetrics());
-      } catch (loadError) {
-        setError(loadError instanceof Error ? loadError.message : "Unable to load measurements.");
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    void loadInitialMetrics();
-  }, []);
-
-  async function handleCreateMetric(request: BodyMetricRequest): Promise<boolean> {
-    setIsSubmitting(true);
-    setFormError(undefined);
-    setFieldErrors({});
-
-    try {
-      const createdMetric = await createBodyMetric(request);
-      setMetrics((current) =>
-        [createdMetric, ...current].sort((left, right) => right.date.localeCompare(left.date)),
-      );
-      return true;
-    } catch (submitError) {
-      if (submitError instanceof ApiError) {
-        setFormError(submitError.message);
-        setFieldErrors(submitError.fieldErrors);
-        return false;
-      }
-
-      setFormError(submitError instanceof Error ? submitError.message : "Unable to save measurement.");
-      return false;
-    } finally {
-      setIsSubmitting(false);
-    }
+function MeasurementForm({ today, save }: { today: string; save: ReturnType<typeof useMeasurementSave> }) {
+  const [values, setValues] = useState({ date: today, weightKg: '', waistCm: '', bodyFatPercentage: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const pending = save.isPending
+  const update = (name: keyof typeof values, value: string) => {
+    setValues(current => ({ ...current, [name]: value }))
+    setErrors(current => ({ ...current, [name]: '' }))
+    if (save.isError) save.clear()
   }
 
-  const latestMetric = metrics[0] ?? null;
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const problems = fieldErrors({
+      date: !isDate(values.date) ? 'Enter a valid date.' : undefined,
+      weightKg: numberError(values.weightKg, { ...weightLimits, required: true }),
+      waistCm: numberError(values.waistCm, weightLimits),
+      bodyFatPercentage: numberError(values.bodyFatPercentage, { min: 0.01, max: 100, decimals: 2 }),
+    })
+    setErrors(problems)
+    if (Object.keys(problems).length) return
+    const payload: MeasurementInput = {
+      date: values.date,
+      weightKg: Number(values.weightKg),
+      waistCm: numberFrom(values.waistCm),
+      bodyFatPercentage: numberFrom(values.bodyFatPercentage),
+    }
+    save.submit(payload)
+  }
 
-  return (
-    <main className="space-y-6">
-      <PageHeader
-        eyebrow="Measurements"
-        title="Body metrics"
-        description="Track body weight and optional waist or body-fat measurements. Missing values remain unreported rather than inferred."
-      />
-      {isLoading ? <LoadingState label="Loading measurements" /> : null}
-      {error ? <ErrorState message={error} /> : null}
-      {!isLoading && !error ? (
-        <>
-          <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
-            <BodyMetricForm
-              initialDate={formatDateInputValue(new Date())}
-              isSubmitting={isSubmitting}
-              fieldErrors={fieldErrors}
-              formError={formError}
-              onSubmit={handleCreateMetric}
-            />
-            <section className="panel p-6">
-              <h2 className="font-serif-display text-2xl font-medium text-[var(--ink)]">Latest measurement</h2>
-              <div className="mt-6 grid gap-4 md:grid-cols-3">
-                <div className="subtle-panel p-5">
-                  <p className="eyebrow">Weight</p>
-                  <p className="font-serif-display mt-3 text-2xl text-[var(--ink)]">
-                    {formatMetricValue(latestMetric?.weightKg ?? null, "kg")}
-                  </p>
-                </div>
-                <div className="subtle-panel p-5">
-                  <p className="eyebrow">Waist</p>
-                  <p className="font-serif-display mt-3 text-2xl text-[var(--ink)]">
-                    {formatMetricValue(latestMetric?.waistCm ?? null, "cm")}
-                  </p>
-                </div>
-                <div className="subtle-panel p-5">
-                  <p className="eyebrow">Body fat</p>
-                  <p className="font-serif-display mt-3 text-2xl text-[var(--ink)]">
-                    {formatMetricValue(latestMetric?.bodyFatPercentage ?? null, "%")}
-                  </p>
-                </div>
-              </div>
-            </section>
-          </div>
-          <ChartPanel title="Measurement trends" description="Each measurement uses its own scale and is plotted on its recorded date.">
-            <BodyMetricChart metrics={metrics} />
-          </ChartPanel>
-          <BodyMetricHistory metrics={metrics} />
-        </>
-      ) : null}
-    </main>
-  );
+  const serverErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
+  return <form className="form-stack" noValidate onSubmit={submit} aria-busy={pending}>
+    <Field label="Date" error={errors.date || serverErrors.date}>{props =>
+      <Input {...props} type="date" required value={values.date} disabled={pending} onChange={event => update('date', event.target.value)} />}
+    </Field>
+    <Field label="Weight (kg)" error={errors.weightKg || serverErrors.weightKg}>{props =>
+      <Input {...props} inputMode="decimal" required value={values.weightKg} disabled={pending} onChange={event => update('weightKg', event.target.value)} />}
+    </Field>
+    <Field label="Waist (cm)" hint="Optional" error={errors.waistCm || serverErrors.waistCm}>{props =>
+      <Input {...props} inputMode="decimal" value={values.waistCm} disabled={pending} onChange={event => update('waistCm', event.target.value)} />}
+    </Field>
+    <Field label="Body fat (%)" hint="Optional" error={errors.bodyFatPercentage || serverErrors.bodyFatPercentage}>{props =>
+      <Input {...props} inputMode="decimal" value={values.bodyFatPercentage} disabled={pending} onChange={event => update('bodyFatPercentage', event.target.value)} />}
+    </Field>
+    {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+    <div className="form-footer"><Button type="submit" variant="primary" disabled={pending}>{pending ? 'Saving…' : 'Save measurement'}</Button></div>
+  </form>
+}
+
+function useMeasurementSave(close: () => void) {
+  const cache = useQueryClient()
+  return useSave({
+    save: api.createMeasurement,
+    success: 'Measurement saved.',
+    onCommitted: () => {
+      void cache.invalidateQueries({ queryKey: ['measurements'] })
+      void cache.invalidateQueries({ queryKey: ['dashboard'] })
+      void cache.invalidateQueries({ queryKey: ['weekly'] })
+    },
+    onSaved: close,
+  })
+}
+
+function MeasurementTiles({ history }: { history: Measurement[] }) {
+  return <div className="measurement-tiles">
+    {metrics.map(metric => {
+      const { field, unit, icon: Icon } = definitions[metric]
+      const latest = history.find(item => item[field] != null)
+      return <section className="panel measure-tile" key={metric}>
+        <h2>{metric}</h2><Icon size={18} className="panel-icon" aria-hidden="true" />
+        <p className="measure-value">{formatValue(latest?.[field], unit)}</p>
+        {latest && <time className="muted small" dateTime={latest.date}>{recordDate(latest.date)}</time>}
+      </section>
+    })}
+  </div>
+}
+
+export function MeasurementsPage() {
+  const history = useQuery(queries.measurements())
+  const dashboard = useQuery(queries.dashboard())
+  const [metric, setMetric] = useState<typeof metrics[number]>('Weight')
+  const [range, setRange] = useState('30')
+  const [open, setOpen] = useState(false)
+  const mobile = useMedia(mobileMedia)
+  const today = dashboard.data?.today.date ?? localDate()
+  const save = useMeasurementSave(() => setOpen(false))
+  const all = history.data ?? []
+  const from = range === 'all' ? undefined : shiftDate(today, 1 - Number(range))
+  const displayed = from ? all.filter(item => item.date >= from && item.date <= today) : all
+  const points = [...displayed].reverse().map(item => ({ date: item.date, value: item[definitions[metric].field] }))
+
+  return <>
+    <PageHeader context="Body tracking" title="Measurements" description="Weight, waist and body fat over time."
+      action={<ModalForm mobile={mobile} open={open} onOpenChange={next => {
+        if (save.isPending) return
+        save.clear()
+        setOpen(next)
+      }} title="Add measurement" description="Weight is required. Add waist and body fat if you measured them."
+        trigger={<Button variant="primary"><Plus size={17} />Add measurement</Button>}>
+        <MeasurementForm today={today} save={save} />
+      </ModalForm>} />
+    {history.isPending ? <Loading label="Loading measurements" /> : history.isError
+      ? <ErrorState error={history.error} retry={() => void history.refetch()} />
+      : <div className="page-stack">
+        <MeasurementTiles history={all} />
+        <Panel title="Measurement trends" action={<Field label="Range">{props =>
+          <SelectField {...props} options={ranges} value={range} onChange={setRange} />}
+        </Field>}>
+          <Segments label="Measurement metric" value={metric} items={metrics} onChange={setMetric}>
+            <Suspense fallback={<Loading label="Loading chart" />}><TrendChart title={metric} unit={definitions[metric].unit} points={points}
+              from={from ?? points[0]?.date} to={from ? today : points.at(-1)?.date}
+              emptyAction={<Button onClick={() => setOpen(true)}>Add measurement</Button>} /></Suspense>
+          </Segments>
+        </Panel>
+        <Panel title="Measurement history">
+          {all.length ? <Table label="Measurement history"><thead><tr>
+            <th scope="col">Date</th><th scope="col">Weight (kg)</th><th scope="col">Waist (cm)</th><th scope="col">Body fat (%)</th>
+          </tr></thead><tbody>{all.map(item => <tr key={item.id}><th scope="row">{recordDate(item.date)}</th>
+            <td>{formatValue(item.weightKg)}</td><td>{formatValue(item.waistCm)}</td><td>{formatValue(item.bodyFatPercentage)}</td>
+          </tr>)}</tbody></Table>
+            : <Empty message="No measurements recorded yet." />}
+        </Panel>
+      </div>}
+  </>
 }
