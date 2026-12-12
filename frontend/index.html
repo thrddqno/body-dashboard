@@ -2,35 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Body Dashboard is a personal fitness tracking and analysis application."
-    />
-    <script>
-      (() => {
-        const storageKey = "body-dashboard-theme";
-        let theme;
-
-        try {
-          const storedTheme = localStorage.getItem(storageKey);
-          if (storedTheme === "light" || storedTheme === "dark") {
-            theme = storedTheme;
-          }
-        } catch {
-          // Storage can be unavailable in privacy-restricted browser contexts.
-        }
-
-        if (!theme) {
-          theme = window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light";
-        }
-
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.colorScheme = theme;
-      })();
-    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141311" />
     <title>Body Dashboard</title>
   </head>
   <body>

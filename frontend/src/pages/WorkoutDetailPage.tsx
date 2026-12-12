@@ -1,165 +1,81 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Pencil } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { api } from '../api/client'
+import type { Workout, WorkoutStatus } from '../api/contracts'
+import { statusOptions } from '../features/workout-status'
+import { queries } from '../api/queries'
+import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from '../components/shared'
+import { Button, Field, SelectField, Table } from '../components/ui'
+import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
+import { formatValue, fullDate, workoutType } from '../utils/format'
+import { useSave } from '../utils/useSave'
 
-import { ApiError } from "@/api/httpClient";
-import { ErrorState } from "@/components/ErrorState";
-import { LoadingState } from "@/components/LoadingState";
-import { WorkoutDetail } from "@/features/workouts/components/WorkoutDetail";
-import { WorkoutForm } from "@/features/workouts/components/WorkoutForm";
-import { getWorkout, updateWorkoutStatus, updateWorkout } from "@/api/workoutsApi";
-import type { Workout, WorkoutStatus, WorkoutRequest } from "@/types/workout";
+function WorkoutStatusPanel({ workout }: { workout: Workout }) {
+  const cache = useQueryClient()
+  const id = String(workout.id)
+  const [status, setStatus] = useState(workout.status)
+  const save = useSave({
+    save: (selected: WorkoutStatus) => api.updateStatus(id, selected),
+    success: 'Workout status updated.',
+    onCommitted: result => {
+      cache.setQueryData(queries.workout(id).queryKey, result)
+      void cache.invalidateQueries({ queryKey: ['workouts'] })
+      void cache.invalidateQueries({ queryKey: ['dashboard'] })
+      void cache.invalidateQueries({ queryKey: ['weekly'] })
+    },
+  })
+  return <Panel title="Session status" action={<Status status={workout.status} />}>
+    <form className="form-stack" onSubmit={event => { event.preventDefault(); save.submit(status) }}>
+      <Field label="Update status">{props => <SelectField {...props} options={statusOptions} value={status} disabled={save.isPending}
+        onChange={next => { setStatus(next as WorkoutStatus); if (save.isError) save.clear() }} />}</Field>
+      <Button type="submit" disabled={save.isPending || status === workout.status}>{save.isPending ? 'Updating…' : 'Update status'}</Button>
+      {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+    </form>
+    {workout.status === 'COMPLETED' && <p className="muted small completed-note">Completed workout details are read-only.</p>}
+  </Panel>
+}
+
+function WorkoutDetails({ workout }: { workout: Workout }) {
+  const [editing, setEditing] = useState(false)
+  const canEdit = workout.status !== 'COMPLETED'
+  return <>
+    <Link className="back-link" to="/workouts"><ArrowLeft size={16} />All workouts</Link>
+    <PageHeader context="Workout record" title={workoutType(workout.workoutType)}
+      description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
+      action={canEdit && !editing && <Button variant="primary" onClick={() => setEditing(true)}><Pencil size={16} />Edit workout</Button>} />
+    {editing && canEdit
+      ? <WorkoutEditor date={workout.date} plan={null} workout={workout} onCancel={() => setEditing(false)} />
+      : <div className="detail-grid">
+        <div className="page-stack">
+          {workout.exercises.length ? workout.exercises.map(exercise => <Panel key={exercise.id} title={exercise.exerciseName}>
+            {exercise.sets.length ? <Table label={`${exercise.exerciseName} sets`}><thead><tr>
+              <th scope="col">Set</th><th scope="col">Load (kg)</th><th scope="col">Reps</th><th scope="col">RIR</th><th scope="col">Set type</th>
+            </tr></thead><tbody>{exercise.sets.map(set => <tr key={set.id}>
+              <th scope="row">{set.setNumber}</th><td>{formatValue(set.weightKg)}</td><td>{formatValue(set.reps)}</td>
+              <td>{formatValue(set.rir)}</td><td>{set.warmup ? 'Warm-up' : 'Working'}</td>
+            </tr>)}</tbody></Table> : <Empty message="No sets were recorded for this exercise." />}
+          </Panel>) : <Panel title="Exercises"><Empty message="No exercises were recorded." /></Panel>}
+        </div>
+        <div className="page-stack">
+          <WorkoutStatusPanel key={workout.status} workout={workout} />
+          <Panel title="Session notes">
+            {workout.notes ? <p className="record-notes">{workout.notes}</p> : <Empty message="No notes recorded." />}
+          </Panel>
+        </div>
+      </div>}
+  </>
+}
 
 export function WorkoutDetailPage() {
-  const { id = "" } = useParams();
-  const [workout, setWorkout] = useState<Workout | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [statusError, setStatusError] = useState<string>();
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string>();
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadWorkout() {
-      setIsLoading(true);
-      setError(undefined);
-
-      try {
-        setWorkout(await getWorkout(id, controller.signal));
-      } catch (loadError) {
-        if (loadError instanceof Error && loadError.name === "AbortError") {
-          return;
-        }
-
-        setError(loadError instanceof Error ? loadError.message : "Unable to load workout.");
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
-      }
-    }
-
-    void loadWorkout();
-
-    return () => controller.abort();
-  }, [id]);
-
-  async function handleStatusChange(status: WorkoutStatus) {
-    setIsUpdatingStatus(true);
-    setStatusError(undefined);
-
-    try {
-      setWorkout(await updateWorkoutStatus(id, status));
-    } catch (updateError) {
-      setStatusError(updateError instanceof Error ? updateError.message : "Unable to update workout status.");
-    } finally {
-      setIsUpdatingStatus(false);
-    }
-  }
-
-  function startEdit() {
-    setIsEditing(true);
-    setFormError(undefined);
-    setFieldErrors({});
-  }
-
-  function cancelEdit() {
-    setIsEditing(false);
-    setFormError(undefined);
-    setFieldErrors({});
-  }
-
-  async function handleFormSubmit(request: WorkoutRequest) {
-    setIsSubmitting(true);
-    setFormError(undefined);
-    setFieldErrors({});
-
-    try {
-      const updated = await updateWorkout(id, request);
-      setWorkout(updated);
-      setIsEditing(false);
-      return true;
-    } catch (updateError) {
-      if (updateError instanceof ApiError) {
-        setFormError(updateError.message);
-        setFieldErrors(updateError.fieldErrors);
-        return false;
-      }
-
-      setFormError(updateError instanceof Error ? updateError.message : "Unable to update workout.");
-      return false;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  const canEdit = workout != null && workout.status !== "COMPLETED";
-
-  return (
-    <main className="space-y-6">
-      <Link to="/workouts" className="inline-flex items-center gap-2 text-sm font-bold text-[var(--green)] hover:underline">
-        <ArrowLeft aria-hidden="true" size={16} strokeWidth={2.5} />
-        Back to workouts
-      </Link>
-      {isLoading ? <LoadingState label="Loading workout" /> : null}
-      {error ? <ErrorState message={error} /> : null}
-      {!isLoading && !error && workout ? (
-        isEditing ? (
-          <div className="space-y-4">
-            <button type="button" onClick={cancelEdit} className="button-secondary">
-              Cancel edit
-            </button>
-            <WorkoutForm
-              initialDate={workout.date}
-              isSubmitting={isSubmitting}
-              fieldErrors={fieldErrors}
-              formError={formError}
-              onSubmit={handleFormSubmit}
-              initialWorkoutType={workout.workoutType}
-              initialStatus={workout.status}
-              initialNotes={workout.notes ?? undefined}
-              initialExercises={workout.exercises.map((exercise) => ({
-                key: String(exercise.id),
-                exerciseName: exercise.exerciseName,
-                sets: exercise.sets.map((set) => ({
-                  key: String(set.id),
-                  weightKg: String(set.weightKg),
-                  reps: String(set.reps),
-                  rir: set.rir != null ? String(set.rir) : "",
-                  warmup: set.warmup,
-                })),
-              }))}
-            />
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {canEdit ? (
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={startEdit}
-                  className="button-secondary"
-                >
-                  Edit workout
-                </button>
-              </div>
-            ) : (
-              <p className="text-sm text-[var(--muted)]">
-                Completed workouts cannot be edited.
-              </p>
-            )}
-            <WorkoutDetail
-              workout={workout}
-              isUpdatingStatus={isUpdatingStatus}
-              statusError={statusError}
-              onStatusChange={handleStatusChange}
-            />
-          </div>
-        )
-      ) : null}
-    </main>
-  );
+  const { id = '' } = useParams()
+  const valid = /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n
+  const workout = useQuery({ ...queries.workout(id), enabled: valid })
+  if (!valid || workout.data === null) return <NotFound title="Workout not found" message="This workout record could not be found." />
+  if (!workout.data) return <>
+    <PageHeader context="Workout record" title="Workout detail" />
+    {workout.isError ? <ErrorState error={workout.error} retry={() => void workout.refetch()} /> : <Loading label="Loading workout" />}
+  </>
+  return <WorkoutDetails key={id} workout={workout.data} />
 }

@@ -1,170 +1,164 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight, ClipboardList, Footprints, Utensils } from 'lucide-react'
+import { useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { api, ApiError } from '../api/client'
+import type { DailyLog, DailyLogInput, Energy } from '../api/contracts'
+import { queries } from '../api/queries'
+import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
+import { Badge, Button, Field, Input, SelectField } from '../components/ui'
+import { fullDate, isDate, localDate, shiftDate } from '../utils/format'
+import { useSave } from '../utils/useSave'
+import { fieldErrors, integerLimits, numberError, numberFrom } from '../utils/validation'
 
-import { ApiError } from "@/api/httpClient";
-import { getDailyLog, saveDailyLog } from "@/api/dailyLogsApi";
-import { ErrorState } from "@/components/ErrorState";
-import { LoadingState } from "@/components/LoadingState";
-import { PageHeader } from "@/components/PageHeader";
-import { DailyLogForm } from "@/features/dailyLogs/components/DailyLogForm";
-import type { DailyLogFormValues } from "@/features/dailyLogs/components/DailyLogForm";
-import type { DailyLogRequest } from "@/types/dailyLog";
-import { formatDateInputValue, isValidLocalDateString } from "@/utils/dates";
-import { parseOptionalInteger, trimmedStringOrNull } from "@/utils/forms";
-import { formatFullDateString, sleepHoursInputToMinutes, sleepMinutesToHoursInput } from "@/utils/formatters";
+const energyOptions = [
+  { value: 'none', label: 'Not recorded' }, { value: 'VERY_LOW', label: 'Very low' }, { value: 'LOW', label: 'Low' },
+  { value: 'AVERAGE', label: 'Average' }, { value: 'HIGH', label: 'High' }, { value: 'VERY_HIGH', label: 'Very high' },
+]
 
-const emptyValues: DailyLogFormValues = {
-  sleepHours: "",
-  steps: "",
-  energy: "",
-  painNotes: "",
-  recoveryNotes: "",
-  estimatedCalories: "",
-  estimatedProteinGrams: "",
-};
+import { sleepMinutes } from '../utils/sleep'
 
-function mapToRequest(values: DailyLogFormValues): DailyLogRequest {
+function initialValues(log: DailyLog | null) {
   return {
-    sleepMinutes: sleepHoursInputToMinutes(values.sleepHours),
-    steps: parseOptionalInteger(values.steps),
-    energy: values.energy || null,
-    painNotes: trimmedStringOrNull(values.painNotes),
-    recoveryNotes: trimmedStringOrNull(values.recoveryNotes),
-    estimatedCalories: parseOptionalInteger(values.estimatedCalories),
-    estimatedProteinGrams: parseOptionalInteger(values.estimatedProteinGrams),
-  };
+    sleepHours: log?.sleepMinutes == null ? '' : String(Number((log.sleepMinutes / 60).toFixed(2))),
+    steps: String(log?.steps ?? ''),
+    energy: log?.energy ?? 'none',
+    estimatedCalories: String(log?.estimatedCalories ?? ''),
+    estimatedProteinGrams: String(log?.estimatedProteinGrams ?? ''),
+    painNotes: log?.painNotes ?? '',
+    recoveryNotes: log?.recoveryNotes ?? '',
+  }
+}
+
+function useDailySave(date: string) {
+  const cache = useQueryClient()
+  return useSave({
+    save: (body: DailyLogInput) => api.saveDailyLog(date, body),
+    success: 'Daily log saved.',
+    onCommitted: result => {
+      cache.setQueryData(queries.dailyLog(date).queryKey, result)
+      void cache.invalidateQueries({ queryKey: ['daily-logs', 'range'] })
+      void cache.invalidateQueries({ queryKey: ['dashboard'] })
+      void cache.invalidateQueries({ queryKey: ['weekly'] })
+    },
+  })
+}
+
+function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeof useDailySave> }) {
+  const [sleepMode, setSleepMode] = useState('duration')
+  const [sleepStart, setSleepStart] = useState('')
+  const [sleepEnd, setSleepEnd] = useState('')
+  const timedMinutes = sleepMinutes(sleepStart, sleepEnd)
+  const [values, setValues] = useState(() => initialValues(log))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const form = useRef<HTMLFormElement>(null)
+  const pending = save.isPending
+  const server = save.error instanceof ApiError ? save.error.fieldErrors : {}
+
+  function update(name: keyof typeof values, value: string) {
+    setValues(current => ({ ...current, [name]: value }))
+    setErrors(current => ({ ...current, [name]: '' }))
+    if (save.isError) save.clear()
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const problems = fieldErrors({
+      sleepHours: sleepMode === 'times' ? (timedMinutes == null ? 'Enter different start and end times.' : undefined) : numberError(values.sleepHours, { min: 0, max: 24, decimals: 2 }),
+      steps: numberError(values.steps, integerLimits),
+      estimatedCalories: numberError(values.estimatedCalories, integerLimits),
+      estimatedProteinGrams: numberError(values.estimatedProteinGrams, integerLimits),
+      painNotes: values.painNotes.length > 4000 ? 'Use 4,000 characters or fewer.' : undefined,
+      recoveryNotes: values.recoveryNotes.length > 4000 ? 'Use 4,000 characters or fewer.' : undefined,
+    })
+    setErrors(problems)
+    if (Object.keys(problems).length) {
+      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      return
+    }
+    const hours = numberFrom(values.sleepHours)
+    save.submit({
+      sleepMinutes: sleepMode === 'times' ? timedMinutes : hours == null ? null : Math.round(hours * 60),
+      steps: numberFrom(values.steps),
+      energy: values.energy === 'none' ? null : values.energy as Energy,
+      estimatedCalories: numberFrom(values.estimatedCalories),
+      estimatedProteinGrams: numberFrom(values.estimatedProteinGrams),
+      painNotes: values.painNotes.trim() || null,
+      recoveryNotes: values.recoveryNotes.trim() || null,
+    })
+  }
+
+  return <form id="daily-log-form" ref={form} noValidate onSubmit={submit} aria-busy={pending}>
+    <p className="muted form-intro" id="daily-save-note">Saving replaces the whole record for this date. Blank fields are saved as unrecorded.</p>
+    <div className="daily-grid">
+      <fieldset className="panel daily-group" disabled={pending} aria-labelledby="daily-sleep">
+        <h2 id="daily-sleep"><Footprints size={18} aria-hidden="true" />Sleep and activity</h2>
+        <Field label="Sleep entry">{props => <SelectField {...props} options={[
+          { value: 'duration', label: 'Duration' }, { value: 'times', label: 'Start and end times' },
+        ]} value={sleepMode} onChange={setSleepMode} />}</Field>
+        {sleepMode === 'times' ? <>
+          <Field label="Sleep start">{props => <Input {...props} type="time" value={sleepStart} onChange={event => setSleepStart(event.target.value)} />}</Field>
+          <Field label="Sleep end">{props => <Input {...props} type="time" value={sleepEnd} onChange={event => setSleepEnd(event.target.value)} />}</Field>
+          <p className="muted small">This entry uses the wake date. Only duration is saved.</p>
+          {timedMinutes != null && <p role="status">{Math.floor(timedMinutes / 60)} h {timedMinutes % 60} min</p>}
+          {errors.sleepHours && <p role="alert" className="field-error">{errors.sleepHours}</p>}
+        </> : <Field label="Sleep (hours)" error={errors.sleepHours || server.sleepMinutes}>{props =>
+          <Input {...props} inputMode="decimal" value={values.sleepHours} onChange={event => update('sleepHours', event.target.value)} />}
+        </Field>
+        }
+        <Field label="Steps" error={errors.steps || server.steps}>{props =>
+          <Input {...props} inputMode="numeric" value={values.steps} onChange={event => update('steps', event.target.value)} />}
+        </Field>
+        <Field label="Energy" error={server.energy}>{props =>
+          <SelectField {...props} disabled={pending} options={energyOptions} value={values.energy} onChange={value => update('energy', value)} />}
+        </Field>
+      </fieldset>
+      <fieldset className="panel daily-group" disabled={pending} aria-labelledby="daily-nutrition">
+        <h2 id="daily-nutrition"><Utensils size={18} aria-hidden="true" />Nutrition</h2>
+        <Field label="Estimated calories (kcal)" error={errors.estimatedCalories || server.estimatedCalories}>{props =>
+          <Input {...props} inputMode="numeric" value={values.estimatedCalories} onChange={event => update('estimatedCalories', event.target.value)} />}
+        </Field>
+        <Field label="Estimated protein (g)" error={errors.estimatedProteinGrams || server.estimatedProteinGrams}>{props =>
+          <Input {...props} inputMode="numeric" value={values.estimatedProteinGrams} onChange={event => update('estimatedProteinGrams', event.target.value)} />}
+        </Field>
+      </fieldset>
+      <fieldset className="panel daily-group" disabled={pending} aria-labelledby="daily-recovery">
+        <h2 id="daily-recovery"><ClipboardList size={18} aria-hidden="true" />Recovery</h2>
+        <Field label="Pain or soreness" error={errors.painNotes || server.painNotes}>{props =>
+          <textarea {...props} className="control" rows={3} value={values.painNotes} onChange={event => update('painNotes', event.target.value)} />}
+        </Field>
+        <Field label="Recovery notes" error={errors.recoveryNotes || server.recoveryNotes}>{props =>
+          <textarea {...props} className="control" rows={3} value={values.recoveryNotes} onChange={event => update('recoveryNotes', event.target.value)} />}
+        </Field>
+      </fieldset>
+    </div>
+    {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+  </form>
+}
+
+function Day({ date }: { date: string }) {
+  const log = useQuery(queries.dailyLog(date))
+  const save = useDailySave(date)
+  return <>
+    <PageHeader context="Daily log" title={fullDate(date)} description={<div className="date-navigation">
+      <Button asChild className="icon-button"><Link to={`/daily-log/${shiftDate(date, -1)}`} aria-label="Previous day"><ChevronLeft size={18} /></Link></Button>
+      <Button asChild className="icon-button"><Link to={`/daily-log/${shiftDate(date, 1)}`} aria-label="Next day"><ChevronRight size={18} /></Link></Button>
+      <Button asChild><Link to="/daily-log">Today</Link></Button>
+      {log.isSuccess && <Badge tone={log.data ? 'success' : 'neutral'}>{log.data ? 'Entry recorded' : 'No entry'}</Badge>}
+    </div>} action={<Button form="daily-log-form" type="submit" variant="primary" disabled={!log.isSuccess || save.isPending} aria-describedby="daily-save-note">
+      {save.isPending ? 'Saving…' : 'Save daily log'}
+    </Button>} />
+    {log.isPending ? <Loading label="Loading daily log" /> : log.isError
+      ? <ErrorState error={log.error} retry={() => void log.refetch()} /> : <DailyForm log={log.data} save={save} />}
+  </>
 }
 
 export function DailyLogPage() {
-  const navigate = useNavigate();
-  const { date } = useParams();
-  const selectedDate = date ?? formatDateInputValue(new Date());
-  const isSelectedDateValid = isValidLocalDateString(selectedDate);
-  const selectedDateRef = useRef(selectedDate);
-
-  const [values, setValues] = useState<DailyLogFormValues>(emptyValues);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string>();
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [saveMessage, setSaveMessage] = useState<string>();
-
-  useEffect(() => {
-    selectedDateRef.current = selectedDate;
-  }, [selectedDate]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadDailyLog() {
-      setIsLoading(true);
-      setError(undefined);
-      setFormError(undefined);
-      setFieldErrors({});
-      setSaveMessage(undefined);
-
-      if (!isSelectedDateValid) {
-        setError("Choose a valid date in YYYY-MM-DD format.");
-        setIsLoading(false);
-        return;
-      }
-
-      try {
-        const dailyLog = await getDailyLog(selectedDate, controller.signal);
-        setValues({
-          sleepHours: sleepMinutesToHoursInput(dailyLog.sleepMinutes),
-          steps: dailyLog.steps?.toString() ?? "",
-          energy: dailyLog.energy ?? "",
-          painNotes: dailyLog.painNotes ?? "",
-          recoveryNotes: dailyLog.recoveryNotes ?? "",
-          estimatedCalories: dailyLog.estimatedCalories?.toString() ?? "",
-          estimatedProteinGrams: dailyLog.estimatedProteinGrams?.toString() ?? "",
-        });
-      } catch (loadError) {
-        if (loadError instanceof Error && loadError.name === "AbortError") {
-          return;
-        }
-
-        if (loadError instanceof ApiError && loadError.status === 404) {
-          setValues(emptyValues);
-        } else {
-          setError(loadError instanceof Error ? loadError.message : "Unable to load daily log.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
-      }
-    }
-
-    void loadDailyLog();
-
-    return () => controller.abort();
-  }, [isSelectedDateValid, selectedDate]);
-
-  async function handleSubmit() {
-    const submittedDate = selectedDate;
-    setIsSubmitting(true);
-    setFormError(undefined);
-    setFieldErrors({});
-    setSaveMessage(undefined);
-
-    try {
-      const saved = await saveDailyLog(selectedDate, mapToRequest(values));
-      if (selectedDateRef.current !== submittedDate) return;
-      setValues({
-        sleepHours: sleepMinutesToHoursInput(saved.sleepMinutes),
-        steps: saved.steps?.toString() ?? "",
-        energy: saved.energy ?? "",
-        painNotes: saved.painNotes ?? "",
-        recoveryNotes: saved.recoveryNotes ?? "",
-        estimatedCalories: saved.estimatedCalories?.toString() ?? "",
-        estimatedProteinGrams: saved.estimatedProteinGrams?.toString() ?? "",
-      });
-      setSaveMessage("Daily log saved.");
-    } catch (submitError) {
-      if (submitError instanceof ApiError) {
-        setFormError(submitError.message);
-        setFieldErrors(submitError.fieldErrors);
-      } else {
-        setFormError(submitError instanceof Error ? submitError.message : "Unable to save daily log.");
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <main className="space-y-6">
-      <PageHeader
-        eyebrow="Daily log"
-        title={isSelectedDateValid ? formatFullDateString(selectedDate) : "Invalid date"}
-        description="Record sleep, steps, energy, recovery notes, calories, and protein for a specific date."
-        actions={
-          <input
-            type="date"
-            value={isSelectedDateValid ? selectedDate : ""}
-            onChange={(event) => navigate(`/daily-log/${event.target.value}`)}
-            disabled={isSubmitting}
-            aria-label="Daily log date"
-            className="form-control min-w-44 text-sm"
-          />
-        }
-      />
-      {isLoading ? <LoadingState label="Loading daily log" /> : null}
-      {error ? <ErrorState message={error} /> : null}
-      {!isLoading && !error ? (
-        <>
-          {saveMessage ? <div aria-live="polite" className="rounded-[8px] border border-[var(--low-line)] bg-[var(--low-bg)] px-4 py-3 text-sm text-[var(--green)]">{saveMessage}</div> : null}
-          <DailyLogForm
-            values={values}
-            isSubmitting={isSubmitting}
-            fieldErrors={fieldErrors}
-            formError={formError}
-            onChange={setValues}
-            onSubmit={handleSubmit}
-          />
-        </>
-      ) : null}
-    </main>
-  );
+  const { date } = useParams()
+  const dashboard = useQuery({ ...queries.dashboard(), enabled: !date })
+  if (date && !isDate(date)) return <NotFound title="Date not found" message="Choose a valid daily log date." />
+  if (!date && dashboard.isPending) return <><PageHeader context="Recovery" title="Daily log" /><Loading label="Loading date" /></>
+  const selected = date ?? dashboard.data?.today.date ?? localDate()
+  return <Day key={selected} date={selected} />
 }

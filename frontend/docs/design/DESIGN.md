@@ -1,0 +1,125 @@
+# Body Dashboard design guide
+
+## Colors
+
+The journal uses warm paper in light mode and charcoal in dark mode. The first visit follows the operating-system theme. The theme button stores an explicit preference when used. CSS custom properties in [index.css](../../src/index.css) own the palette and map into Tailwind through `@theme inline`.
+
+| Token | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `canvas` | `#f4f0e9` | `#141311` | Page canvas and field interiors |
+| `surface` | `#fcf9f3` | `#1d1b18` | Panels and navigation |
+| `surface-raised` | `#eee8de` | `#262320` | Neutral chips and hover surfaces |
+| `line` | `#dfd6c9` | `#38342e` | Dividers and panel outlines |
+| `control-line` | `#8e7f71` | `#81766a` | Control and overlay boundaries |
+| `ink` | `#251f1a` | `#f1ece3` | Primary text |
+| `muted` | `#65594d` | `#afa79a` | Labels, metadata and secondary text |
+| `accent` | `#8b442a` | `#e0925f` | Primary action, focus, selection and key emphasis |
+| `accent-hover` | `#70311d` | `#efaa7c` | Primary hover |
+| `on-accent` | `#fff9ee` | `#1a1511` | Text on filled copper |
+| `accent-soft` | `#f2e0d3` | `#39291f` | Selected controls and AI label |
+| `success` / `success-soft` | `#416448` / `#e7ede1` | `#a6be9e` / `#29332a` | Completed and recorded statuses |
+| `amber` / `amber-soft` | `#805216` / `#f4e7cc` | `#e4b971` / `#3b3020` | Missed sessions and error feedback |
+| `overlay` | `#1c140f99` | `#0a0908bc` | Modal scrim |
+
+Always label statuses in text. The focus ring uses copper and a 3px offset. Neutral borders provide hierarchy. Control borders use a separate higher-contrast token.
+
+## Type and spacing
+
+Use the system sans stack for controls, tables, and body text. Georgia is reserved for page titles, the main training title and headline body values. Text inherits tabular numerals. Page titles are 40–66px on desktop, 37–49px on mobile. Panel headings use 16px, prose 15px, controls and table text 13–15px, and secondary labels 11–12px. Limit prose to 70 characters per line and allow wrapping on names and notes.
+
+Space items on a 4px base with 8px, 12px, 16px, 20px, 24px and 36px steps. Use 12px panel radii, 7px control radii and 20px desktop grid gaps. Mobile grids use 14px gaps. Layout has no decorative motion. Disable movement in overlays and notifications for reduced-motion preferences.
+
+## Layout and navigation
+
+The desktop sidebar takes 208px at 1280px and 1440px and collapses to 72px. It keeps all five destinations visible while preserving the full vertical space for charts, tables and workout entry. Its collapsed mode makes room for wider tables. Quick actions opens from the sidebar or Ctrl/Cmd+K and takes users to destinations or today’s workout editor. Page headers start with context, followed by one title, an optional date or description and one main action. Today puts its primary action inside the date-specific training panel.
+
+The Today view uses a wide training column alongside a check-in and goals rail. Recent sessions and the latest AI observation sit side by side within the training column. Workout entry keeps the exercise list beside its set table. The daily log uses three columns for the three field groups. Measurements stack the chart and history below the three latest-value tiles.
+
+At 767px and below, the shell uses fixed bottom tabs and a small header with the theme control. Panels stack, and Today moves its daily check-in near the session. The exercise picker compacts into a labeled select, and the workout save bar sticks above the tab bar. Tables constrain overflow to their own scroll container. Dialogs restore focus to their trigger and the phone sheet sits above the tab bar.
+
+## Shared components and forms
+
+`PageHeader`, `Panel`, `Loading`, `Empty`, `ErrorState` and `NotFound` set the page rhythm. The `ui.tsx` controls use locally maintained shadcn/ui composition patterns with Radix, native form elements and semantic CSS. This includes buttons, inputs, labels, selects, segmented tabs, collapsibles, tooltips, badges, skeleton loading and tables. The measurement flow shares one form between a Radix dialog and a Vaul drawer.
+
+Every input has a visible label or column header and an accessible name. Errors sit by the field and attach through `aria-describedby`. Workout set inputs expose decimal or numeric keyboards. Tab follows the table cells, and Enter moves to the next entry cell. Set editing stays inline. Mobile set controls and primary actions are at least 44px tall. Empty optional fields submit as null. Actual zero values remain visible. Writes retain their payload for explicit retry and notify through Sonner. Inline retry remains within the form or focus-trapped overlay. Toasts announce updates without interrupting form input. Alt+T moves focus into the toast actions. Tab stays within the focused notification list and Escape dismisses it and returns focus.
+
+## Charts and coaching
+
+Charts draw one metric at a time. They show a date range, units, a brief summary and an expandable data table. A missing day is a gap in the weekly plot. Recharts animating lines and tooltips are disabled. Sleep minutes convert to hours solely for display and entry. No aggregates are computed for charts in React. The calorie reference line uses the backend target.
+
+The AI analysis page labels the backend snapshot **Recorded facts** and displays it on a neutral panel. AI interpretations, strengths, concerns, recommendations and summary display separately in a copper-bordered **AI observations** panel. The timestamp identifies the saved analysis. Backend data gaps appear with the snapshot. AI Markdown supports basic text formatting without rendering embedded HTML, remote images or hyperlinks.
+
+## Library choices
+
+- **Added TanStack Query** for signal cancellation, cached reads, targeted invalidation and limited query retries. Mutations retry only on user action. [TanStack Query documentation](https://tanstack.com/query/latest/docs/framework/react/guides/mutations)
+- **Added Radix UI** as the single primitive foundation. The shadcn/ui component pattern keeps source local and lets the app own styles and focus treatment. [shadcn/ui for Vite](https://ui.shadcn.com/docs/installation/vite) · [Radix Primitives](https://www.radix-ui.com/primitives/docs/overview/getting-started)
+- **Added Sonner** for save messages and actionable request failures. [Sonner toast API](https://sonner.emilkowal.ski/toast)
+- **Added Vaul** for the mobile measurement sheet. Desktop uses Radix Dialog. [Vaul drawer API](https://vaul.emilkowal.ski/api)
+- **Added cmdk** for the optional desktop command palette. The menu uses the same Radix dialog foundation. [cmdk documentation](https://github.com/dip/cmdk#use)
+- **Kept React, React Router, Vite, Tailwind CSS, Recharts, Lucide, React Markdown and Vitest**. The rebuild no longer needs `html-to-image`. Same-major security updates refreshed the existing lockfile. [Recharts LineChart](https://recharts.github.io/en-US/api/LineChart/)
+- **Skipped Base UI and NumberFlow**. Radix supplies the primitive layer. Stable headline values support quick reading and avoid motion on data changes. Beautiful UI, RareUI, Magic UI, Aceternity UI and 21st.dev were considered as references. No catalog package is installed.
+
+## REST coverage and known gaps
+
+See the [endpoint inventory](../IMPLEMENTATION_PLAN.md) for exact request and response shapes.
+
+- Workout history and details have set records but no volume field. The history shows **Unavailable**. Previous per-exercise numbers come from the latest prior completed workout with matching exercise records.
+- Measurement endpoints return individual records. They do not return per-measurement deltas. The latest body value for each tile uses its actual measurement date, including when the newest weigh-in omitted that field. The weekly weight change is available separately in the analytics response.
+- The schedule has no weekly REST listing or historical version. Today fetches seven date plans. The week strip can mark a past scheduled session with no record as **Missed**. The weekly counts and adherence follow recorded workout statuses from the backend. Thus the strip can show a schedule miss without a matching recorded miss in the summary or history.
+- The workout page API lacks status and type filter parameters. Unfiltered history uses its zero-based server pages. Filtered history uses the existing all-workouts read and paginates the matching records in the browser.
+- Completed workout details cannot be edited using `PUT`. Status updates have their own `PATCH` endpoint. The backend preserves status on a detail edit.
+- The service has no idempotency key for workout creation. Automatic write retries are disabled. If the connection drops after submission, history can confirm whether the record arrived before a manual retry.
+
+## Verification commands
+
+Run `npm run test:run`, `npm run lint`, `npm run typecheck` and `npm run build` in `frontend`. To repeat browser coverage, run `npm run preview -- --host 127.0.0.1 --port 4179 --strictPort` and run the smoke test with Python Playwright.
+
+```sh
+python -m playwright install chromium
+python tests/browser_smoke.py
+```
+
+All API calls in the smoke test are intercepted. The test accepts `BODY_DASHBOARD_TEST_URL` for a different preview address, `BODY_DASHBOARD_TEST_CHROMIUM` for a system executable, `BODY_DASHBOARD_TEST_SCREENSHOTS` for screenshot output, and `BODY_DASHBOARD_TEST_AXE` for the path to an optional axe-core browser script.
+
+## Sleep time helper and Today navigation
+
+Daily log offers Duration or Start and end times. The selected date is the wake date.
+Earlier end times cross midnight. Only elapsed minutes are saved. Reopening an entry
+uses its saved duration. Native time inputs provide phone clock controls. Today links
+to the default daily log and retains an already-open day's form when its date matches.
+
+## Downloadable session guide
+
+Today places an outlined Download guide beside Start workout, with 44px controls
+and a full-width stacked layout on narrow phones. Preparing disables duplicate clicks.
+Sonner reports completion and offers Retry after failure.
+
+The jsPDF exporter loads on demand. It uses selectable text on 324 × 576 pt warm
+light pages, with copper accents, a cover listing exercise order, and individual
+exercise pages. Long content uses continuation pages. Each page has session, date
+and page count. Set prescriptions preserve ranges. Plan blocks contain available
+API reps, RIR, rest and notes. Training plans provide no load or previous-session values.
+
+Typed guidance lives in features/session-guide/exerciseGuidance.ts, keyed by
+normalized name, with muscles, setup, steps, avoid and optional image.
+Unknown exercises display No guidance available yet.
+
+Add owned images as public/exercises/<exercise-slug>.webp, .png or .jpg.
+Use lowercase hyphen-separated names, a 4:3 aspect ratio and files under 150 KB.
+Images are embedded at build time and require a rebuild after additions.
+Missing images have no reserved slot. The PDF uses built-in Helvetica.
+jsPDF supplies direct browser PDF drawing. pdf-lib adds document editing capabilities,
+and React PDF adds a layout renderer. Direct drawing fits this small fixed-page export.
+
+### Supplied PDF visual reference
+
+The downloaded guide now follows the supplied todays-session-upper-b-guide.pdf:
+a full copper cover band, large title, numbered order rows with right-aligned
+set prescriptions, muscle pills, set badges, paired START/END photos, and marked
+instruction lists. The export palette follows this reference independently of
+the app theme. Guidance text and photos were extracted from the user-supplied
+reference. Its photo attribution is free-exercise-db, public domain, Unlicense.
+
+Guidance entries may include image, endImage and photoLabel. The paired assets
+use <exercise-slug>-start.jpg and <exercise-slug>-end.jpg. They remain embedded
+in the lazy export bundle so guide generation needs no image requests.

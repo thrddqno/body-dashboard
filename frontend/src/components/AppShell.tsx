@@ -1,86 +1,99 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Activity, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { Tooltip } from 'radix-ui'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Button, Hint } from './ui'
+import { destinations } from './navigation'
+import { QuickActions } from './QuickActions'
+import { Notifications } from './Notifications'
+import { mobileMedia, useMedia } from '../utils/useMedia'
 
-import { ThemeToggle } from "@/components/ThemeToggle";
 
-const navigationItems = [
-  { to: "/", label: "Dashboard", end: true },
-  { to: "/measurements", label: "Measurements" },
-  { to: "/workouts", label: "Workouts" },
-  { to: "/daily-log", label: "Daily log" },
-  { to: "/analysis", label: "AI analysis" },
-];
+type Theme = 'light' | 'dark'
+
+function readTheme(): Theme | null {
+  const value = localStorage.getItem('body-dashboard-theme')
+  return value === 'light' || value === 'dark' ? value : null
+}
 
 export function AppShell() {
-  return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-20 h-[68px] border-b border-[var(--line)] bg-[var(--header-bg)] backdrop-blur-md">
-        <div className="shell mx-auto flex h-full w-full max-w-[1180px] items-center justify-between gap-5 px-5">
-          <NavLink to="/" className="flex shrink-0 items-center gap-3 text-[var(--ink)] no-underline">
-            <span className="font-serif-display flex h-[34px] w-[34px] items-center justify-center rounded-[8px] bg-[var(--green-surface)] text-xl text-[var(--lime)]">
-              M
-            </span>
-            <span>
-              <span className="block text-[11px] font-black uppercase leading-none text-[var(--green)]">Move Free</span>
-              <span className="mobile-optional mt-1 block text-xs text-[var(--muted)]">Body Dashboard</span>
-            </span>
-          </NavLink>
-          <nav aria-label="Primary" className="hidden min-[700px]:block">
-            <ul className="flex min-w-max gap-1">
-              {navigationItems.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      `nav-link px-3 py-2 ${
-                        isActive
-                          ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-copy)]"
-                          : "text-[var(--muted)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--green)]"
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="flex shrink-0 items-center gap-2">
-            <ThemeToggle />
-            <details className="relative min-[700px]:hidden">
-              <summary className="button-secondary cursor-pointer list-none">Menu</summary>
-              <nav aria-label="Primary mobile" className="absolute right-0 top-11 w-48 rounded-[8px] border border-[var(--control-border)] bg-[var(--card)] p-2 shadow-[var(--surface-shadow)]">
-                <ul className="space-y-1">
-                  {navigationItems.map((item) => (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        end={item.end}
-                        className={({ isActive }) =>
-                          `nav-link w-full justify-start px-3 py-2 ${
-                            isActive
-                              ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-copy)]"
-                              : "text-[var(--muted)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--green)]"
-                          }`
-                        }
-                      >
-                        {item.label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            </details>
-            <span className="mobile-optional flex shrink-0 items-center gap-2 text-[11px] font-bold uppercase text-[var(--muted)]">
-              <span className="h-2 w-2 rounded-full bg-[#54a876] ring-4 ring-[var(--live-ring)]" />
-              Dashboard
-            </span>
-          </div>
-        </div>
+  const mobile = useMedia(mobileMedia)
+  const [preference, setPreference] = useState(readTheme)
+  const systemDark = useMedia('(prefers-color-scheme: dark)')
+  const theme = preference ?? (systemDark ? 'dark' : 'light')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('body-dashboard-sidebar') === 'collapsed')
+  const { pathname } = useLocation()
+  const lastPath = useRef(pathname)
+  const main = useRef<HTMLElement>(null)
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    const canvas = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas)
+  }, [theme])
+
+  useEffect(() => {
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [pathname])
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    localStorage.setItem('body-dashboard-theme', next)
+    setPreference(next)
+  }
+
+  function toggleSidebar() {
+    localStorage.setItem('body-dashboard-sidebar', collapsed ? 'expanded' : 'collapsed')
+    setCollapsed(!collapsed)
+  }
+
+  const ThemeIcon = theme === 'dark' ? Sun : Moon
+  const SidebarIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+  const switchLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+  const themeButton = <Button variant="ghost" className="theme-button" onClick={toggleTheme} aria-label={switchLabel}>
+    <ThemeIcon size={18} aria-hidden="true" /><span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+  </Button>
+
+  return <Tooltip.Provider delayDuration={350}>
+    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <header className="shell-header">
+        <Link to="/" className="brand" aria-label="Body Dashboard, Today">
+          <span className="brand-mark"><Activity size={22} aria-hidden="true" /></span>
+          <span className="brand-name">Body<br className="desktop-break" /> Dashboard</span>
+        </Link>
+        <div className="mobile-theme">{themeButton}</div>
       </header>
-      <div className="shell mx-auto w-full max-w-[1180px] px-5 pb-10 pt-8">
-        <Outlet />
-      </div>
+      <aside className="sidebar" aria-label="Workspace">
+        <nav aria-label="Main navigation">
+          {destinations.map(({ to, label, icon: Icon }) => {
+            const link = <NavLink to={to} end={to === '/'} aria-label={label}>
+              <Icon size={19} aria-hidden="true" /><span>{label}</span>
+            </NavLink>
+            return collapsed ? <Hint key={to} label={label}>{link}</Hint> : <div key={to}>{link}</div>
+          })}
+        </nav>
+        <div className="sidebar-tools">
+          {!mobile && <QuickActions collapsed={collapsed} />}
+          {collapsed ? <Hint label={switchLabel}>{themeButton}</Hint> : themeButton}
+          <Hint label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            <Button variant="ghost" className="theme-button" onClick={toggleSidebar}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+              <SidebarIcon size={18} aria-hidden="true" /><span>Collapse sidebar</span>
+            </Button>
+          </Hint>
+        </div>
+      </aside>
+      <main ref={main} id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
+      <nav className="mobile-nav" aria-label="Main navigation">
+        {destinations.map(({ to, label, short, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} aria-label={label}>
+          <Icon size={19} aria-hidden="true" /><span>{short}</span>
+        </NavLink>)}
+      </nav>
+      <Notifications theme={theme} mobile={mobile} />
     </div>
-  );
+  </Tooltip.Provider>
 }
