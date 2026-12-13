@@ -31,6 +31,11 @@ with sync_playwright() as p:
      link=card.get_by_role('link',name='Add measurement');expect(link).to_have_attribute('href','/measurements');link.focus();expect(link).to_be_focused()
      if state=='stale': expect(card.get_by_text('From a previous week',exact=True)).to_be_visible();expect(card.get_by_role('button',name='Regenerate')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if state=='populated':
+     for link in card.get_by_role('link').all():
+      target=link.get_attribute('href')
+      link.click();expect(page).to_have_url('http://127.0.0.1:4180'+target)
+      page.goto('http://127.0.0.1:4180');page.wait_for_load_state('networkidle')
     page.screenshot(path=str(out/f'{width}-{theme}-{state}.png'),full_page=True)
     if width==1440 and theme=='light' and state=='populated':
      with page.expect_download() as dl: page.get_by_role('button',name="Download today's session guide (PDF)").click()

@@ -43,3 +43,10 @@ it('flows long instructions and long exercise orders onto continuation pages', a
   const buffer = await renderToBuffer(<SessionGuide model={model} assets={bundled} />)
   expect((buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(13)
 }, 15000)
+
+it('generates with built-in fonts when custom fonts are unavailable', async () => {
+  const bundled = { regularFont: '', boldFont: '', images: {} }
+  const buffer = await renderToBuffer(<SessionGuide model={guideModel(plan)} assets={bundled} fallback />)
+  expect(buffer.toString('latin1')).toContain('/BaseFont /Helvetica')
+  expect(buffer.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(2)
+})
