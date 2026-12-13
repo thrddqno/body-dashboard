@@ -133,3 +133,20 @@ unknown gaps stay text. Recommendations and gaps have no API relationship.
 The summary clamps to two lines. States include skeleton, no-analysis generation,
 request retry, previous-week label and confirmed record-timestamp updates with
 Regenerate. Readiness and complete snapshot freshness metadata are unavailable.
+
+## Next up
+
+Next up replaces Latest AI observation. It leads the desktop right rail and follows
+the session on mobile. AI recommendations are numbered and separate from neutral
+recorded-gap actions. Buttons derive only from recognized backend gap messages;
+unknown gaps stay text. Recommendations and gaps have no API relationship.
+The summary clamps to two lines. States include skeleton, no-analysis generation,
+request retry, previous-week label and confirmed record-timestamp updates with
+Regenerate. Readiness and complete snapshot freshness metadata are unavailable.
+
+### Today data honesty
+
+Past planned training displays Missed, today displays Today, future plans display
+Planned, and rest displays Rest. These presentation labels never change records.
+Sleep and steps show Days logged unavailable because analytics has no sample counts.
+Analysis facts remain labeled as a saved snapshot, not current measurements.

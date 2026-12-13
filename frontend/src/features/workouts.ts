@@ -1,10 +1,10 @@
-import type { TrainingPlan, Workout } from '../api/contracts'
+import type { TrainingPlan, Workout, WorkoutSummary } from '../api/contracts'
 
-export function scheduledStatus(date: string, today: string, plan: TrainingPlan | null | undefined, records: Workout[]) {
+export function scheduledStatus(date: string, today: string, plan: TrainingPlan | null | undefined, records: WorkoutSummary[]) {
   const training = records.filter(record => record.workoutType !== 'REST')
   if (training.some(record => record.status === 'COMPLETED')) return 'Done'
   if (training.some(record => record.status === 'MISSED')) return 'Missed'
-  if (training.some(record => record.status === 'PLANNED')) return date === today ? 'Today' : 'Planned'
+  if (training.some(record => record.status === 'PLANNED')) return date < today ? 'Missed' : date === today ? 'Today' : 'Planned'
   if (plan?.workoutType === 'REST' || records.some(record => record.workoutType === 'REST')) return 'Rest'
   if (!plan) return 'No plan'
   if (date < today) return 'Missed'

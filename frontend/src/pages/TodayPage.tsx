@@ -119,8 +119,8 @@ function WeeklySummary({ weekly }: { weekly: ReturnType<typeof useWeekly> }) {
   const data = weekly.data
   const stats = data ? [
     ['Adherence', formatValue(data.training.adherencePercentage, '%')],
-    ['Average sleep', formatValue(data.recovery.averageSleepHours, 'h')],
-    ['Average steps', formatValue(data.recovery.averageSteps)],
+    ['Average sleep', formatValue(data.recovery.averageSleepHours, 'h') + ' · Days logged unavailable'],
+    ['Average steps', formatValue(data.recovery.averageSteps) + ' · Days logged unavailable'],
     ['Latest weight', formatValue(data.body.latestWeightKg, 'kg')],
     ['Weight change', formatChange(data.body.weightChangeKg, 'kg')],
   ] : []
@@ -196,7 +196,7 @@ function RecentSessions({ date }: { date: string }) {
   return <Panel title="Recent sessions" action={<TextLink to="/workouts">View all</TextLink>}>
     {recent.isPending ? <Loading compact label="Loading sessions" /> : recent.isError
       ? <ErrorState error={recent.error} retry={() => void recent.refetch()} />
-      : recent.data.workouts.length ? <WorkoutTable recent workouts={recent.data.workouts.slice(0, 5)} />
+      : recent.data.workouts.length ? <WorkoutTable recent today={date} workouts={recent.data.workouts.slice(0, 5)} />
         : <Empty message="No workouts recorded yet." action={<TextLink to={workoutLogUrl(date)}>Log a workout</TextLink>} />}
   </Panel>
 }
