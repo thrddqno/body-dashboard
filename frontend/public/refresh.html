@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Refresh Body Dashboard</title>
+  </head>
+  <body>
+    <p id="status" role="status">Clearing outdated app files...</p>
+    <script type="module">
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((registration) => registration.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((key) => caches.delete(key)));
+        }
+        // A unique URL also bypasses HTML cached before the server policy changed.
+        window.location.replace('/?refresh=' + Date.now());
+      } catch {
+        document.getElementById('status').textContent =
+          'Could not clear outdated app files. Clear cached files for localhost:5173 in your browser, then reopen Body Dashboard.';
+      }
+    </script>
+  </body>
+</html>

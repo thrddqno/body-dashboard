@@ -94,7 +94,8 @@ Today places an outlined Download guide beside Start workout, with 44px controls
 and a full-width stacked layout on narrow phones. Preparing disables duplicate clicks.
 Sonner reports completion and offers Retry after failure.
 
-The jsPDF exporter loads on demand. It uses selectable text on 324 × 576 pt warm
+The @react-pdf/renderer exporter loads on demand from the download button. It uses
+React PDF components and StyleSheet flex layouts, with selectable text on 324 × 576 pt warm
 light pages, with copper accents, a cover listing exercise order, and individual
 exercise pages. Long content uses continuation pages. Each page has session, date
 and page count. Set prescriptions preserve ranges. Plan blocks contain available
@@ -107,9 +108,14 @@ Unknown exercises display No guidance available yet.
 Add owned images as public/exercises/<exercise-slug>.webp, .png or .jpg.
 Use lowercase hyphen-separated names, a 4:3 aspect ratio and files under 150 KB.
 Images are embedded at build time and require a rebuild after additions.
-Missing images have no reserved slot. The PDF uses built-in Helvetica.
-jsPDF supplies direct browser PDF drawing. pdf-lib adds document editing capabilities,
-and React PDF adds a layout renderer. Direct drawing fits this small fixed-page export.
+Missing images have no reserved slot. Static Noto Sans Regular and Bold TTF fonts
+live under src/assets/fonts, with their OFL license in docs/licenses. Fonts and
+photos are inlined as data URLs in the lazy export bundle, so generation needs
+no external requests or runtime font URL loading. The renderer embeds font subsets
+and preserves selectable text. No HTML screenshots or canvas rasterization are used.
+Pagination wraps long content automatically, with fixed session/date/page footers.
+Keep line height off the Page style: inherited numeric line height can be repeatedly
+resolved during pagination and hide smaller footer text in the current renderer.
 
 ### Supplied PDF visual reference
 
@@ -123,6 +129,51 @@ reference. Its photo attribution is free-exercise-db, public domain, Unlicense.
 Guidance entries may include image, endImage and photoLabel. The paired assets
 use <exercise-slug>-start.jpg and <exercise-slug>-end.jpg. They remain embedded
 in the lazy export bundle so guide generation needs no image requests.
+
+### Real-photo exercise coverage
+
+PDFs use the typed exerciseImages registry for all 35 exercise labels found in
+stored training plans and workout history. Real start/end photos from
+https://github.com/yuhonas/free-exercise-db are bundled under
+public/exercises/photos with the source Unlicense in docs/licenses.
+
+Explicit aliases preserve equipment and attachment differences. Where an exact
+photo is unavailable, captions identify the reference variant. Wide cable rows
+use a narrower photographed grip. Hip Thrust Machine uses a barbell hip-thrust
+reference and says machine setup differs. Supported Split Squat uses a lunge
+stance reference and says stationary hand support is absent. The historical
+Incline Dumbbell Press (Machine) label uses a machine incline press reference.
+
+Photos preserve their aspect ratios and load with the PDF export module.
+The PDF layout follows the supplied guide. Static mappings never alter workout
+records or planned prescriptions. New names require an explicit photo mapping.
+
+## MCP connection page
+
+The MCP destination follows AI analysis in desktop navigation and mobile tabs.
+Its route is /integrations/mcp. The existing MCP transport is proxied at /mcp
+during development and Docker hosting.
+
+The page performs a temporary SDK initialization and tools/list discovery, then
+terminates the session. Available means the local server responded to that check.
+The page never invokes fitness tools. It distinguishes Read-only tools from Writes data tools using server annotations. Server name, version, tool descriptions and
+read-only annotations come from the handshake and discovery results. Connection
+errors offer a manual retry. Copy controls expose the same-origin server URL and
+assistant-specific setup snippets. Browser-style assistant tabs offer Codex,
+Claude Code, Claude Desktop, Cursor, VS Code / GitHub Copilot, and other MCP
+clients. These are setup instructions, not connected-client status. Existing
+configuration files must be merged rather than replaced. Claude Desktop uses
+an optional npx mcp-remote bridge and requires Node.js; it is not an app dependency.
+Each tab links to its setup documentation. Tabs have rounded top corners, a
+copper active edge, and an attached content panel. The tab strip scrolls within
+the card on narrow screens; it never widens the page. Existing Radix Tabs provide
+arrow-key, Home/End navigation and associated tab panels. Touch targets are at
+least 44px high. Hosted clients require a separately
+reachable endpoint.
+
+The official @modelcontextprotocol/sdk handles Streamable HTTP, SSE responses,
+session headers and cleanup. It loads with the route. MCP_ENABLED is enabled in
+the local ignored .env for this installation. Existing read-tool and REST contracts remain unchanged. New write tools reuse validated backend DTOs and services; localhost restrictions continue to apply.
 
 ## Next up
 

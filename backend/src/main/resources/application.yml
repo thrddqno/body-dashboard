@@ -9,7 +9,7 @@ spring:
         type: SYNC
         name: body-dashboard
         version: 0.0.1
-        instructions: Read-only access to Body Dashboard workouts, training plans, analytics, and stored analysis.
+        instructions: Read and write Body Dashboard records. Read existing records before replacements. Never automatically retry creates. Calculations remain backend-owned.
         capabilities:
           tool: true
           resource: false

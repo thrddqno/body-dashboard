@@ -32,7 +32,7 @@ class McpRegistrationTests {
 	private ServerTransportSecurityValidator securityValidator;
 
 	@Test
-	void registersOnlyExpectedReadTools() {
+	void registersExpectedTools() {
 		Set<String> names = mcpServer.listTools().stream().map(tool -> tool.name()).collect(Collectors.toSet());
 
 		assertThat(names).containsExactlyInAnyOrder(
@@ -40,7 +40,8 @@ class McpRegistrationTests {
 				"get_workout_by_date",
 				"get_weekly_workout_summary",
 				"get_training_plan",
-				"get_latest_analysis");
+				"get_latest_analysis", "create_workout", "update_workout", "update_workout_status",
+                "save_daily_log", "add_body_metric", "get_daily_logs", "get_body_metrics");
 	}
 
 	@Test

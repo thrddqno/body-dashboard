@@ -12,6 +12,7 @@ export const router = createBrowserRouter([{
     { path: 'measurements', lazy: async () => ({ Component: (await import('./pages/MeasurementsPage')).MeasurementsPage }) },
     { path: 'daily-log/:date?', lazy: async () => ({ Component: (await import('./pages/DailyLogPage')).DailyLogPage }) },
     { path: 'analysis', lazy: async () => ({ Component: (await import('./pages/AnalysisPage')).AnalysisPage }) },
+    { path: 'integrations/mcp', lazy: async () => ({ Component: (await import('./pages/McpPage')).McpPage }) },
     { path: '*', element: <NotFound /> },
   ],
 }])

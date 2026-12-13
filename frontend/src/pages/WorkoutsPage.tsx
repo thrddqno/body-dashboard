@@ -3,13 +3,14 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { statusOptions } from '../features/workout-status'
+import { legacyWorkoutTypes, workoutTypeOptions } from '../features/workout-types'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Field, Input, SelectField } from '../components/ui'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { workoutLogUrl } from '../features/workouts'
-import { fullDate, isDate, localDate, workoutType } from '../utils/format'
+import { fullDate, isDate, localDate } from '../utils/format'
 
 const pageSizes = [7, 15, 30].map(size => ({ value: String(size), label: String(size) }))
 const filters = [{ value: 'all', label: 'All statuses' }, ...statusOptions]
@@ -25,7 +26,7 @@ function History({ today }: { today: string }) {
   const result = filtered ? all : paginated
   const matches = all.data?.filter(workout =>
     (status === 'all' || workout.status === status) &&
-    `${workoutType(workout.workoutType)} ${workout.workoutType.replaceAll('_', ' ')}`.toLowerCase().includes(type.trim().toLowerCase().replaceAll('_', ' ')),
+    (!type || workout.workoutType === type),
   ) ?? []
   const workouts = filtered ? matches.slice(page * size, (page + 1) * size) : paginated.data?.workouts ?? []
   const total = filtered ? matches.length : paginated.data?.totalElements ?? 0
@@ -35,7 +36,13 @@ function History({ today }: { today: string }) {
       action={<Button asChild variant="primary"><Link to={workoutLogUrl(today)}><Plus size={17} />Log workout</Link></Button>} />
     <Panel title="Session history" subtitle="Logged volume is unavailable from the workout API.">
       <div className="history-filters">
-        <Field label="Workout type">{props => <Input {...props} type="search" value={type} onChange={event => { setPage(0); setType(event.target.value) }} />}</Field>
+        <Field label="Workout type">{props => <select {...props} className="control" value={type}
+          onChange={event => { setPage(0); setType(event.target.value) }}>
+          <option value="">All workout types</option>
+          {workoutTypeOptions([...legacyWorkoutTypes, type,
+            ...(all.data ?? paginated.data?.workouts ?? []).map(workout => workout.workoutType),
+          ]).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>}</Field>
         <Field label="Status">{props => <SelectField {...props} options={filters} value={status}
           onChange={value => { setPage(0); setStatus(value) }} />}</Field>
       </div>

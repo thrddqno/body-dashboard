@@ -1,12 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
 import Markdown from 'react-markdown'
-import { api } from '../api/client'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Badge, Button } from '../components/ui'
 import { timestamp } from '../utils/format'
-import { useSave } from '../utils/useSave'
+import { useGenerateAnalysis } from '../features/analysis/useGenerateAnalysis'
 
 const analysisSections = [
   ['Interpretation', 'interpretation'], ['Strengths', 'strengths'], ['Concerns', 'concerns'],
@@ -21,24 +20,14 @@ function AnalysisCopy({ children }: { children: string }) {
 
 export function AnalysisPage() {
   const analysis = useQuery(queries.analysis())
-  const cache = useQueryClient()
-  const save = useSave({
-    save: api.generateAnalysis,
-    success: 'Weekly analysis saved.',
-    onCommitted: result => {
-      void cache.cancelQueries({ queryKey: queries.analysis().queryKey })
-      cache.setQueryData(queries.analysis().queryKey, result)
-    },
-  })
+  const generation = useGenerateAnalysis()
   const result = analysis.data
   return <>
     <PageHeader context="Coaching" title="AI analysis" description={result &&
       <time dateTime={result.generatedAt}>Generated {timestamp(result.generatedAt)}</time>}
-      action={<Button variant="primary" onClick={() => save.submit(undefined)} disabled={save.isPending}>
-        <Sparkles size={16} aria-hidden="true" />{save.isPending ? 'Generating…' : 'Generate weekly analysis'}
+      action={<Button variant="primary" onClick={generation.generate} disabled={generation.isPending}>
+        <Sparkles size={16} aria-hidden="true" />{generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
       </Button>} />
-    {save.isError && <ErrorState error={save.error} retry={save.retry} />}
-    {save.isPending && <p className="muted analysis-pending" role="status">Generating a weekly analysis…</p>}
     {analysis.isPending ? <Loading label="Loading analysis" /> : analysis.isError
       ? <ErrorState error={analysis.error} retry={() => void analysis.refetch()} />
       : result ? <div className="analysis-grid">

@@ -13,6 +13,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@react-pdf/renderer": "^4.9.2",
     "@tanstack/react-query": "^5.108.7",
     "cmdk": "^1.1.1",
     "lucide-react": "^1.38.0",
@@ -23,8 +25,7 @@
     "react-router-dom": "^7.18.3",
     "recharts": "^3.10.1",
     "sonner": "^2.0.8",
-    "vaul": "^1.1.2",
-    "@react-pdf/renderer": "^4.9.2"
+    "vaul": "^1.1.2"
   },
   "devDependencies": {
     "@eslint/js": "latest",
