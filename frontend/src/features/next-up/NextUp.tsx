@@ -6,11 +6,18 @@ import { Badge, Button } from '../../components/ui'
 import { Empty, ErrorState, Loading, Panel, TextLink } from '../../components/shared'
 import { timestamp } from '../../utils/format'
 import { useGenerateAnalysis } from '../analysis/useGenerateAnalysis'
+import { workoutLogUrl } from '../workouts'
 import { analysisFreshness, gapAction } from './model'
 
 export function NextUp({ dashboard }: { dashboard: Dashboard }) {
   const analysis = useQuery(queries.analysis())
   const generation = useGenerateAnalysis()
+  const today = dashboard.today.date
+  const plan = useQuery(queries.plan(today))
+  const sessions = useQuery(queries.workouts({ from: today, to: today }))
+  const pendingSession = sessions.data?.find(record => record.workoutType !== 'REST' && record.status === 'PLANNED')
+  const completed = sessions.data?.some(record => record.workoutType !== 'REST' && record.status === 'COMPLETED')
+  const scheduled = sessions.isSuccess && plan.isSuccess && plan.data && plan.data.workoutType !== 'REST' && !completed
   const result = analysis.data
   const freshness = result && analysisFreshness(result, dashboard.today.date, [
     ...dashboard.body.recentMetrics,
@@ -39,6 +46,12 @@ export function NextUp({ dashboard }: { dashboard: Dashboard }) {
               <Button asChild variant={index === 0 ? 'primary' : 'secondary'}><Link to={action.to}>{action.label}</Link></Button>
             </div>)}
             {result.dataGaps.filter(fact => !gapAction(fact)).map((fact, index) => <p className="muted small" key={index}>Fact: {fact}</p>)}
+          </section>}
+          {scheduled && plan.data && <section className="next-up-facts" aria-label="Scheduled session">
+            <p className="muted small">Fact: {plan.data.title} is scheduled today.</p>
+            <Button asChild><Link to={pendingSession ? `/workouts/${pendingSession.id}` : workoutLogUrl(today, plan.data.workoutType)}>
+              {pendingSession ? 'View workout' : 'Start workout'}
+            </Link></Button>
           </section>}
           <p className="muted small">Freshness checks cover available recent records. Analysis readiness and complete snapshot metadata are unavailable.</p>
           <TextLink to="/analysis">See all {result.recommendations.length} recommendations</TextLink>
