@@ -38,6 +38,8 @@ it('flows long instructions and long exercise orders onto continuation pages', a
   const longPlan = { ...plan, exercises: Array.from({ length: 12 }, () => ({
     ...plan.exercises[0], name: 'Unknown exercise', notes: 'A long instruction '.repeat(100),
   })) }
-  const buffer = await renderToBuffer(<SessionGuide model={guideModel(longPlan)} assets={bundled} />)
+  const model = guideModel(longPlan)
+  model.exercises.forEach(exercise => { exercise.guidance = { muscles: [], setup: [], avoid: [], steps: ['Long form guidance '.repeat(100)] } })
+  const buffer = await renderToBuffer(<SessionGuide model={model} assets={bundled} />)
   expect((buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(13)
 }, 15000)

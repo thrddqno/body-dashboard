@@ -138,10 +138,7 @@ export function SessionGuide({ model, assets, fallback = false }: { model: Guide
         <Instructions title="DO IT" items={exercise.guidance.steps} kind="steps" />
         <Instructions title="AVOID" items={exercise.guidance.avoid} kind="avoid" />
       </> : <Text>No guidance available yet.</Text>}
-      {exercise.plan.length > 0 && <View style={styles.plan}>
-        <Text style={styles.sectionLabel} minPresenceAhead={25}>SESSION PLAN</Text>
-        {exercise.plan.map((item, itemIndex) => <Text key={itemIndex}>{item}</Text>)}
-      </View>}
+
     </Page>)}
   </Document>
 }
