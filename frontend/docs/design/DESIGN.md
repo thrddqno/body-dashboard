@@ -176,3 +176,38 @@ retry with Helvetica. Phone pages are 324 × 576 pt, always warm light, with a c
 cover, numbered order, progress segments, photos and form sections. Body copy is
 at least 11 pt. Overflow continues above reserved session/date/page footers.
 Photos are embedded, never hotlinked. Missing mappings reserve no image slot.
+
+## Next up
+
+Next up replaces Latest AI observation. It leads the desktop right rail and follows
+the session on mobile. AI recommendations are numbered and separate from neutral
+recorded-gap actions. Buttons derive only from recognized backend gap messages;
+unknown gaps stay text. Recommendations and gaps have no API relationship.
+The summary clamps to two lines. States include skeleton, no-analysis generation,
+request retry, previous-week label and confirmed record-timestamp updates with
+Regenerate. Readiness and complete snapshot freshness metadata are unavailable.
+
+### Today data honesty
+
+Past planned training displays Missed, today displays Today, future plans display
+Planned, and rest displays Rest. These presentation labels never change records.
+Sleep and steps show Days logged unavailable because analytics has no sample counts.
+Analysis facts remain labeled as a saved snapshot, not current measurements.
+
+### React PDF guide v2
+
+The click-loaded exporter uses @react-pdf/renderer with locally embedded static
+Noto Sans regular/bold TTFs and paired Free Exercise DB JPEGs. Font/render failures
+retry with Helvetica. Phone pages are 324 × 576 pt, always warm light, with a copper
+cover, numbered order, progress segments, photos and form sections. Body copy is
+at least 11 pt. Overflow continues above reserved session/date/page footers.
+Photos are embedded, never hotlinked. Missing mappings reserve no image slot.
+
+### Guidance resolution
+
+One typed guidance registry owns muscles, setup, steps and avoid. Canonical keys
+are spaced lowercase names. Resolution strips punctuation, expands DB, singularizes
+the last word and applies explicit aliases. It never merges equipment variants.
+The database-name fixture was checked against all 35 distinct names in stored
+training_plans and workout_exercises on 2026-12-13. No names remain unresolved.
+Guidance describes form; prescriptions remain in the separate session plan.

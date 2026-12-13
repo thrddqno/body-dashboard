@@ -1,6 +1,6 @@
-import { exerciseImages } from './exerciseImages'
 import type { TrainingPlan } from '../../api/contracts'
-import { exerciseGuidance, normalizeExercise } from './exerciseGuidance'
+import { exerciseImages } from './exerciseImages'
+import { findExerciseGuidance, normalizeExercise } from './exerciseGuidance'
 
 export function guideModel(plan: TrainingPlan) {
   if (plan.workoutType === 'REST' || !plan.exercises.length) throw new Error('No training session is available.')
@@ -13,7 +13,7 @@ export function guideModel(plan: TrainingPlan) {
       plan: [exercise.reps && `Reps: ${exercise.reps}`, exercise.rir && `RIR: ${exercise.rir}`,
         exercise.rest && `Rest: ${exercise.rest}`, exercise.notes].filter(Boolean) as string[],
       images: exerciseImages[normalizeExercise(exercise.name)] ?? null,
-      guidance: exerciseGuidance[normalizeExercise(exercise.name)] ?? null,
+      guidance: findExerciseGuidance(exercise.name),
     })),
   }
 }
