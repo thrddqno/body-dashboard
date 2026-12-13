@@ -44,6 +44,14 @@ public class McpConfiguration {
 				.build();
 	}
 
+    @Bean
+    RecordMcpTools recordMcpTools(WorkoutService workouts,
+            com.antonio.bodydashboard.service.DailyLogService dailyLogs,
+            com.antonio.bodydashboard.service.BodyMetricService metrics,
+            jakarta.validation.Validator validator) {
+        return new RecordMcpTools(workouts, dailyLogs, metrics, validator);
+    }
+
 	@Bean
 	WorkoutMcpTools workoutMcpTools(WorkoutService workoutService) {
 		return new WorkoutMcpTools(workoutService);

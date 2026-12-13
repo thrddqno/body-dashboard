@@ -110,7 +110,12 @@ Never commit provider API keys or secrets. Remote AI provider URLs must use HTTP
 
 ## MCP Integration
 
-The backend can expose read-only workout capabilities through the Model Context Protocol (MCP). MCP is an additional adapter over the same services used by REST; it does not access repositories directly and does not change existing REST endpoints.
+Open **MCP** below AI analysis to check connectivity, inspect the discovered tools,
+and copy the server URL or Codex configuration. The page is available at
+`/integrations/mcp` and proxies the existing Streamable HTTP adapter at `/mcp`.
+
+
+The backend can expose workout, daily-log and measurement read/write capabilities through the Model Context Protocol (MCP). MCP is an additional adapter over the same services used by REST; it does not access repositories directly and does not change existing REST endpoints.
 
 The integration uses Spring AI 2.0.1 with synchronous Streamable HTTP over Spring MVC. It is disabled by default and listens at `http://127.0.0.1:8080/mcp` when enabled.
 
@@ -141,6 +146,19 @@ Docker publishes the backend only on host loopback at `127.0.0.1:8080`. `SERVER_
 | `get_weekly_workout_summary` | Monday `weekStart` as `YYYY-MM-DD` | Deterministic completed/missed counts, adherence, volume, and personal records |
 | `get_training_plan` | `date` as `YYYY-MM-DD` | Persisted recurring plan for the date |
 | `get_latest_analysis` | None | Latest stored weekly AI analysis, without generating one |
+| `get_daily_logs` / `get_body_metrics` | `from`, `to` | Records in an inclusive range of at most 366 days |
+| `create_workout` | `request`: existing WorkoutRequest fields | Saved workout |
+| `update_workout` | `id`, `request`: WorkoutRequest | Replaced editable workout; status unchanged |
+| `update_workout_status` | `id`, `request`: `{status}` | Updated workout |
+| `save_daily_log` | `date`, `request`: DailyLogRequest | Created or fully replaced daily record |
+| `add_body_metric` | `request`: BodyMetricRequest | Saved measurement; weight required |
+
+Write tools apply the same DTO validation and services as REST. Read existing
+records before replacing them: omitted optional fields are cleared. Completed
+workouts cannot be edited. No delete or measurement-edit tool is exposed.
+Create operations must not be automatically retried; check records after an
+uncertain outcome. Tool approvals are managed by the assistant client.
+
 
 Example workout-date response:
 
@@ -196,3 +214,6 @@ Client configuration field names vary; select HTTP or Streamable HTTP rather tha
 - MCP exposes no SQL, repository, shell, filesystem, environment, credential, or generic execution tools.
 - Tool logs contain lifecycle and tool names only, not full arguments or responses.
 - `get_latest_analysis` is read-only; only the existing REST generation operation can create an analysis.
+
+Exercise guide photos use [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+under the Unlicense. See frontend/docs/licenses/free-exercise-db.txt.

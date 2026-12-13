@@ -25,7 +25,9 @@ public record ExerciseSetRequest(
 
 		@Min(value = 0, message = "rir must be greater than or equal to 0")
 		@Max(value = 10, message = "rir must be less than or equal to 10")
+		@org.springframework.ai.mcp.annotation.McpToolParam(required = false)
 		Integer rir,
 
+		@org.springframework.ai.mcp.annotation.McpToolParam(required = false)
 		Boolean warmup) {
 }

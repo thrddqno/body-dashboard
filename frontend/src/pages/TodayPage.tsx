@@ -1,5 +1,6 @@
+import { NextUp } from '../features/next-up/NextUp'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { Activity, ArrowRight, CalendarRange, ClipboardList, Dumbbell, Scale, Sparkles, Target } from 'lucide-react'
+import { Activity, ArrowRight, CalendarRange, ClipboardList, Dumbbell, Scale, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { lazy, Suspense, useState } from 'react'
 import { queries } from '../api/queries'
@@ -9,7 +10,7 @@ import { Empty, ErrorState, Loading, PageHeader, Panel, TextLink } from '../comp
 import { mobileMedia, useMedia } from '../utils/useMedia'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { scheduledStatus, workoutLogUrl } from '../features/workouts'
-import { dateLabel, dateRange, formatChange, formatValue, fullDate, shortDate, shiftDate, timestamp, weekFor, workoutType } from '../utils/format'
+import { dateLabel, dateRange, formatChange, formatValue, fullDate, shortDate, shiftDate, weekFor, workoutType } from '../utils/format'
 
 import { DownloadGuide } from '../features/session-guide/DownloadGuide'
 
@@ -118,8 +119,8 @@ function WeeklySummary({ weekly }: { weekly: ReturnType<typeof useWeekly> }) {
   const data = weekly.data
   const stats = data ? [
     ['Adherence', formatValue(data.training.adherencePercentage, '%')],
-    ['Average sleep', formatValue(data.recovery.averageSleepHours, 'h')],
-    ['Average steps', formatValue(data.recovery.averageSteps)],
+    ['Average sleep', formatValue(data.recovery.averageSleepHours, 'h') + ' · Days logged unavailable'],
+    ['Average steps', formatValue(data.recovery.averageSteps) + ' · Days logged unavailable'],
     ['Latest weight', formatValue(data.body.latestWeightKg, 'kg')],
     ['Weight change', formatChange(data.body.weightChangeKg, 'kg')],
   ] : []
@@ -195,21 +196,8 @@ function RecentSessions({ date }: { date: string }) {
   return <Panel title="Recent sessions" action={<TextLink to="/workouts">View all</TextLink>}>
     {recent.isPending ? <Loading compact label="Loading sessions" /> : recent.isError
       ? <ErrorState error={recent.error} retry={() => void recent.refetch()} />
-      : recent.data.workouts.length ? <WorkoutTable recent workouts={recent.data.workouts.slice(0, 5)} />
+      : recent.data.workouts.length ? <WorkoutTable recent today={date} workouts={recent.data.workouts.slice(0, 5)} />
         : <Empty message="No workouts recorded yet." action={<TextLink to={workoutLogUrl(date)}>Log a workout</TextLink>} />}
-  </Panel>
-}
-
-function LatestObservation() {
-  const analysis = useQuery(queries.analysis())
-  return <Panel title="Latest AI observation" className="ai-panel" action={<Sparkles size={18} className="panel-icon" aria-hidden="true" />}>
-    {analysis.isPending ? <Loading compact label="Loading latest observation" /> : analysis.isError
-      ? <ErrorState error={analysis.error} retry={() => void analysis.refetch()} />
-      : analysis.data ? <>
-        <p className="muted small"><time dateTime={analysis.data.generatedAt}>{timestamp(analysis.data.generatedAt)}</time></p>
-        <p className="observation-copy">{analysis.data.summary || analysis.data.interpretation[0] || 'No summary available.'}</p>
-        <TextLink to="/analysis">Read analysis</TextLink>
-      </> : <Empty message="No weekly analysis has been generated." action={<TextLink to="/analysis">Open AI analysis</TextLink>} />}
   </Panel>
 }
 
@@ -223,17 +211,17 @@ function TodayContent({ data, range, weekly }: { data: Dashboard; range: DateRan
   return <div className="dashboard-layout">
     <div className="dashboard-main">
       <SessionPanel date={selection} today={today} plan={plan} records={records} workoutsPending={weekRecords.isPending} />
-      {mobile && <DailyCheckIn data={data} />}
+      {mobile && <><NextUp dashboard={data} /><DailyCheckIn data={data} /></>}
       <WeekStrip range={range} today={today} selection={selection} onSelect={setSelection} />
       <WeeklyTrends range={range} calorieTarget={data.body.goal.calorieTargetKcal} />
-      {!mobile && <div className="dashboard-bottom"><RecentSessions date={today} /><LatestObservation /></div>}
+      {!mobile && <div className="dashboard-bottom"><RecentSessions date={today} /></div>}
     </div>
     <aside className="dashboard-rail" aria-label="Check-ins and goals">
-      {!mobile && <DailyCheckIn data={data} />}
+      {!mobile && <><NextUp dashboard={data} /><DailyCheckIn data={data} /></>}
       <WeeklySummary weekly={weekly} />
       <BodyTarget body={data.body} />
     </aside>
-    {mobile && <div className="dashboard-bottom"><RecentSessions date={today} /><LatestObservation /></div>}
+    {mobile && <div className="dashboard-bottom"><RecentSessions date={today} /></div>}
   </div>
 }
 

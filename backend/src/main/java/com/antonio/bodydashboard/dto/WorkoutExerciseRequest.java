@@ -17,5 +17,6 @@ public record WorkoutExerciseRequest(
 		@Positive(message = "orderIndex must be positive")
 		Integer orderIndex,
 
+		@org.springframework.ai.mcp.annotation.McpToolParam(required = false)
 		List<@NotNull(message = "set must not be null") @Valid ExerciseSetRequest> sets) {
 }

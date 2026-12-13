@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { TrainingPlan, Workout, WorkoutInput, WorkoutStatus } from '../../api/contracts'
 import { statusOptions } from '../workout-status'
+import { workoutTypeOptions } from '../workout-types'
 import { queries } from '../../api/queries'
 import { Empty, ErrorState } from '../../components/shared'
 import { Button, Field, Input, SelectField } from '../../components/ui'
@@ -105,11 +106,14 @@ export function WorkoutEditor({ date, plan, workout, typeOverride, onCancel }: {
             }} />}
           </Field>}
           <Field label="Workout type" error={errors.type}>{props =>
-            <Input {...props} value={type} autoComplete="off" onChange={event => {
+            <select {...props} className="control" value={type} onChange={event => {
               setType(event.target.value)
               setErrors(current => ({ ...current, type: '' }))
               if (saved.isError) saved.clear()
-            }} />}
+            }}>
+              <option value="" disabled>Select workout type</option>
+              {workoutTypeOptions([type]).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>}
           </Field>
           {!workout && <Field label="Status">{props => <SelectField {...props} options={statusOptions} value={status}
             disabled={saved.isPending} onChange={value => { setStatus(value as WorkoutStatus); if (saved.isError) saved.clear() }} />}</Field>}

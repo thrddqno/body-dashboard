@@ -22,7 +22,9 @@ public record WorkoutRequest(
 		WorkoutStatus status,
 
 		@Size(max = 4000, message = "notes must be at most 4000 characters")
+		@org.springframework.ai.mcp.annotation.McpToolParam(required = false)
 		String notes,
 
+		@org.springframework.ai.mcp.annotation.McpToolParam(required = false)
 		List<@NotNull(message = "exercise must not be null") @Valid WorkoutExerciseRequest> exercises) {
 }
