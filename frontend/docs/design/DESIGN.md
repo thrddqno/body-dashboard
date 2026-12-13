@@ -123,3 +123,13 @@ reference. Its photo attribution is free-exercise-db, public domain, Unlicense.
 Guidance entries may include image, endImage and photoLabel. The paired assets
 use <exercise-slug>-start.jpg and <exercise-slug>-end.jpg. They remain embedded
 in the lazy export bundle so guide generation needs no image requests.
+
+## Next up
+
+Next up replaces Latest AI observation. It leads the desktop right rail and follows
+the session on mobile. AI recommendations are numbered and separate from neutral
+recorded-gap actions. Buttons derive only from recognized backend gap messages;
+unknown gaps stay text. Recommendations and gaps have no API relationship.
+The summary clamps to two lines. States include skeleton, no-analysis generation,
+request retry, previous-week label and confirmed record-timestamp updates with
+Regenerate. Readiness and complete snapshot freshness metadata are unavailable.

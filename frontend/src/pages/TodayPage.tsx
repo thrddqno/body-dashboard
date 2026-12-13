@@ -1,5 +1,6 @@
+import { NextUp } from '../features/next-up/NextUp'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { Activity, ArrowRight, CalendarRange, ClipboardList, Dumbbell, Scale, Sparkles, Target } from 'lucide-react'
+import { Activity, ArrowRight, CalendarRange, ClipboardList, Dumbbell, Scale, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { lazy, Suspense, useState } from 'react'
 import { queries } from '../api/queries'
@@ -9,7 +10,7 @@ import { Empty, ErrorState, Loading, PageHeader, Panel, TextLink } from '../comp
 import { mobileMedia, useMedia } from '../utils/useMedia'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { scheduledStatus, workoutLogUrl } from '../features/workouts'
-import { dateLabel, dateRange, formatChange, formatValue, fullDate, shortDate, shiftDate, timestamp, weekFor, workoutType } from '../utils/format'
+import { dateLabel, dateRange, formatChange, formatValue, fullDate, shortDate, shiftDate, weekFor, workoutType } from '../utils/format'
 
 import { DownloadGuide } from '../features/session-guide/DownloadGuide'
 
@@ -200,19 +201,6 @@ function RecentSessions({ date }: { date: string }) {
   </Panel>
 }
 
-function LatestObservation() {
-  const analysis = useQuery(queries.analysis())
-  return <Panel title="Latest AI observation" className="ai-panel" action={<Sparkles size={18} className="panel-icon" aria-hidden="true" />}>
-    {analysis.isPending ? <Loading compact label="Loading latest observation" /> : analysis.isError
-      ? <ErrorState error={analysis.error} retry={() => void analysis.refetch()} />
-      : analysis.data ? <>
-        <p className="muted small"><time dateTime={analysis.data.generatedAt}>{timestamp(analysis.data.generatedAt)}</time></p>
-        <p className="observation-copy">{analysis.data.summary || analysis.data.interpretation[0] || 'No summary available.'}</p>
-        <TextLink to="/analysis">Read analysis</TextLink>
-      </> : <Empty message="No weekly analysis has been generated." action={<TextLink to="/analysis">Open AI analysis</TextLink>} />}
-  </Panel>
-}
-
 function TodayContent({ data, range, weekly }: { data: Dashboard; range: DateRange; weekly: ReturnType<typeof useWeekly> }) {
   const today = data.today.date
   const mobile = useMedia(mobileMedia)
@@ -223,17 +211,17 @@ function TodayContent({ data, range, weekly }: { data: Dashboard; range: DateRan
   return <div className="dashboard-layout">
     <div className="dashboard-main">
       <SessionPanel date={selection} today={today} plan={plan} records={records} workoutsPending={weekRecords.isPending} />
-      {mobile && <DailyCheckIn data={data} />}
+      {mobile && <><NextUp dashboard={data} /><DailyCheckIn data={data} /></>}
       <WeekStrip range={range} today={today} selection={selection} onSelect={setSelection} />
       <WeeklyTrends range={range} calorieTarget={data.body.goal.calorieTargetKcal} />
-      {!mobile && <div className="dashboard-bottom"><RecentSessions date={today} /><LatestObservation /></div>}
+      {!mobile && <div className="dashboard-bottom"><RecentSessions date={today} /></div>}
     </div>
     <aside className="dashboard-rail" aria-label="Check-ins and goals">
-      {!mobile && <DailyCheckIn data={data} />}
+      {!mobile && <><NextUp dashboard={data} /><DailyCheckIn data={data} /></>}
       <WeeklySummary weekly={weekly} />
       <BodyTarget body={data.body} />
     </aside>
-    {mobile && <div className="dashboard-bottom"><RecentSessions date={today} /><LatestObservation /></div>}
+    {mobile && <div className="dashboard-bottom"><RecentSessions date={today} /></div>}
   </div>
 }
 
