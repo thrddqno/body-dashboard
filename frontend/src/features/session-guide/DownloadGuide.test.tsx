@@ -12,7 +12,7 @@ it('shows failure feedback and retries the attempted export', async () => {
   const plan = { workoutType: 'UPPER_B', exercises: [{ name: 'Press' }] } as TrainingPlan
   render(<><DownloadGuide plan={plan} /><Toaster /></>)
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: "Download today's session guide (PDF)" }))
+  await user.click(screen.getByRole('button', { name: 'Download session guide (PDF)' }))
   expect(await screen.findByText('Could not prepare the session guide.')).toBeVisible()
   screen.getByRole('button', { name: 'Retry' }).focus()
   await user.keyboard('{Enter}')

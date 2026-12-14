@@ -73,7 +73,7 @@ function SessionPanel({ date, today, plan, records, workoutsPending }: {
         <Empty message={session ? 'The workout record is available in your history.' : 'There is no training plan for this date.'}
           action={session ? undefined : <TextLink to={workoutLogUrl(date)}>Log a workout</TextLink>} />
       </>}
-    {action && <div className="session-action">{action}{date === today && !session && !plan.isError && plan.data && <DownloadGuide plan={plan.data} />}</div>}
+    {action && <div className="session-action">{action}{session?.status !== 'COMPLETED' && !plan.isError && plan.data && <DownloadGuide plan={plan.data} />}</div>}
   </section>
 }
 

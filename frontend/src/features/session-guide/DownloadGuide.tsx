@@ -23,7 +23,7 @@ export function DownloadGuide({ plan }: { plan: TrainingPlan }) {
     }
   }
   if (plan.workoutType === 'REST' || !plan.exercises.length) return null
-  return <Button className="guide-button" disabled={pending} aria-label="Download today's session guide (PDF)"
+  return <Button className="guide-button" disabled={pending} aria-label="Download session guide (PDF)"
     onClick={() => void download()} aria-busy={pending}>
     {pending ? <LoaderCircle className="guide-spinner" size={16} /> : <Download size={16} />}
     {pending ? 'Preparing...' : 'Download guide'}
