@@ -37,6 +37,25 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
   </Panel>
 }
 
+function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => void }) {
+  const [withoutPlan, setWithoutPlan] = useState(false)
+  const rest = workout.workoutType.trim().toUpperCase() === 'REST'
+  const plan = useQuery({ ...queries.plan(workout.date, workout.workoutType), enabled: !rest && !withoutPlan })
+  if (!rest && !withoutPlan && plan.data === undefined) {
+    return <section className="panel page-stack">
+      {plan.isError ? <>
+        <ErrorState error={plan.error} retry={() => void plan.refetch()} />
+        <Button onClick={() => setWithoutPlan(true)}>Edit without plan suggestions</Button>
+      </> : <Loading label="Loading planned exercises" />}
+      <Button onClick={onCancel}>Cancel edit</Button>
+    </section>
+  }
+  // Older workout types can receive a fallback schedule for a different type.
+  const matchingPlan = !rest && !withoutPlan && plan.data?.workoutType === workout.workoutType.trim().toUpperCase()
+    ? plan.data : null
+  return <WorkoutEditor date={workout.date} plan={matchingPlan} workout={workout} onCancel={onCancel} />
+}
+
 function WorkoutDetails({ workout }: { workout: Workout }) {
   const [editing, setEditing] = useState(false)
   const canEdit = workout.status !== 'COMPLETED'
@@ -46,7 +65,7 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
       description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
       action={canEdit && !editing && <Button variant="primary" onClick={() => setEditing(true)}><Pencil size={16} />Edit workout</Button>} />
     {editing && canEdit
-      ? <WorkoutEditor date={workout.date} plan={null} workout={workout} onCancel={() => setEditing(false)} />
+      ? <EditWorkout workout={workout} onCancel={() => setEditing(false)} />
       : <div className="detail-grid">
         <div className="page-stack">
           {workout.exercises.length ? workout.exercises.map(exercise => <Panel key={exercise.id} title={exercise.exerciseName}>

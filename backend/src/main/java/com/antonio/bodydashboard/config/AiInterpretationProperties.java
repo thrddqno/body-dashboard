@@ -5,8 +5,6 @@ import java.time.Duration;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import jakarta.annotation.PostConstruct;
-
 @ConfigurationProperties(prefix = "body-dashboard.ai.interpretation")
 public class AiInterpretationProperties {
 
@@ -15,11 +13,6 @@ public class AiInterpretationProperties {
     private URI baseUrl = URI.create("https://api.openai.com/v1");
     private String apiKey = "";
     private Duration timeout = Duration.ofSeconds(30);
-
-    @PostConstruct
-    void validateOnStartup() {
-        validate();
-    }
 
     public void validate() {
         if (provider == null) {

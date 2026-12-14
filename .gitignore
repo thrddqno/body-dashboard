@@ -15,3 +15,7 @@ backend/target/
 frontend/coverage/
 frontend/.vite/
 frontend/.eslintcache
+
+/artifacts/
+
+__pycache__/

@@ -69,6 +69,18 @@ cd backend
 ./mvnw test
 ```
 
+### Automatic workout status updates
+
+The backend resolves past workout records on startup and every midnight in `Asia/Manila`:
+
+- Past `PLANNED` training becomes `MISSED`.
+- Past `PLANNED` or `MISSED` REST days become `COMPLETED`. REST matching ignores case and surrounding spaces.
+- Today's and future records stay unchanged. Notes, exercises, and sets are preserved.
+
+Startup catches up after downtime, including historical missed REST days. Backdated records are processed at the next run or restart. Failures roll back the entire update and are logged; the next scheduled run or restart retries it.
+
+Automation is enabled by default. Disable it with `body-dashboard.workouts.auto-resolve.enabled=false` (environment variable `BODYDASHBOARD_WORKOUTS_AUTORESOLVE_ENABLED=false` for a directly launched backend, or pass it through the Docker Compose backend environment). The test profile disables automatic triggers. Logs report the cutoff date and separate training/rest update counts.
+
 ### Run the backend
 
 ```bash
@@ -86,7 +98,15 @@ This starts PostgreSQL and the Spring Boot backend on `http://localhost:8080`.
 
 Flyway is enabled and Hibernate is configured with `ddl-auto: validate`. Add schema changes under `backend/src/main/resources/db/migration/` as versioned migrations.
 
-### Optional AI dashboard interpretation
+### AI connectors and Settings
+
+Open **Settings → AI connectors** to select Codex, Claude Code, an OpenAI-compatible API, or Disabled. **Settings → MCP** contains assistant setup and server tool discovery. The old MCP address redirects to Settings.
+
+Claude and Codex generate analysis through installed CLIs using their existing terminal sign-ins. Use the [host backend deployment guide](deploy/README.md) to run the backend alongside those CLIs while retaining PostgreSQL in Docker. For API settings in Docker, configure `AI_CONNECTOR_SETTINGS_FILE` with a writable persistent mount owned by container user `10001`.
+
+Connector changes apply to the next analysis without restarting. API keys entered in Settings are saved in a private backend configuration file and never returned by settings reads. Connection tests use synthetic input and do not modify fitness records or analysis history. Fitness calculations remain backend-owned. Weekly reports request detailed explanations and prioritized actions across training, recovery, activity, weight, and logging. The API weekly output ceiling is 4,096 tokens; the report can be shorter when evidence is sparse.
+
+### Environment configuration
 
 AI interpretation is disabled by default. Deterministic dashboard calculations must be produced by backend application code first; the AI layer may only explain the structured facts it receives.
 

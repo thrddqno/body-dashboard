@@ -3,7 +3,22 @@ import { isDate } from '../../utils/format'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../../utils/validation'
 
 export interface DraftSet { key: number; load: string; reps: string; rir: string; warmup: boolean }
-export interface DraftExercise { key: number; name: string; seeded: boolean; sets: DraftSet[]; prescription?: PlanExercise }
+export interface DraftExercise { key: number; name: string; seeded: boolean; edited?: boolean; sets: DraftSet[]; prescription?: PlanExercise }
+
+const normalizeName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '')
+
+export function switchPlanExercises(current: DraftExercise[], plan: TrainingPlan | null): DraftExercise[] {
+  const retained = current.filter(exercise => !exercise.seeded || exercise.edited || exercise.sets.some(hasValues))
+  const names = new Set(retained.map(exercise => normalizeName(exercise.name)))
+  const result = [...retained]
+  for (const exercise of plan?.exercises ?? []) {
+    const name = normalizeName(exercise.name)
+    if (names.has(name)) continue
+    result.push({ ...newExercise(exercise.name, true), prescription: exercise })
+    names.add(name)
+  }
+  return result
+}
 
 let draftKey = 0
 
@@ -16,13 +31,25 @@ export function newExercise(name = '', seeded = false): DraftExercise {
 }
 
 export function initialExercises(plan: TrainingPlan | null, workout?: Workout): DraftExercise[] {
-  if (workout) return workout.exercises.map(exercise => ({
-    key: ++draftKey, name: exercise.exerciseName, seeded: false,
-    sets: exercise.sets.map(set => ({
-      key: ++draftKey, load: String(set.weightKg), reps: String(set.reps), rir: String(set.rir ?? ''), warmup: set.warmup,
-    })),
-  }))
-  return plan?.exercises.map(exercise => ({ ...newExercise(exercise.name, true), prescription: exercise })) ?? []
+  const planned = plan?.workoutType === 'REST' || workout?.workoutType.trim().toUpperCase() === 'REST'
+    ? [] : plan?.exercises ?? []
+  if (workout) {
+    const existing: DraftExercise[] = workout.exercises.map(exercise => ({
+      key: ++draftKey, name: exercise.exerciseName, seeded: false,
+      sets: exercise.sets.map(set => ({
+        key: ++draftKey, load: String(set.weightKg), reps: String(set.reps), rir: String(set.rir ?? ''), warmup: set.warmup,
+      })),
+    }))
+    const names = new Set(existing.map(exercise => normalizeName(exercise.name)))
+    for (const exercise of planned) {
+      const name = normalizeName(exercise.name)
+      if (names.has(name)) continue
+      existing.push({ ...newExercise(exercise.name, true), prescription: exercise })
+      names.add(name)
+    }
+    return existing
+  }
+  return planned.map(exercise => ({ ...newExercise(exercise.name, true), prescription: exercise }))
 }
 
 export function hasValues(set: DraftSet) {

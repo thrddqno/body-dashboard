@@ -1,9 +1,46 @@
 import { expect, it } from 'vitest'
 import { scheduledStatus } from '../workouts'
-import type { TrainingPlan } from '../../api/contracts'
-import { newExercise, newSet, workoutPayload } from './draft'
+import type { TrainingPlan, Workout } from '../../api/contracts'
+import { initialExercises, newExercise, newSet, workoutPayload } from './draft'
 
 const base = { date: '2026-12-10', type: 'UPPER_A', status: 'COMPLETED', notes: '' } as const
+
+const plan = { workoutType: 'UPPER_A', exercises: [
+  { name: 'Incline Dumbbell Press', sets: 3 }, { name: 'Cable Curl', sets: 2 },
+] } as TrainingPlan
+const emptyWorkout = { workoutType: 'UPPER_A', exercises: [] } as unknown as Workout
+
+it('seeds an empty edit with temporary planned exercises and saves only entered sets', () => {
+  const draft = initialExercises(plan, emptyWorkout)
+  expect(draft.map(exercise => exercise.name)).toEqual(['Incline Dumbbell Press', 'Cable Curl'])
+  expect(draft.every(exercise => exercise.seeded && exercise.sets.length === 1)).toBe(true)
+  draft[0].name = 'Renamed suggestion'
+  expect(workoutPayload({ ...base, exercises: draft }).body.exercises).toEqual([])
+  draft[1].sets[0].load = '15'
+  expect(Object.keys(workoutPayload({ ...base, exercises: draft }).errors)).toHaveLength(1)
+  draft[1].sets[0].reps = '10'
+  const result = workoutPayload({ ...base, exercises: draft })
+  expect(result.errors).toEqual({})
+  expect(result.body.exercises.map(exercise => exercise.exerciseName)).toEqual(['Cable Curl'])
+})
+
+it('preserves recorded exercises and sets, appending missing plan rows without name duplicates', () => {
+  const workout = { ...emptyWorkout, exercises: [
+    { exerciseName: 'Custom lift', sets: [] },
+    { exerciseName: 'INCLINE-dumbbell press', sets: [{ weightKg: 20, reps: 8, rir: 2, warmup: false }] },
+  ] } as Workout
+  const draft = initialExercises(plan, workout)
+  expect(draft.map(exercise => exercise.name)).toEqual(['Custom lift', 'INCLINE-dumbbell press', 'Cable Curl'])
+  const result = workoutPayload({ ...base, exercises: draft })
+  expect(result.body.exercises.map(exercise => exercise.exerciseName)).toEqual(['Custom lift', 'INCLINE-dumbbell press'])
+  expect(result.body.exercises[1].sets[0]).toMatchObject({ weightKg: 20, reps: 8, rir: 2, warmup: false })
+  expect(workout.exercises).toHaveLength(2)
+})
+
+it('does not seed rest workouts or missing plans', () => {
+  expect(initialExercises(plan, { ...emptyWorkout, workoutType: 'REST' })).toEqual([])
+  expect(initialExercises(null, emptyWorkout)).toEqual([])
+})
 
 it('copies load, reps, RIR and set type into a new independent row', () => {
   const original = { ...newSet(), load: '0', reps: '10', rir: '0', warmup: true }

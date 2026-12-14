@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 type RequestOptions = { signal?: AbortSignal; method?: 'POST' | 'PUT' | 'PATCH'; body?: unknown }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' })
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
 
@@ -68,27 +68,27 @@ function dateQuery(range?: DateRange) {
 }
 
 export const api = {
-  dashboard: (signal?: AbortSignal) => request<Dashboard>('/dashboard', { signal }),
-  weekly: (signal?: AbortSignal) => request<WeeklyAnalytics>('/analytics/weekly', { signal }),
-  plan: (date: string, type?: string, signal?: AbortSignal) => optional(request<TrainingPlan>(
+  dashboard: (signal?: AbortSignal) => apiRequest<Dashboard>('/dashboard', { signal }),
+  weekly: (signal?: AbortSignal) => apiRequest<WeeklyAnalytics>('/analytics/weekly', { signal }),
+  plan: (date: string, type?: string, signal?: AbortSignal) => optional(apiRequest<TrainingPlan>(
     `/training-plans/${encodeURIComponent(date)}${query(type ? { workoutType: type } : undefined)}`, { signal },
   )),
-  workouts: (range?: DateRange, signal?: AbortSignal) => request<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
+  workouts: (range?: DateRange, signal?: AbortSignal) => apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
   workoutPage: (page: number, size: number, signal?: AbortSignal) =>
-    request<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
-  workout: (id: string, signal?: AbortSignal) => optional(request<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
-  createWorkout: (body: WorkoutInput) => request<Workout>('/workouts', { method: 'POST', body }),
+    apiRequest<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
+  workout: (id: string, signal?: AbortSignal) => optional(apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
+  createWorkout: (body: WorkoutInput) => apiRequest<Workout>('/workouts', { method: 'POST', body }),
   updateWorkout: (id: string, body: WorkoutInput) =>
-    request<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+    apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body }),
   updateStatus: (id: string, status: WorkoutStatus) =>
-    request<Workout>(`/workouts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
+    apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   measurements: (range?: DateRange, signal?: AbortSignal) =>
-    request<Measurement[]>(`/body-metrics${dateQuery(range)}`, { signal }),
-  createMeasurement: (body: MeasurementInput) => request<Measurement>('/body-metrics', { method: 'POST', body }),
-  dailyLogs: (range: DateRange, signal?: AbortSignal) => request<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
-  dailyLog: (date: string, signal?: AbortSignal) => optional(request<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
+    apiRequest<Measurement[]>(`/body-metrics${dateQuery(range)}`, { signal }),
+  createMeasurement: (body: MeasurementInput) => apiRequest<Measurement>('/body-metrics', { method: 'POST', body }),
+  dailyLogs: (range: DateRange, signal?: AbortSignal) => apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
+  dailyLog: (date: string, signal?: AbortSignal) => optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
   saveDailyLog: (date: string, body: DailyLogInput) =>
-    request<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body }),
-  latestAnalysis: (signal?: AbortSignal) => optional(request<Analysis>('/ai-analysis/weekly/latest', { signal })),
-  generateAnalysis: () => request<Analysis>('/ai-analysis/weekly', { method: 'POST', body: {} }),
+    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body }),
+  latestAnalysis: (signal?: AbortSignal) => optional(apiRequest<Analysis>('/ai-analysis/weekly/latest', { signal })),
+  generateAnalysis: () => apiRequest<Analysis>('/ai-analysis/weekly', { method: 'POST', body: {} }),
 }

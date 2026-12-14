@@ -1,0 +1,21 @@
+[Unit]
+Description=Body Dashboard backend
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/body-dashboard
+Environment=TZ=Asia/Manila
+Environment=SERVER_ADDRESS=127.0.0.1
+Environment=SERVER_PORT=8080
+Environment=MCP_ENABLED=true
+Environment="PATH=%h/.local/state/omarchy/agent-accounts/bin:%h/.local/bin:/usr/local/bin:/usr/bin"
+EnvironmentFile=-%h/.local/share/body-dashboard/backend.env
+ExecStart=/usr/bin/java -jar %h/.local/share/body-dashboard/backend.jar
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0077
+
+[Install]
+WantedBy=default.target

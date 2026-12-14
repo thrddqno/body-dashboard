@@ -117,16 +117,18 @@ class OpenAiCompatibleHttpContractTest {
 		assertThat(result.recommendations()).containsExactly("Keep logging");
 		JsonNode payload = objectMapper.readTree(capturedRequest.get().body());
 		assertThat(payload.path("model").asText()).isEqualTo(MODEL);
-		assertThat(payload.path("max_tokens").asInt()).isEqualTo(1200);
+		assertThat(payload.path("max_tokens").asInt()).isEqualTo(4096);
 		assertThat(payload.path("response_format").path("type").asText()).isEqualTo("json_object");
 		String userMessage = payload.path("messages").get(1).path("content").asText();
 		assertThat(userMessage)
 				.contains(
 						"Return only one JSON object",
-						"concise 2-4 sentence coaching directive",
+						"detailed, evidence-based weekly coaching report",
+						"500-800 words",
+						"week-to-date snapshot",
 						"most important supported action for the coming week",
 						"No body fat data.");
-		JsonNode serializedContext = objectMapper.readTree(userMessage.substring(userMessage.indexOf("\n\n") + 2));
+		JsonNode serializedContext = objectMapper.readTree(userMessage.substring(userMessage.indexOf("{\n")));
 		assertThat(serializedContext.path("recovery").path("averageSleepHours").asDouble()).isEqualTo(7.3);
 		assertThat(serializedContext.path("recovery").has("averageSleepMinutes")).isFalse();
 	}

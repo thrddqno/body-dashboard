@@ -209,3 +209,26 @@ the last word and applies explicit aliases. It never merges equipment variants.
 The database-name fixture was checked against all 35 distinct names in stored
 training_plans and workout_exercises on 2026-12-13. No names remain unresolved.
 Guidance describes form; prescriptions remain in the separate session plan.
+
+### Compact Next up layout
+
+Use one surface with a copper left border. Header and compact timestamp/freshness
+metadata precede DO NEXT (Recorded) and AI ADVICE (AI), separated by thin dividers.
+Recorded gaps have short explicit labels and outlined links only where the existing
+backend-gap mapping supports one. Unknown gaps retain API text. No scheduled-session
+shortcut, summary or metadata paragraph is duplicated here. Missing freshness
+metadata is explained through an accessible info tooltip. No recorded gaps means
+only that the saved analysis lists none, not that all current records are complete.
+Rows use 12px vertical padding; groups use 16px spacing. Advice uses 13px text,
+two visible lines without ellipses, with full text available through focus/tooltip.
+All card buttons are outlined, including generation and regeneration.
+
+Repeat compact-card checks with `uv run --offline --no-project --with playwright
+python frontend/tests/next_up_layout.py` after a production build. It covers
+360/1440px, both themes, 0/1/3 recorded gaps, absent/present advice, keyboard focus,
+outlined controls, route navigation and page overflow. Captures are saved under
+artifacts/next-up-compact. API fixtures never write stored records.
+
+## Next up advice
+
+The Next up card keeps recorded gaps and AI advice in separate feature components. Recorded gap labels stay compact with the original fact available on focus. AI advice displays every saved recommendation in full, without a height limit or tooltip-only continuation. It shares the analysis page's restricted Markdown renderer, so emphasis and lists work without enabling embedded HTML, images, or links. The list supplies its own numbering and removes redundant generated list prefixes from display only. Saved analysis text stays unchanged.

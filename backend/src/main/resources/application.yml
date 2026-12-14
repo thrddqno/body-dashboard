@@ -43,6 +43,10 @@ server:
 
 body-dashboard:
   ai:
+    connectors:
+      settings-file: ${AI_CONNECTOR_SETTINGS_FILE:}
+      codex-executable: ${CODEX_EXECUTABLE:codex}
+      claude-executable: ${CLAUDE_EXECUTABLE:claude}
     interpretation:
       provider: ${AI_INTERPRETATION_PROVIDER:none}
       model: ${AI_INTERPRETATION_MODEL:}

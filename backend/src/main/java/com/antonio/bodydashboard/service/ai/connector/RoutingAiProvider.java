@@ -1,0 +1,80 @@
+package com.antonio.bodydashboard.service.ai.connector;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
+
+
+import com.antonio.bodydashboard.config.AiInterpretationProperties;
+import com.antonio.bodydashboard.service.ai.*;
+import tools.jackson.databind.ObjectMapper;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.*;
+
+public class RoutingAiProvider implements AiInterpretationProvider {
+    private final ConnectorSettingsService settings;
+    private final CliAiProvider cli;
+    private final ObjectMapper mapper;
+    private final Semaphore generation = new Semaphore(1);
+
+    public RoutingAiProvider(ConnectorSettingsService settings, CliAiProvider cli, ObjectMapper mapper) {
+        this.settings = settings; this.cli = cli; this.mapper = mapper;
+    }
+
+    @Override public AnalysisResult analyze(AnalysisContext context) {
+        Stored snapshot = settings.snapshot();
+        return exclusive(() -> switch (snapshot.config().provider()) {
+            case NONE -> new NoopAiInterpretationProvider().analyze(context);
+            case OPENAI_COMPATIBLE -> api(snapshot).analyze(context);
+            case CLAUDE_CODE, CODEX -> cli.analyze(snapshot.config(), context);
+        });
+    }
+
+    @Override public DashboardAiInterpretation interpretDashboard(DashboardAnalysisContext context) {
+        Stored snapshot = settings.snapshot();
+        return exclusive(() -> switch (snapshot.config().provider()) {
+            case NONE -> new NoopAiInterpretationProvider().interpretDashboard(context);
+            case OPENAI_COMPATIBLE -> api(snapshot).interpretDashboard(context);
+            case CLAUDE_CODE, CODEX -> cli.interpretDashboard(snapshot.config(), context);
+        });
+    }
+
+    public Check test(Update update) {
+        Stored draft = settings.draft(update);
+        return exclusive(() -> {
+            if (draft.config().provider() == Provider.NONE) return new Check("NONE", "DISABLED", DISABLED.message);
+            try {
+                if (draft.config().provider() == Provider.OPENAI_COMPATIBLE) {
+                    // Synthetic context only; no repository reads or saved analysis.
+                    api(draft).interpretDashboard(new DashboardAnalysisContext(null, null, null, null, List.of()));
+                } else cli.test(draft.config());
+                return new Check(draft.config().provider().name(), "READY", "Connection test passed. No fitness records were sent or changed.");
+            } catch (ConnectorException exception) {
+                return new Check(draft.config().provider().name(), exception.code().name(), exception.getMessage());
+            } catch (com.antonio.bodydashboard.exception.AiProviderException exception) {
+                return new Check(draft.config().provider().name(), exception.getReason().name(),
+                        "API connection failed. Check the URL, key, model access, and usage limits.");
+            }
+        });
+    }
+
+    private <T> T exclusive(Supplier<T> action) {
+        if (!generation.tryAcquire()) throw new ConnectorException(BUSY);
+        try { return action.get(); } finally { generation.release(); }
+    }
+
+    private OpenAiCompatibleAiInterpretationProvider api(Stored stored) {
+        var config = stored.config();
+        AiInterpretationProperties properties = new AiInterpretationProperties();
+        properties.setProvider(AiInterpretationProperties.Provider.OPENAI_COMPATIBLE);
+        properties.setBaseUrl(URI.create(config.apiBaseUrl()));
+        properties.setApiKey(stored.apiKey());
+        properties.setModel(config.apiModel());
+        properties.setTimeout(Duration.ofSeconds(config.apiTimeoutSeconds()));
+        try { properties.validate(); }
+        catch (IllegalStateException exception) { throw new ConnectorException(INVALID_SETTINGS); }
+        return com.antonio.bodydashboard.config.AiInterpretationConfig.openAiCompatibleAiInterpretationProvider(properties, mapper);
+    }
+}

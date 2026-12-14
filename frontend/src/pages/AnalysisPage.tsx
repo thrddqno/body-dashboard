@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
-import Markdown from 'react-markdown'
+import { AnalysisMarkdown } from '../features/analysis/AnalysisMarkdown'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Badge, Button } from '../components/ui'
@@ -11,12 +11,6 @@ const analysisSections = [
   ['Interpretation', 'interpretation'], ['Strengths', 'strengths'], ['Concerns', 'concerns'],
   ['Recommendations', 'recommendations'],
 ] as const
-
-function AnalysisCopy({ children }: { children: string }) {
-  return <Markdown skipHtml allowedElements={['p', 'em', 'strong', 'ul', 'ol', 'li', 'br', 'code', 'blockquote']} unwrapDisallowed>
-    {children}
-  </Markdown>
-}
 
 export function AnalysisPage() {
   const analysis = useQuery(queries.analysis())
@@ -39,9 +33,9 @@ export function AnalysisPage() {
           </section>}
         </Panel>
         <Panel title="AI observations" action={<Badge tone="accent"><Sparkles size={13} />AI</Badge>} className="ai-panel analysis-prose">
-          {result.summary && <section className="analysis-section"><h3>Summary</h3><AnalysisCopy>{result.summary}</AnalysisCopy></section>}
+          {result.summary && <section className="analysis-section"><h3>Summary</h3><AnalysisMarkdown>{result.summary}</AnalysisMarkdown></section>}
           {analysisSections.map(([title, field]) => result[field].length > 0 && <section key={field} className="analysis-section">
-            <h3>{title}</h3><ul className="prose-list">{result[field].map((item, index) => <li key={index}><AnalysisCopy>{item}</AnalysisCopy></li>)}</ul>
+            <h3>{title}</h3><ul className="prose-list">{result[field].map((item, index) => <li key={index}><AnalysisMarkdown>{item}</AnalysisMarkdown></li>)}</ul>
           </section>)}
           {!result.summary && analysisSections.every(([, field]) => result[field].length === 0) &&
             <Empty message="The saved analysis contains no observations." />}

@@ -1,16 +1,15 @@
 package com.antonio.bodydashboard.config;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-import com.antonio.bodydashboard.service.ai.AiInterpretationProvider;
-import com.antonio.bodydashboard.service.ai.NoopAiInterpretationProvider;
 import com.antonio.bodydashboard.service.ai.OpenAiCompatibleAiInterpretationProvider;
+import com.antonio.bodydashboard.service.ai.connector.ConnectorSettingsService;
+import com.antonio.bodydashboard.service.ai.connector.CliAiProvider;
+import com.antonio.bodydashboard.service.ai.connector.RoutingAiProvider;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
@@ -18,15 +17,13 @@ import tools.jackson.databind.ObjectMapper;
 public class AiInterpretationConfig {
 
     @Bean
-    @ConditionalOnMissingBean(AiInterpretationProvider.class)
-    @ConditionalOnProperty(prefix = "body-dashboard.ai.interpretation", name = "provider", havingValue = "none", matchIfMissing = true)
-    NoopAiInterpretationProvider noopAiInterpretationProvider() {
-        return new NoopAiInterpretationProvider();
+    RoutingAiProvider routingAiProvider(
+            ConnectorSettingsService settings,
+            CliAiProvider cli, ObjectMapper mapper) {
+        return new RoutingAiProvider(settings, cli, mapper);
     }
 
-    @Bean
-    @ConditionalOnProperty(prefix = "body-dashboard.ai.interpretation", name = "provider", havingValue = "openai-compatible")
-    OpenAiCompatibleAiInterpretationProvider openAiCompatibleAiInterpretationProvider(
+    public static OpenAiCompatibleAiInterpretationProvider openAiCompatibleAiInterpretationProvider(
             AiInterpretationProperties properties,
             ObjectMapper objectMapper) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -42,7 +39,7 @@ public class AiInterpretationConfig {
         return new OpenAiCompatibleAiInterpretationProvider(properties, restClient, objectMapper);
     }
 
-    private String trimTrailingSlash(String value) {
+    private static String trimTrailingSlash(String value) {
         if (value.endsWith("/")) {
             return value.substring(0, value.length() - 1);
         }

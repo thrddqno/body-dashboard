@@ -1,3 +1,11 @@
+body-dashboard:
+  ai:
+    connectors:
+      settings-file: ${java.io.tmpdir}/body-dashboard-unconfigured-test/ai-connectors.json
+  workouts:
+    auto-resolve:
+      enabled: false
+
 spring:
   datasource:
     url: jdbc:h2:mem:bodydashboard;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH

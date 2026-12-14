@@ -28,7 +28,7 @@ with sync_playwright() as p:
     if state=='none': expect(card.get_by_role('button',name='Generate weekly analysis')).to_be_visible()
     elif state=='error': expect(card.get_by_role('button',name='Retry')).to_be_visible()
     else:
-     link=card.get_by_role('link',name='Add measurement');expect(link).to_have_attribute('href','/measurements');link.focus();expect(link).to_be_focused()
+     link=card.get_by_role('link',name='Log weight');expect(link).to_have_attribute('href','/measurements');link.focus();expect(link).to_be_focused()
      if state=='stale': expect(card.get_by_text('From a previous week',exact=True)).to_be_visible();expect(card.get_by_role('button',name='Regenerate')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if state=='populated':

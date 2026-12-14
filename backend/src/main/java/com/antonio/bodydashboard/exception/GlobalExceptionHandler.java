@@ -45,6 +45,13 @@ public class GlobalExceptionHandler {
 				.body(ApiError.of(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), exception.getMessage()));
 	}
 
+    @ExceptionHandler(com.antonio.bodydashboard.service.ai.connector.ConnectorException.class)
+    public ResponseEntity<Map<String, String>> handleConnectorException(
+            com.antonio.bodydashboard.service.ai.connector.ConnectorException exception) {
+        int status = exception.code() == com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.BUSY ? 409 : 422;
+        return ResponseEntity.status(status).body(Map.of("message", exception.getMessage(), "code", exception.code().name()));
+    }
+
 	@ExceptionHandler(AiProviderException.class)
 	public ResponseEntity<ApiError> handleAiProviderException(AiProviderException exception) {
 		String causeType = exception.getCause() == null

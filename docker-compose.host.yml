@@ -1,0 +1,9 @@
+# Host Java backend, existing containerized frontend and PostgreSQL.
+# Start frontend explicitly with --no-deps so the Docker backend stays stopped.
+services:
+  frontend:
+    network_mode: host
+    ports: !reset []
+    depends_on: !reset []
+    volumes:
+      - ./deploy/nginx.host.conf:/etc/nginx/conf.d/default.conf:ro
