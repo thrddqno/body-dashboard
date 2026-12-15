@@ -4,15 +4,19 @@ import { initialExercises, newExercise, newSet, workoutPayload } from './draft'
 
 const base = { date: '2026-12-10', type: 'UPPER_A', status: 'COMPLETED', notes: '' } as const
 
-const plan = { workoutType: 'UPPER_A', exercises: [
-  { name: 'Incline Dumbbell Press', sets: 3 }, { name: 'Cable Curl', sets: 2 },
-] } as TrainingPlan
+const plan = {
+  workoutType: 'UPPER_A',
+  exercises: [
+    { name: 'Incline Dumbbell Press', sets: 3 },
+    { name: 'Cable Curl', sets: 2 },
+  ],
+} as TrainingPlan
 const emptyWorkout = { workoutType: 'UPPER_A', exercises: [] } as unknown as Workout
 
 it('seeds an empty edit with temporary planned exercises and saves only entered sets', () => {
   const draft = initialExercises(plan, emptyWorkout)
-  expect(draft.map(exercise => exercise.name)).toEqual(['Incline Dumbbell Press', 'Cable Curl'])
-  expect(draft.every(exercise => exercise.seeded && exercise.sets.length === 1)).toBe(true)
+  expect(draft.map((exercise) => exercise.name)).toEqual(['Incline Dumbbell Press', 'Cable Curl'])
+  expect(draft.every((exercise) => exercise.seeded && exercise.sets.length === 1)).toBe(true)
   draft[0].name = 'Renamed suggestion'
   expect(workoutPayload({ ...base, exercises: draft }).body.exercises).toEqual([])
   draft[1].sets[0].load = '15'
@@ -20,18 +24,24 @@ it('seeds an empty edit with temporary planned exercises and saves only entered 
   draft[1].sets[0].reps = '10'
   const result = workoutPayload({ ...base, exercises: draft })
   expect(result.errors).toEqual({})
-  expect(result.body.exercises.map(exercise => exercise.exerciseName)).toEqual(['Cable Curl'])
+  expect(result.body.exercises.map((exercise) => exercise.exerciseName)).toEqual(['Cable Curl'])
 })
 
 it('preserves recorded exercises and sets, appending missing plan rows without name duplicates', () => {
-  const workout = { ...emptyWorkout, exercises: [
-    { exerciseName: 'Custom lift', sets: [] },
-    { exerciseName: 'INCLINE-dumbbell press', sets: [{ weightKg: 20, reps: 8, rir: 2, warmup: false }] },
-  ] } as Workout
+  const workout = {
+    ...emptyWorkout,
+    exercises: [
+      { exerciseName: 'Custom lift', sets: [] },
+      { exerciseName: 'INCLINE-dumbbell press', sets: [{ weightKg: 20, reps: 8, rir: 2, warmup: false }] },
+    ],
+  } as Workout
   const draft = initialExercises(plan, workout)
-  expect(draft.map(exercise => exercise.name)).toEqual(['Custom lift', 'INCLINE-dumbbell press', 'Cable Curl'])
+  expect(draft.map((exercise) => exercise.name)).toEqual(['Custom lift', 'INCLINE-dumbbell press', 'Cable Curl'])
   const result = workoutPayload({ ...base, exercises: draft })
-  expect(result.body.exercises.map(exercise => exercise.exerciseName)).toEqual(['Custom lift', 'INCLINE-dumbbell press'])
+  expect(result.body.exercises.map((exercise) => exercise.exerciseName)).toEqual([
+    'Custom lift',
+    'INCLINE-dumbbell press',
+  ])
   expect(result.body.exercises[1].sets[0]).toMatchObject({ weightKg: 20, reps: 8, rir: 2, warmup: false })
   expect(workout.exercises).toHaveLength(2)
 })
@@ -67,6 +77,6 @@ it('skips untouched scheduled rows and reports a partially entered set', () => {
   const entered = newExercise('Press', true)
   entered.sets[0].load = '20'
   const { body, errors } = workoutPayload({ ...base, exercises: [blank, entered] })
-  expect(body.exercises.map(exercise => exercise.exerciseName)).toEqual(['Press'])
+  expect(body.exercises.map((exercise) => exercise.exerciseName)).toEqual(['Press'])
   expect(errors[`reps-${entered.sets[0].key}`]).toBe('Enter a value.')
 })

@@ -8,7 +8,6 @@ import { QuickActions } from './QuickActions'
 import { Notifications } from './Notifications'
 import { mobileMedia, useMedia } from '../utils/useMedia'
 
-
 type Theme = 'light' | 'dark'
 
 function readTheme(): Theme | null {
@@ -53,47 +52,79 @@ export function AppShell() {
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   const SidebarIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const switchLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-  const themeButton = <Button variant="ghost" className="theme-button" onClick={toggleTheme} aria-label={switchLabel}>
-    <ThemeIcon size={18} aria-hidden="true" /><span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
-  </Button>
+  const themeButton = (
+    <Button variant="ghost" className="theme-button" onClick={toggleTheme} aria-label={switchLabel}>
+      <ThemeIcon size={18} aria-hidden="true" />
+      <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+    </Button>
+  )
 
-  return <Tooltip.Provider delayDuration={350}>
-    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className="shell-header">
-        <Link to="/" className="brand" aria-label="Body Dashboard, Today">
-          <span className="brand-mark"><Activity size={22} aria-hidden="true" /></span>
-          <span className="brand-name">Body<br className="desktop-break" /> Dashboard</span>
-        </Link>
-        <div className="mobile-theme">{themeButton}</div>
-      </header>
-      <aside className="sidebar" aria-label="Workspace">
-        <nav aria-label="Main navigation">
-          {destinations.map(({ to, label, icon: Icon }) => {
-            const link = <NavLink to={to} end={to === '/'} aria-label={label}>
-              <Icon size={19} aria-hidden="true" /><span>{label}</span>
+  return (
+    <Tooltip.Provider delayDuration={350}>
+      <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+        <header className="shell-header">
+          <Link to="/" className="brand" aria-label="Body Dashboard, Today">
+            <span className="brand-mark">
+              <Activity size={22} aria-hidden="true" />
+            </span>
+            <span className="brand-name">
+              Body
+              <br className="desktop-break" /> Dashboard
+            </span>
+          </Link>
+          <div className="mobile-theme">{themeButton}</div>
+        </header>
+        <aside className="sidebar" aria-label="Workspace">
+          <nav aria-label="Main navigation">
+            {destinations.map(({ to, label, icon: Icon }) => {
+              const link = (
+                <NavLink to={to} end={to === '/'} aria-label={label}>
+                  <Icon size={19} aria-hidden="true" />
+                  <span>{label}</span>
+                </NavLink>
+              )
+              return collapsed ? (
+                <Hint key={to} label={label}>
+                  {link}
+                </Hint>
+              ) : (
+                <div key={to}>{link}</div>
+              )
+            })}
+          </nav>
+          <div className="sidebar-tools">
+            {!mobile && <QuickActions collapsed={collapsed} />}
+            {collapsed ? <Hint label={switchLabel}>{themeButton}</Hint> : themeButton}
+            <Hint label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+              <Button
+                variant="ghost"
+                className="theme-button"
+                onClick={toggleSidebar}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-expanded={!collapsed}
+              >
+                <SidebarIcon size={18} aria-hidden="true" />
+                <span>Collapse sidebar</span>
+              </Button>
+            </Hint>
+          </div>
+        </aside>
+        <main ref={main} id="main-content" className="main-content" tabIndex={-1}>
+          <Outlet />
+        </main>
+        <nav className="mobile-nav" aria-label="Main navigation">
+          {destinations.map(({ to, label, short, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} aria-label={label}>
+              <Icon size={19} aria-hidden="true" />
+              <span>{short}</span>
             </NavLink>
-            return collapsed ? <Hint key={to} label={label}>{link}</Hint> : <div key={to}>{link}</div>
-          })}
+          ))}
         </nav>
-        <div className="sidebar-tools">
-          {!mobile && <QuickActions collapsed={collapsed} />}
-          {collapsed ? <Hint label={switchLabel}>{themeButton}</Hint> : themeButton}
-          <Hint label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-            <Button variant="ghost" className="theme-button" onClick={toggleSidebar}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
-              <SidebarIcon size={18} aria-hidden="true" /><span>Collapse sidebar</span>
-            </Button>
-          </Hint>
-        </div>
-      </aside>
-      <main ref={main} id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
-      <nav className="mobile-nav" aria-label="Main navigation">
-        {destinations.map(({ to, label, short, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} aria-label={label}>
-          <Icon size={19} aria-hidden="true" /><span>{short}</span>
-        </NavLink>)}
-      </nav>
-      <Notifications theme={theme} mobile={mobile} />
-    </div>
-  </Tooltip.Provider>
+        <Notifications theme={theme} mobile={mobile} />
+      </div>
+    </Tooltip.Provider>
+  )
 }

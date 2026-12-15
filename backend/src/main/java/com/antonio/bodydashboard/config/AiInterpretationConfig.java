@@ -1,15 +1,14 @@
 package com.antonio.bodydashboard.config;
 
+import com.antonio.bodydashboard.service.ai.OpenAiCompatibleAiInterpretationProvider;
+import com.antonio.bodydashboard.service.ai.connector.CliAiProvider;
+import com.antonio.bodydashboard.service.ai.connector.ConnectorSettingsService;
+import com.antonio.bodydashboard.service.ai.connector.RoutingAiProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
-
-import com.antonio.bodydashboard.service.ai.OpenAiCompatibleAiInterpretationProvider;
-import com.antonio.bodydashboard.service.ai.connector.ConnectorSettingsService;
-import com.antonio.bodydashboard.service.ai.connector.CliAiProvider;
-import com.antonio.bodydashboard.service.ai.connector.RoutingAiProvider;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
@@ -17,15 +16,12 @@ import tools.jackson.databind.ObjectMapper;
 public class AiInterpretationConfig {
 
     @Bean
-    RoutingAiProvider routingAiProvider(
-            ConnectorSettingsService settings,
-            CliAiProvider cli, ObjectMapper mapper) {
+    RoutingAiProvider routingAiProvider(ConnectorSettingsService settings, CliAiProvider cli, ObjectMapper mapper) {
         return new RoutingAiProvider(settings, cli, mapper);
     }
 
     public static OpenAiCompatibleAiInterpretationProvider openAiCompatibleAiInterpretationProvider(
-            AiInterpretationProperties properties,
-            ObjectMapper objectMapper) {
+            AiInterpretationProperties properties, ObjectMapper objectMapper) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.getTimeout());
         requestFactory.setReadTimeout(properties.getTimeout());

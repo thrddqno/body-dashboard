@@ -37,7 +37,10 @@ export async function checkMcpConnection(signal?: AbortSignal): Promise<McpConne
     if (error instanceof StreamableHTTPError && error.code === 404) {
       throw new Error('MCP is unavailable. Enable MCP_ENABLED on the backend, then check again.', { cause: error })
     }
-    throw new Error('Could not connect to the local MCP server. Check that the backend is running and MCP is enabled.', { cause: error })
+    throw new Error(
+      'Could not connect to the local MCP server. Check that the backend is running and MCP is enabled.',
+      { cause: error },
+    )
   } finally {
     // Session deletion is optional in MCP. Closing still releases the local stream
     // when a server rejects DELETE or the connection never initialized.

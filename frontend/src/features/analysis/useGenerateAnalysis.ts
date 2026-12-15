@@ -12,9 +12,10 @@ export function useGenerateAnalysis() {
     mutationKey,
     mutationFn: api.generateAnalysis,
     retry: false,
-    onMutate: () => toast.loading('Generating weekly analysis…', {
-      description: 'You can keep using the dashboard while this runs.',
-    }),
+    onMutate: () =>
+      toast.loading('Generating weekly analysis…', {
+        description: 'You can keep using the dashboard while this runs.',
+      }),
     // Mutation callbacks keep running when the analysis page unmounts.
     onSuccess: async (result, _variables, toastId) => {
       await cache.cancelQueries({ queryKey: queries.analysis().queryKey })

@@ -4,69 +4,62 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-public record DashboardResponse(
-		Today today,
-		Body body,
-		Training training,
-		List<Day> week) {
+public record DashboardResponse(Today today, Body body, Training training, List<Day> week) {
 
-	public record Today(
-			LocalDate date,
-			DailyLogResponse dailyLog) {
-	}
+    public record Today(LocalDate date, DailyLogResponse dailyLog) {}
 
-	public record Body(
-			BigDecimal currentWeightKg,
-			BigDecimal activeTargetKg,
-			BigDecimal weightRemainingKg,
-			Goal goal,
-			List<BodyMetricResponse> recentMetrics) {
-	}
+    public record Body(
+            BigDecimal currentWeightKg,
+            BigDecimal activeTargetKg,
+            BigDecimal weightRemainingKg,
+            Goal goal,
+            List<BodyMetricResponse> recentMetrics) {}
 
-	/**
-	 * Staged goal summary. The active target is the Stage 1 milestone; the
-	 * stage 2 range is a future/reassessment target, not the current
-	 * completion threshold.
-	 */
-	public record Goal(
-			LocalDate baselineDate,
-			BigDecimal baselineWeightKg,
-			BigDecimal stage1TargetKg,
-			BigDecimal stage2MinKg,
-			BigDecimal stage2MaxKg,
-			Integer calorieTargetKcal,
-			Integer estimatedMaintenanceMinKcal,
-			Integer estimatedMaintenanceMaxKcal,
-			BigDecimal minWeightLossKgPerWeek,
-			BigDecimal maxWeightLossKgPerWeek) {
-	}
+    /**
+     * Staged goal summary. The active target is the Stage 1 milestone; the
+     * stage 2 range is a future/reassessment target, not the current
+     * completion threshold.
+     */
+    public record Goal(
+            LocalDate baselineDate,
+            BigDecimal baselineWeightKg,
+            BigDecimal stage1TargetKg,
+            BigDecimal stage2MinKg,
+            BigDecimal stage2MaxKg,
+            Integer calorieTargetKcal,
+            Integer estimatedMaintenanceMinKcal,
+            Integer estimatedMaintenanceMaxKcal,
+            BigDecimal minWeightLossKgPerWeek,
+            BigDecimal maxWeightLossKgPerWeek) {}
 
-	public enum DayStatus { DONE, MISSED, TODAY, PLANNED, REST, NO_PLAN }
+    public enum DayStatus {
+        DONE,
+        MISSED,
+        TODAY,
+        PLANNED,
+        REST,
+        NO_PLAN
+    }
 
-	/**
-	 * One Monday-to-Sunday day of the current week.
-	 *
-	 * @param plannedWorkoutType workout type to request the day's training plan with: the type of a
-	 *        planned non-rest record if one exists, otherwise the weekday schedule type (null if none)
-	 * @param workoutType display type: first non-rest record, else scheduled type, else first record
-	 * @param session the record a "view workout" action should open (completed, then missed, then
-	 *        planned training, then a rest record), or null when nothing is recorded
-	 */
-	public record Day(
-			LocalDate date,
-			DayStatus status,
-			String plannedWorkoutType,
-			String workoutType,
-			WorkoutSummaryResponse session,
-			Integer sleepMinutes,
-			Integer steps,
-			Integer estimatedCalories,
-			BigDecimal weightKg) {
-	}
+    /**
+     * One Monday-to-Sunday day of the current week.
+     *
+     * @param plannedWorkoutType workout type to request the day's training plan with: the type of a
+     *        planned non-rest record if one exists, otherwise the weekday schedule type (null if none)
+     * @param workoutType display type: first non-rest record, else scheduled type, else first record
+     * @param session the record a "view workout" action should open (completed, then missed, then
+     *        planned training, then a rest record), or null when nothing is recorded
+     */
+    public record Day(
+            LocalDate date,
+            DayStatus status,
+            String plannedWorkoutType,
+            String workoutType,
+            WorkoutSummaryResponse session,
+            Integer sleepMinutes,
+            Integer steps,
+            Integer estimatedCalories,
+            BigDecimal weightKg) {}
 
-	public record Training(
-			WorkoutSummaryResponse latestWorkout,
-			long completedThisWeek,
-			long missedThisWeek) {
-	}
+    public record Training(WorkoutSummaryResponse latestWorkout, long completedThisWeek, long missedThisWeek) {}
 }

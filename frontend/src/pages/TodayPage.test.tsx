@@ -9,21 +9,39 @@ import { TodayPage } from './TodayPage'
 
 afterEach(() => vi.restoreAllMocks())
 beforeEach(() => {
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  window.matchMedia = vi
+    .fn()
+    .mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })
 })
 
 const day = (date: string, status: DashboardDay['status'], workoutType: string | null): DashboardDay => ({
-  date, status, workoutType, plannedWorkoutType: workoutType, session: null,
-  sleepMinutes: null, steps: null, estimatedCalories: null, weightKg: null,
+  date,
+  status,
+  workoutType,
+  plannedWorkoutType: workoutType,
+  session: null,
+  sleepMinutes: null,
+  steps: null,
+  estimatedCalories: null,
+  weightKg: null,
 })
 
 const dashboard = {
   today: { date: '2026-12-16', dailyLog: null },
   body: {
-    currentWeightKg: null, activeTargetKg: 104, weightRemainingKg: null, recentMetrics: [],
+    currentWeightKg: null,
+    activeTargetKg: 104,
+    weightRemainingKg: null,
+    recentMetrics: [],
     goal: {
-      baselineDate: '2026-01-01', baselineWeightKg: 115, stage1TargetKg: 104, stage2MinKg: 100, stage2MaxKg: 101,
-      calorieTargetKcal: 2500, estimatedMaintenanceMinKcal: 3000, estimatedMaintenanceMaxKcal: 3300,
+      baselineDate: '2026-01-01',
+      baselineWeightKg: 115,
+      stage1TargetKg: 104,
+      stage2MinKg: 100,
+      stage2MaxKg: 101,
+      calorieTargetKcal: 2500,
+      estimatedMaintenanceMinKcal: 3000,
+      estimatedMaintenanceMaxKcal: 3300,
     },
   },
   training: { latestWorkout: null, completedThisWeek: 1, missedThisWeek: 1 },
@@ -39,7 +57,16 @@ const dashboard = {
 } as unknown as Dashboard
 
 it('renders the training week from the dashboard snapshot with a single plan request', async () => {
-  const plan = vi.spyOn(api, 'plan').mockResolvedValue({ workoutType: 'REST', title: 'Rest day', exercises: [], warmup: [], guardrails: [], optional: [] } as unknown as TrainingPlan)
+  const plan = vi
+    .spyOn(api, 'plan')
+    .mockResolvedValue({
+      workoutType: 'REST',
+      title: 'Rest day',
+      exercises: [],
+      warmup: [],
+      guardrails: [],
+      optional: [],
+    } as unknown as TrainingPlan)
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   cache.setQueryData(queries.dashboard().queryKey, dashboard)
   cache.setQueryData(queries.weekly().queryKey, {
@@ -50,8 +77,20 @@ it('renders the training week from the dashboard snapshot with a single plan req
     decision: { verdict: 'MAINTAIN', sufficientData: true, factors: [] },
   } satisfies WeeklyAnalytics)
   cache.setQueryData(queries.analysis().queryKey, null)
-  cache.setQueryData(queries.workoutPage(0, 7).queryKey, { workouts: [], page: 0, pageSize: 7, totalElements: 0, totalPages: 0 })
-  render(<QueryClientProvider client={cache}><MemoryRouter><TodayPage /></MemoryRouter></QueryClientProvider>)
+  cache.setQueryData(queries.workoutPage(0, 7).queryKey, {
+    workouts: [],
+    page: 0,
+    pageSize: 7,
+    totalElements: 0,
+    totalPages: 0,
+  })
+  render(
+    <QueryClientProvider client={cache}>
+      <MemoryRouter>
+        <TodayPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 
   const week = (await screen.findByRole('heading', { name: 'Training week' })).closest('section')!
   const days = within(week).getAllByRole('button')

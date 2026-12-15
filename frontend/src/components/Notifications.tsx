@@ -14,9 +14,11 @@ export function Notifications({ theme, mobile }: { theme: 'light' | 'dark'; mobi
       return
     }
     if (event.key !== 'Tab') return
-    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(
-      '[data-sonner-toast][data-visible="true"][data-removed="false"] button:not(:disabled)',
-    ))
+    const buttons = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[data-sonner-toast][data-visible="true"][data-removed="false"] button:not(:disabled)',
+      ),
+    )
     if (!buttons.length) return
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
     const next = event.shiftKey ? (index <= 0 ? buttons.length - 1 : index - 1) : (index + 1) % buttons.length
@@ -24,12 +26,23 @@ export function Notifications({ theme, mobile }: { theme: 'light' | 'dark'; mobi
     buttons[next].focus()
   }
 
-  return <div onKeyDown={handleKeys} onFocus={event => {
-    if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) {
-      previousFocus.current = event.relatedTarget
-    }
-  }}>
-    <Toaster theme={theme} closeButton position={mobile ? 'top-center' : 'bottom-right'} visibleToasts={2} mobileOffset={12}
-      toastOptions={{ className: 'app-toast' }} />
-  </div>
+  return (
+    <div
+      onKeyDown={handleKeys}
+      onFocus={(event) => {
+        if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) {
+          previousFocus.current = event.relatedTarget
+        }
+      }}
+    >
+      <Toaster
+        theme={theme}
+        closeButton
+        position={mobile ? 'top-center' : 'bottom-right'}
+        visibleToasts={2}
+        mobileOffset={12}
+        toastOptions={{ className: 'app-toast' }}
+      />
+    </div>
+  )
 }

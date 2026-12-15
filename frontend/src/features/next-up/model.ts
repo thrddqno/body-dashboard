@@ -21,4 +21,6 @@ const gapLabels: Partial<Record<DataGapCode, string>> = {
   ADHERENCE_UNAVAILABLE: 'No planned workouts this week',
   NO_RECENT_WORKOUTS: 'No recent workouts',
 }
-export function gapLabel(gap: DataGap) { return gapLabels[gap.code] ?? gap.message }
+export function gapLabel(gap: DataGap) {
+  return gapLabels[gap.code] ?? gap.message
+}

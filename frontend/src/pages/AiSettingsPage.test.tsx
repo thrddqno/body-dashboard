@@ -5,13 +5,24 @@ import { AiSettingsPage } from './AiSettingsPage'
 import { settingsApi } from '../features/settings/api'
 import type { Settings } from '../features/settings/api'
 
-vi.mock('../features/settings/api', async importOriginal => ({
-  ...await importOriginal<typeof import('../features/settings/api')>(),
+vi.mock('../features/settings/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/settings/api')>()),
   settingsApi: { get: vi.fn(), save: vi.fn(), status: vi.fn(), test: vi.fn() },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
-const initial: Settings = { config: { provider: 'NONE', claudeModel: '', codexModel: '', apiModel: 'test-model',
-  apiBaseUrl: 'https://example.com/v1', apiTimeoutSeconds: 30, cliTimeoutSeconds: 180 }, apiKeyConfigured: true, source: 'saved' }
+const initial: Settings = {
+  config: {
+    provider: 'NONE',
+    claudeModel: '',
+    codexModel: '',
+    apiModel: 'test-model',
+    apiBaseUrl: 'https://example.com/v1',
+    apiTimeoutSeconds: 30,
+    cliTimeoutSeconds: 180,
+  },
+  apiKeyConfigured: true,
+  source: 'saved',
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -22,8 +33,13 @@ beforeEach(() => {
   ])
 })
 function setup() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <AiSettingsPage /></QueryClientProvider>)
+  return render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}
+    >
+      <AiSettingsPage />
+    </QueryClientProvider>,
+  )
 }
 
 it('shows saved state without starting a paid test or generation', async () => {
@@ -34,14 +50,21 @@ it('shows saved state without starting a paid test or generation', async () => {
 })
 
 it('tests an unsaved connector and only saves on explicit submit', async () => {
-  vi.mocked(settingsApi.test).mockResolvedValue({ provider: 'CODEX', status: 'READY', message: 'Connected without fitness records.' })
-  vi.mocked(settingsApi.save).mockImplementation(async update => ({ ...initial, config: update.config }))
+  vi.mocked(settingsApi.test).mockResolvedValue({
+    provider: 'CODEX',
+    status: 'READY',
+    message: 'Connected without fitness records.',
+  })
+  vi.mocked(settingsApi.save).mockImplementation(async (update) => ({ ...initial, config: update.config }))
   setup()
   fireEvent.click(await screen.findByRole('radio', { name: /Codex/ }))
   fireEvent.change(screen.getByLabelText('Model override'), { target: { value: 'my-model' } })
   fireEvent.click(screen.getByRole('button', { name: 'Test connection' }))
   expect(await screen.findByText('Connected without fitness records.')).toBeVisible()
-  expect(settingsApi.test).toHaveBeenCalledWith(expect.objectContaining({ config: expect.objectContaining({ provider: 'CODEX', codexModel: 'my-model' }) }), expect.anything())
+  expect(settingsApi.test).toHaveBeenCalledWith(
+    expect.objectContaining({ config: expect.objectContaining({ provider: 'CODEX', codexModel: 'my-model' }) }),
+    expect.anything(),
+  )
   expect(settingsApi.save).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   await waitFor(() => expect(settingsApi.save).toHaveBeenCalledTimes(1))
@@ -66,10 +89,16 @@ it('retains unsaved fields after a failed save and does not retry automatically'
 })
 
 it('supports explicit key removal while disabled and clears replacement input after save', async () => {
-  vi.mocked(settingsApi.save).mockImplementation(async update => ({ config: update.config, apiKeyConfigured: false, source: 'saved' }))
+  vi.mocked(settingsApi.save).mockImplementation(async (update) => ({
+    config: update.config,
+    apiKeyConfigured: false,
+    source: 'saved',
+  }))
   setup()
   fireEvent.click(await screen.findByLabelText('Remove saved API key'))
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-  await waitFor(() => expect(settingsApi.save).toHaveBeenCalledWith(expect.objectContaining({ clearApiKey: true }), expect.anything()))
+  await waitFor(() =>
+    expect(settingsApi.save).toHaveBeenCalledWith(expect.objectContaining({ clearApiKey: true }), expect.anything()),
+  )
   await waitFor(() => expect(screen.queryByLabelText('Remove saved API key')).not.toBeInTheDocument())
 })

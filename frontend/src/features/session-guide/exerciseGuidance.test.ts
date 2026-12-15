@@ -23,11 +23,21 @@ it.each([
 })
 
 it.each([
-  'Bulgarian Split Squat', 'Calf Raise', 'Face Pull', 'Hip Thrust Machine',
-  'Leg Curl', 'Seated Leg Curl', 'Leg Extension', 'Leg Press', 'Pallof Press',
-  'Supported Split Squat', 'Neutral-Grip Pulldown', 'Seated Machine Shoulder Press',
-  'Reverse Pec Deck', 'Rope Pressdown',
-])('provides complete form guidance for %s', name => {
+  'Bulgarian Split Squat',
+  'Calf Raise',
+  'Face Pull',
+  'Hip Thrust Machine',
+  'Leg Curl',
+  'Seated Leg Curl',
+  'Leg Extension',
+  'Leg Press',
+  'Pallof Press',
+  'Supported Split Squat',
+  'Neutral-Grip Pulldown',
+  'Seated Machine Shoulder Press',
+  'Reverse Pec Deck',
+  'Rope Pressdown',
+])('provides complete form guidance for %s', (name) => {
   const guidance = findExerciseGuidance(name)
   expect(guidance?.muscles.length).toBeGreaterThan(0)
   expect(guidance?.setup.length).toBeGreaterThan(0)
@@ -45,8 +55,13 @@ it('keeps equipment variants separate and unknown names empty', () => {
 
 it('includes added guidance in the export model while preserving program prescriptions', () => {
   const plan = {
-    title: 'Upper', date: '2026-12-13', workoutType: 'UPPER_A', subtitle: '',
-    exercises: [{ name: 'Cable Rows (Wide)', sets: 3, reps: '8-12', rir: '2', rest: '90s', notes: null, setPrescription: null }],
+    title: 'Upper',
+    date: '2026-12-13',
+    workoutType: 'UPPER_A',
+    subtitle: '',
+    exercises: [
+      { name: 'Cable Rows (Wide)', sets: 3, reps: '8-12', rir: '2', rest: '90s', notes: null, setPrescription: null },
+    ],
   } as TrainingPlan
   const exercise = guideModel(plan).exercises[0]
   expect(exercise.guidance?.steps[0]).toContain('elbows flared')
@@ -55,4 +70,6 @@ it('includes added guidance in the export model while preserving program prescri
 })
 
 import { databaseExerciseNames } from './databaseExerciseNames'
-it.each(databaseExerciseNames)('resolves database exercise %s', name => { expect(findExerciseGuidance(name), name).not.toBeNull() })
+it.each(databaseExerciseNames)('resolves database exercise %s', (name) => {
+  expect(findExerciseGuidance(name), name).not.toBeNull()
+})

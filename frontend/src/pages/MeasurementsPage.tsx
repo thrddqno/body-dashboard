@@ -21,7 +21,11 @@ const definitions = {
   Waist: { field: 'waistCm', unit: 'cm', icon: Ruler },
   'Body fat': { field: 'bodyFatPercentage', unit: '%', icon: ScanLine },
 } as const
-const ranges = [{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'all', label: 'All time' }]
+const ranges = [
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+  { value: 'all', label: 'All time' },
+]
 const weightLimits = { min: 0.01, max: 9999.99, decimals: 2 }
 
 function MeasurementForm({ today, save }: { today: string; save: ReturnType<typeof useMeasurementSave> }) {
@@ -29,8 +33,8 @@ function MeasurementForm({ today, save }: { today: string; save: ReturnType<type
   const [errors, setErrors] = useState<Record<string, string>>({})
   const pending = save.isPending
   const update = (name: keyof typeof values, value: string) => {
-    setValues(current => ({ ...current, [name]: value }))
-    setErrors(current => ({ ...current, [name]: '' }))
+    setValues((current) => ({ ...current, [name]: value }))
+    setErrors((current) => ({ ...current, [name]: '' }))
     if (save.isError) save.clear()
   }
 
@@ -54,22 +58,62 @@ function MeasurementForm({ today, save }: { today: string; save: ReturnType<type
   }
 
   const serverErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  return <form className="form-stack" noValidate onSubmit={submit} aria-busy={pending}>
-    <Field label="Date" error={errors.date || serverErrors.date}>{props =>
-      <Input {...props} type="date" required value={values.date} disabled={pending} onChange={event => update('date', event.target.value)} />}
-    </Field>
-    <Field label="Weight (kg)" error={errors.weightKg || serverErrors.weightKg}>{props =>
-      <Input {...props} inputMode="decimal" required value={values.weightKg} disabled={pending} onChange={event => update('weightKg', event.target.value)} />}
-    </Field>
-    <Field label="Waist (cm)" hint="Optional" error={errors.waistCm || serverErrors.waistCm}>{props =>
-      <Input {...props} inputMode="decimal" value={values.waistCm} disabled={pending} onChange={event => update('waistCm', event.target.value)} />}
-    </Field>
-    <Field label="Body fat (%)" hint="Optional" error={errors.bodyFatPercentage || serverErrors.bodyFatPercentage}>{props =>
-      <Input {...props} inputMode="decimal" value={values.bodyFatPercentage} disabled={pending} onChange={event => update('bodyFatPercentage', event.target.value)} />}
-    </Field>
-    {save.isError && <ErrorState error={save.error} retry={save.retry} />}
-    <div className="form-footer"><Button type="submit" variant="primary" disabled={pending}>{pending ? 'Saving…' : 'Save measurement'}</Button></div>
-  </form>
+  return (
+    <form className="form-stack" noValidate onSubmit={submit} aria-busy={pending}>
+      <Field label="Date" error={errors.date || serverErrors.date}>
+        {(props) => (
+          <Input
+            {...props}
+            type="date"
+            required
+            value={values.date}
+            disabled={pending}
+            onChange={(event) => update('date', event.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Weight (kg)" error={errors.weightKg || serverErrors.weightKg}>
+        {(props) => (
+          <Input
+            {...props}
+            inputMode="decimal"
+            required
+            value={values.weightKg}
+            disabled={pending}
+            onChange={(event) => update('weightKg', event.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Waist (cm)" hint="Optional" error={errors.waistCm || serverErrors.waistCm}>
+        {(props) => (
+          <Input
+            {...props}
+            inputMode="decimal"
+            value={values.waistCm}
+            disabled={pending}
+            onChange={(event) => update('waistCm', event.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Body fat (%)" hint="Optional" error={errors.bodyFatPercentage || serverErrors.bodyFatPercentage}>
+        {(props) => (
+          <Input
+            {...props}
+            inputMode="decimal"
+            value={values.bodyFatPercentage}
+            disabled={pending}
+            onChange={(event) => update('bodyFatPercentage', event.target.value)}
+          />
+        )}
+      </Field>
+      {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+      <div className="form-footer">
+        <Button type="submit" variant="primary" disabled={pending}>
+          {pending ? 'Saving…' : 'Save measurement'}
+        </Button>
+      </div>
+    </form>
+  )
 }
 
 function useMeasurementSave(close: () => void) {
@@ -85,23 +129,32 @@ function useMeasurementSave(close: () => void) {
 }
 
 function MeasurementTiles({ history }: { history: Measurement[] }) {
-  return <div className="measurement-tiles">
-    {metrics.map(metric => {
-      const { field, unit, icon: Icon } = definitions[metric]
-      const latest = history.find(item => item[field] != null)
-      return <section className="panel measure-tile" key={metric}>
-        <h2>{metric}</h2><Icon size={18} className="panel-icon" aria-hidden="true" />
-        <p className="measure-value">{formatValue(latest?.[field], unit)}</p>
-        {latest && <time className="muted small" dateTime={latest.date}>{recordDate(latest.date)}</time>}
-      </section>
-    })}
-  </div>
+  return (
+    <div className="measurement-tiles">
+      {metrics.map((metric) => {
+        const { field, unit, icon: Icon } = definitions[metric]
+        const latest = history.find((item) => item[field] != null)
+        return (
+          <section className="panel measure-tile" key={metric}>
+            <h2>{metric}</h2>
+            <Icon size={18} className="panel-icon" aria-hidden="true" />
+            <p className="measure-value">{formatValue(latest?.[field], unit)}</p>
+            {latest && (
+              <time className="muted small" dateTime={latest.date}>
+                {recordDate(latest.date)}
+              </time>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
 }
 
 export function MeasurementsPage() {
   const history = useQuery(queries.measurements())
   const dashboard = useQuery(queries.dashboard())
-  const [metric, setMetric] = useState<typeof metrics[number]>('Weight')
+  const [metric, setMetric] = useState<(typeof metrics)[number]>('Weight')
   const [range, setRange] = useState('30')
   const [open, setOpen] = useState(false)
   const mobile = useMedia(mobileMedia)
@@ -109,40 +162,93 @@ export function MeasurementsPage() {
   const save = useMeasurementSave(() => setOpen(false))
   const all = history.data ?? []
   const from = range === 'all' ? undefined : shiftDate(today, 1 - Number(range))
-  const displayed = from ? all.filter(item => item.date >= from && item.date <= today) : all
-  const points = [...displayed].reverse().map(item => ({ date: item.date, value: item[definitions[metric].field] }))
+  const displayed = from ? all.filter((item) => item.date >= from && item.date <= today) : all
+  const points = [...displayed].reverse().map((item) => ({ date: item.date, value: item[definitions[metric].field] }))
 
-  return <>
-    <PageHeader context="Body tracking" title="Measurements" description="Weight, waist and body fat over time."
-      action={<ModalForm mobile={mobile} open={open} onOpenChange={next => {
-        if (save.isPending) return
-        save.clear()
-        setOpen(next)
-      }} title="Add measurement" description="Weight is required. Add waist and body fat if you measured them."
-        trigger={<Button variant="primary"><Plus size={17} />Add measurement</Button>}>
-        <MeasurementForm today={today} save={save} />
-      </ModalForm>} />
-    {history.isPending ? <Loading label="Loading measurements" /> : history.isError
-      ? <ErrorState error={history.error} retry={() => void history.refetch()} />
-      : <div className="page-stack">
-        <MeasurementTiles history={all} />
-        <Panel title="Measurement trends" action={<Field label="Range">{props =>
-          <SelectField {...props} options={ranges} value={range} onChange={setRange} />}
-        </Field>}>
-          <Segments label="Measurement metric" value={metric} items={metrics} onChange={setMetric}>
-            <Suspense fallback={<Loading label="Loading chart" />}><TrendChart title={metric} unit={definitions[metric].unit} points={points}
-              from={from ?? points[0]?.date} to={from ? today : points.at(-1)?.date}
-              emptyAction={<Button onClick={() => setOpen(true)}>Add measurement</Button>} /></Suspense>
-          </Segments>
-        </Panel>
-        <Panel title="Measurement history">
-          {all.length ? <Table label="Measurement history"><thead><tr>
-            <th scope="col">Date</th><th scope="col">Weight (kg)</th><th scope="col">Waist (cm)</th><th scope="col">Body fat (%)</th>
-          </tr></thead><tbody>{all.map(item => <tr key={item.id}><th scope="row">{recordDate(item.date)}</th>
-            <td>{formatValue(item.weightKg)}</td><td>{formatValue(item.waistCm)}</td><td>{formatValue(item.bodyFatPercentage)}</td>
-          </tr>)}</tbody></Table>
-            : <Empty message="No measurements recorded yet." />}
-        </Panel>
-      </div>}
-  </>
+  return (
+    <>
+      <PageHeader
+        context="Body tracking"
+        title="Measurements"
+        description="Weight, waist and body fat over time."
+        action={
+          <ModalForm
+            mobile={mobile}
+            open={open}
+            onOpenChange={(next) => {
+              if (save.isPending) return
+              save.clear()
+              setOpen(next)
+            }}
+            title="Add measurement"
+            description="Weight is required. Add waist and body fat if you measured them."
+            trigger={
+              <Button variant="primary">
+                <Plus size={17} />
+                Add measurement
+              </Button>
+            }
+          >
+            <MeasurementForm today={today} save={save} />
+          </ModalForm>
+        }
+      />
+      {history.isPending ? (
+        <Loading label="Loading measurements" />
+      ) : history.isError ? (
+        <ErrorState error={history.error} retry={() => void history.refetch()} />
+      ) : (
+        <div className="page-stack">
+          <MeasurementTiles history={all} />
+          <Panel
+            title="Measurement trends"
+            action={
+              <Field label="Range">
+                {(props) => <SelectField {...props} options={ranges} value={range} onChange={setRange} />}
+              </Field>
+            }
+          >
+            <Segments label="Measurement metric" value={metric} items={metrics} onChange={setMetric}>
+              <Suspense fallback={<Loading label="Loading chart" />}>
+                <TrendChart
+                  title={metric}
+                  unit={definitions[metric].unit}
+                  points={points}
+                  from={from ?? points[0]?.date}
+                  to={from ? today : points.at(-1)?.date}
+                  emptyAction={<Button onClick={() => setOpen(true)}>Add measurement</Button>}
+                />
+              </Suspense>
+            </Segments>
+          </Panel>
+          <Panel title="Measurement history">
+            {all.length ? (
+              <Table label="Measurement history">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Weight (kg)</th>
+                    <th scope="col">Waist (cm)</th>
+                    <th scope="col">Body fat (%)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {all.map((item) => (
+                    <tr key={item.id}>
+                      <th scope="row">{recordDate(item.date)}</th>
+                      <td>{formatValue(item.weightKg)}</td>
+                      <td>{formatValue(item.waistCm)}</td>
+                      <td>{formatValue(item.bodyFatPercentage)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            ) : (
+              <Empty message="No measurements recorded yet." />
+            )}
+          </Panel>
+        </div>
+      )}
+    </>
+  )
 }

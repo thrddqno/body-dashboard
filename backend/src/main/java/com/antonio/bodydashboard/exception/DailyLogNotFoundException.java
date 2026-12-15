@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 public class DailyLogNotFoundException extends RuntimeException {
 
-	public DailyLogNotFoundException(LocalDate date) {
-		super("Daily log not found for date: " + date);
-	}
+    public DailyLogNotFoundException(LocalDate date) {
+        super("Daily log not found for date: " + date);
+    }
 }

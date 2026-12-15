@@ -14,8 +14,10 @@ describe('Body Dashboard API', () => {
     const fetch = mockedResponse(200, [])
     const controller = new AbortController()
     await api.workouts({ from: '2026-12-07', to: '2026-12-13' }, controller.signal)
-    expect(fetch).toHaveBeenCalledWith('/api/workouts?from=2026-12-07&to=2026-12-13',
-      expect.objectContaining({ signal: controller.signal }))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/workouts?from=2026-12-07&to=2026-12-13',
+      expect.objectContaining({ signal: controller.signal }),
+    )
     await api.plan('2026-12-07', 'Upper & back', controller.signal)
     expect(fetch.mock.lastCall?.[0]).toBe('/api/training-plans/2026-12-07?workoutType=Upper+%26+back')
   })
@@ -45,9 +47,13 @@ describe('Body Dashboard API', () => {
   })
 
   it('keeps validation and connection errors distinguishable', async () => {
-    mockedResponse(400, { message: 'Request validation failed', fieldErrors: { weightKg: 'Weight is required', unexpected: 17 } })
-    await expect(api.createMeasurement({ date: '', weightKg: 0, waistCm: null, bodyFatPercentage: null }))
-      .rejects.toMatchObject({ status: 400, fieldErrors: { weightKg: 'Weight is required' } })
+    mockedResponse(400, {
+      message: 'Request validation failed',
+      fieldErrors: { weightKg: 'Weight is required', unexpected: 17 },
+    })
+    await expect(
+      api.createMeasurement({ date: '', weightKg: 0, waistCm: null, bodyFatPercentage: null }),
+    ).rejects.toMatchObject({ status: 400, fieldErrors: { weightKg: 'Weight is required' } })
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     await expect(api.dashboard()).rejects.toBeInstanceOf(ApiError)
     await expect(api.dashboard()).rejects.toMatchObject({ status: 0 })

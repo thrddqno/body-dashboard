@@ -8,11 +8,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
+import com.antonio.bodydashboard.service.WorkoutAutoResolveService.ResolutionResult;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -21,54 +22,58 @@ import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.scheduling.support.SimpleTriggerContext;
 
-import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
-import com.antonio.bodydashboard.service.WorkoutAutoResolveService.ResolutionResult;
-
 class WorkoutAutoResolveJobTest {
-	private final WorkoutAutoResolveService service = mock(WorkoutAutoResolveService.class);
-	private final ApplicationContextRunner runner = new ApplicationContextRunner()
-			.withUserConfiguration(WorkoutAutoResolveJob.class)
-			.withBean(WorkoutAutoResolveService.class, () -> service);
+    private final WorkoutAutoResolveService service = mock(WorkoutAutoResolveService.class);
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(WorkoutAutoResolveJob.class)
+            .withBean(WorkoutAutoResolveService.class, () -> service);
 
-	@Test
-	void startupAndMidnightScheduleCallTheService() {
-		when(service.resolvePastWorkouts()).thenReturn(new ResolutionResult(LocalDate.of(2026, 12, 14), 2, 1));
-		runner.run(context -> {
-			context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0],
-					context.getSourceApplicationContext(), Duration.ZERO));
-			verify(service).resolvePastWorkouts();
+    @Test
+    void startupAndMidnightScheduleCallTheService() {
+        when(service.resolvePastWorkouts()).thenReturn(new ResolutionResult(LocalDate.of(2026, 12, 14), 2, 1));
+        runner.run(context -> {
+            context.publishEvent(new ApplicationReadyEvent(
+                    new SpringApplication(), new String[0], context.getSourceApplicationContext(), Duration.ZERO));
+            verify(service).resolvePastWorkouts();
 
-			var tasks = context.getBean(ScheduledTaskHolder.class).getScheduledTasks();
-			assertThat(tasks).hasSize(1);
-			var task = tasks.iterator().next().getTask();
-			var cronTask = (org.springframework.scheduling.config.CronTask) task;
-			var trigger = (CronTrigger) cronTask.getTrigger();
-			var clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-14T15:59:59Z"), java.time.ZoneOffset.UTC);
-			assertThat(trigger.nextExecution(new SimpleTriggerContext(clock)))
-					.isEqualTo(ZonedDateTime.of(2026, 12, 15, 0, 0, 0, 0, ZoneId.of("Asia/Manila")).toInstant());
-			task.getRunnable().run();
-			verify(service, times(2)).resolvePastWorkouts();
-		});
-	}
+            var tasks = context.getBean(ScheduledTaskHolder.class).getScheduledTasks();
+            assertThat(tasks).hasSize(1);
+            var task = tasks.iterator().next().getTask();
+            var cronTask = (org.springframework.scheduling.config.CronTask) task;
+            var trigger = (CronTrigger) cronTask.getTrigger();
+            var clock =
+                    java.time.Clock.fixed(java.time.Instant.parse("2026-12-14T15:59:59Z"), java.time.ZoneOffset.UTC);
+            assertThat(trigger.nextExecution(new SimpleTriggerContext(clock)))
+                    .isEqualTo(ZonedDateTime.of(2026, 12, 15, 0, 0, 0, 0, ZoneId.of("Asia/Manila"))
+                            .toInstant());
+            task.getRunnable().run();
+            verify(service, times(2)).resolvePastWorkouts();
+        });
+    }
 
-	@Test
-	void disabledPropertyRemovesBothTriggers() {
-		runner.withPropertyValues("body-dashboard.workouts.auto-resolve.enabled=false").run(context -> {
-			assertThat(context).doesNotHaveBean(WorkoutAutoResolveJob.class);
-			assertThat(context).doesNotHaveBean(ScheduledTaskHolder.class);
-			context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0],
-					context.getSourceApplicationContext(), Duration.ZERO));
-			verifyNoInteractions(service);
-		});
-	}
+    @Test
+    void disabledPropertyRemovesBothTriggers() {
+        runner.withPropertyValues("body-dashboard.workouts.auto-resolve.enabled=false")
+                .run(context -> {
+                    assertThat(context).doesNotHaveBean(WorkoutAutoResolveJob.class);
+                    assertThat(context).doesNotHaveBean(ScheduledTaskHolder.class);
+                    context.publishEvent(new ApplicationReadyEvent(
+                            new SpringApplication(),
+                            new String[0],
+                            context.getSourceApplicationContext(),
+                            Duration.ZERO));
+                    verifyNoInteractions(service);
+                });
+    }
 
-	@Test
-	void failureDoesNotEscapeAndNextInvocationRetries() {
-		when(service.resolvePastWorkouts()).thenThrow(new IllegalStateException("Database unavailable"))
-				.thenReturn(new ResolutionResult(LocalDate.of(2026, 12, 14), 0, 0));
-		var job = new WorkoutAutoResolveJob(service);
-		assertThatCode(job::resolvePastWorkouts).doesNotThrowAnyException();
-		assertThatCode(job::resolvePastWorkouts).doesNotThrowAnyException();
-		verify(service, times(2)).resolvePastWorkouts();
-	}
+    @Test
+    void failureDoesNotEscapeAndNextInvocationRetries() {
+        when(service.resolvePastWorkouts())
+                .thenThrow(new IllegalStateException("Database unavailable"))
+                .thenReturn(new ResolutionResult(LocalDate.of(2026, 12, 14), 0, 0));
+        var job = new WorkoutAutoResolveJob(service);
+        assertThatCode(job::resolvePastWorkouts).doesNotThrowAnyException();
+        assertThatCode(job::resolvePastWorkouts).doesNotThrowAnyException();
+        verify(service, times(2)).resolvePastWorkouts();
+    }
 }

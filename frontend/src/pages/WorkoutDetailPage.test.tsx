@@ -7,20 +7,36 @@ import { api } from '../api/client'
 import type { TrainingPlan, Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { WorkoutDetailPage } from './WorkoutDetailPage'
-const workout = { id: 1, date: '2026-12-12', workoutType: 'UPPER_B', status: 'PLANNED', notes: null, exercises: [] } as unknown as Workout
+const workout = {
+  id: 1,
+  date: '2026-12-12',
+  workoutType: 'UPPER_B',
+  status: 'PLANNED',
+  notes: null,
+  exercises: [],
+} as unknown as Workout
 const plan = { workoutType: 'UPPER_B', exercises: [{ name: 'Cable Curl', sets: 2 }] } as TrainingPlan
 afterEach(() => vi.restoreAllMocks())
 function setup() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   cache.setQueryData(queries.workout('1').queryKey, workout)
   cache.setQueryData(queries.workouts().queryKey, [])
-  render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={['/workouts/1']}>
-    <Routes><Route path="/workouts/:id" element={<WorkoutDetailPage />} /></Routes>
-  </MemoryRouter></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={cache}>
+      <MemoryRouter initialEntries={['/workouts/1']}>
+        <Routes>
+          <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
   return userEvent.setup()
 }
 it('switches suggestions to the selected type and omits untouched suggestions on save', async () => {
-  const getPlan = vi.spyOn(api, 'plan').mockResolvedValueOnce(plan).mockResolvedValue({ ...plan, workoutType: 'LOWER_A', exercises: [{ name: 'Leg Press', sets: 3 }] } as TrainingPlan)
+  const getPlan = vi
+    .spyOn(api, 'plan')
+    .mockResolvedValueOnce(plan)
+    .mockResolvedValue({ ...plan, workoutType: 'LOWER_A', exercises: [{ name: 'Leg Press', sets: 3 }] } as TrainingPlan)
   const save = vi.spyOn(api, 'updateWorkout').mockResolvedValue(workout)
   const user = setup()
   expect(getPlan).not.toHaveBeenCalled()
@@ -31,7 +47,9 @@ it('switches suggestions to the selected type and omits untouched suggestions on
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Exercise name' })).toHaveValue('Leg Press'))
   expect(getPlan).toHaveBeenCalledTimes(2)
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
-  await waitFor(() => expect(save).toHaveBeenCalledWith('1', expect.objectContaining({ exercises: [], workoutType: 'LOWER_A' })))
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith('1', expect.objectContaining({ exercises: [], workoutType: 'LOWER_A' })),
+  )
 })
 it('allows editing without suggestions when the plan fails to load', async () => {
   vi.spyOn(api, 'plan').mockRejectedValue(new Error('Plan unavailable'))
@@ -42,7 +60,9 @@ it('allows editing without suggestions when the plan fails to load', async () =>
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
 })
 it('preserves renamed suggestions and the training draft through Rest', async () => {
-  vi.spyOn(api, 'plan').mockResolvedValueOnce(plan).mockResolvedValue({ ...plan, workoutType: 'LOWER_A', exercises: [{ name: 'Leg Press', sets: 3 }] } as TrainingPlan)
+  vi.spyOn(api, 'plan')
+    .mockResolvedValueOnce(plan)
+    .mockResolvedValue({ ...plan, workoutType: 'LOWER_A', exercises: [{ name: 'Leg Press', sets: 3 }] } as TrainingPlan)
   const user = setup()
   await user.click(screen.getByRole('button', { name: 'Edit workout' }))
   const name = await screen.findByRole('textbox', { name: 'Exercise name' })
@@ -70,9 +90,17 @@ it('keeps the draft on failure and removes blank suggestions only after Continue
 })
 it('ignores a late plan response after switching again', async () => {
   let resolve!: (plan: TrainingPlan) => void
-  const slow = new Promise<TrainingPlan>(yes => { resolve = yes })
-  vi.spyOn(api, 'plan').mockResolvedValueOnce(plan).mockReturnValueOnce(slow)
-    .mockResolvedValue({ ...plan, workoutType: 'LOWER_B', exercises: [{ name: 'Calf Raise', sets: 3 }] } as TrainingPlan)
+  const slow = new Promise<TrainingPlan>((yes) => {
+    resolve = yes
+  })
+  vi.spyOn(api, 'plan')
+    .mockResolvedValueOnce(plan)
+    .mockReturnValueOnce(slow)
+    .mockResolvedValue({
+      ...plan,
+      workoutType: 'LOWER_B',
+      exercises: [{ name: 'Calf Raise', sets: 3 }],
+    } as TrainingPlan)
   const user = setup()
   await user.click(screen.getByRole('button', { name: 'Edit workout' }))
   await screen.findByRole('textbox', { name: 'Exercise name' })

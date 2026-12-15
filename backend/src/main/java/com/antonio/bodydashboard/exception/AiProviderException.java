@@ -9,11 +9,7 @@ public class AiProviderException extends RuntimeException {
         this(message, cause, FailureReason.UNAVAILABLE, null);
     }
 
-    public AiProviderException(
-            String message,
-            Throwable cause,
-            FailureReason reason,
-            Integer upstreamStatus) {
+    public AiProviderException(String message, Throwable cause, FailureReason reason, Integer upstreamStatus) {
         super(message, cause);
         this.reason = reason;
         this.upstreamStatus = upstreamStatus;

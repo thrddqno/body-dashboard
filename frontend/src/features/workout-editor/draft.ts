@@ -1,15 +1,35 @@
-import type { ExerciseInput, PlanExercise, TrainingPlan, Workout, WorkoutInput, WorkoutStatus } from '../../api/contracts'
+import type {
+  ExerciseInput,
+  PlanExercise,
+  TrainingPlan,
+  Workout,
+  WorkoutInput,
+  WorkoutStatus,
+} from '../../api/contracts'
 import { isDate } from '../../utils/format'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../../utils/validation'
 
-export interface DraftSet { key: number; load: string; reps: string; rir: string; warmup: boolean }
-export interface DraftExercise { key: number; name: string; seeded: boolean; edited?: boolean; sets: DraftSet[]; prescription?: PlanExercise }
+export interface DraftSet {
+  key: number
+  load: string
+  reps: string
+  rir: string
+  warmup: boolean
+}
+export interface DraftExercise {
+  key: number
+  name: string
+  seeded: boolean
+  edited?: boolean
+  sets: DraftSet[]
+  prescription?: PlanExercise
+}
 
 const normalizeName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '')
 
 export function switchPlanExercises(current: DraftExercise[], plan: TrainingPlan | null): DraftExercise[] {
-  const retained = current.filter(exercise => !exercise.seeded || exercise.edited || exercise.sets.some(hasValues))
-  const names = new Set(retained.map(exercise => normalizeName(exercise.name)))
+  const retained = current.filter((exercise) => !exercise.seeded || exercise.edited || exercise.sets.some(hasValues))
+  const names = new Set(retained.map((exercise) => normalizeName(exercise.name)))
   const result = [...retained]
   for (const exercise of plan?.exercises ?? []) {
     const name = normalizeName(exercise.name)
@@ -31,16 +51,22 @@ export function newExercise(name = '', seeded = false): DraftExercise {
 }
 
 export function initialExercises(plan: TrainingPlan | null, workout?: Workout): DraftExercise[] {
-  const planned = plan?.workoutType === 'REST' || workout?.workoutType.trim().toUpperCase() === 'REST'
-    ? [] : plan?.exercises ?? []
+  const planned =
+    plan?.workoutType === 'REST' || workout?.workoutType.trim().toUpperCase() === 'REST' ? [] : (plan?.exercises ?? [])
   if (workout) {
-    const existing: DraftExercise[] = workout.exercises.map(exercise => ({
-      key: ++draftKey, name: exercise.exerciseName, seeded: false,
-      sets: exercise.sets.map(set => ({
-        key: ++draftKey, load: String(set.weightKg), reps: String(set.reps), rir: String(set.rir ?? ''), warmup: set.warmup,
+    const existing: DraftExercise[] = workout.exercises.map((exercise) => ({
+      key: ++draftKey,
+      name: exercise.exerciseName,
+      seeded: false,
+      sets: exercise.sets.map((set) => ({
+        key: ++draftKey,
+        load: String(set.weightKg),
+        reps: String(set.reps),
+        rir: String(set.rir ?? ''),
+        warmup: set.warmup,
       })),
     }))
-    const names = new Set(existing.map(exercise => normalizeName(exercise.name)))
+    const names = new Set(existing.map((exercise) => normalizeName(exercise.name)))
     for (const exercise of planned) {
       const name = normalizeName(exercise.name)
       if (names.has(name)) continue
@@ -49,7 +75,7 @@ export function initialExercises(plan: TrainingPlan | null, workout?: Workout): 
     }
     return existing
   }
-  return planned.map(exercise => ({ ...newExercise(exercise.name, true), prescription: exercise }))
+  return planned.map((exercise) => ({ ...newExercise(exercise.name, true), prescription: exercise }))
 }
 
 export function hasValues(set: DraftSet) {
@@ -65,13 +91,25 @@ export function validateSet(set: DraftSet) {
 }
 
 export function workoutPayload({
-  date, type, status, notes, exercises,
+  date,
+  type,
+  status,
+  notes,
+  exercises,
 }: {
-  date: string; type: string; status: WorkoutStatus; notes: string; exercises: DraftExercise[]
+  date: string
+  type: string
+  status: WorkoutStatus
+  notes: string
+  exercises: DraftExercise[]
 }): { errors: Record<string, string>; body: WorkoutInput } {
   const errors = fieldErrors({
     date: !isDate(date) ? 'Enter a valid date.' : undefined,
-    type: !type.trim() ? 'Enter a workout type.' : type.trim().length > 100 ? 'Use 100 characters or fewer.' : undefined,
+    type: !type.trim()
+      ? 'Enter a workout type.'
+      : type.trim().length > 100
+        ? 'Use 100 characters or fewer.'
+        : undefined,
     notes: notes.length > 4000 ? 'Use 4,000 characters or fewer.' : undefined,
   })
   const rest = type.trim().toUpperCase() === 'REST'
@@ -84,10 +122,17 @@ export function workoutPayload({
       errors[`name-${exercise.key}`] = !exerciseName ? 'Enter an exercise name.' : 'Use 255 characters or fewer.'
     }
     parsed.push({
-      exerciseName, orderIndex: parsed.length + 1,
+      exerciseName,
+      orderIndex: parsed.length + 1,
       sets: sets.map((set, index) => {
         for (const [field, error] of Object.entries(validateSet(set))) errors[`${field}-${set.key}`] = error
-        return { setNumber: index + 1, weightKg: Number(set.load), reps: Number(set.reps), rir: numberFrom(set.rir), warmup: set.warmup }
+        return {
+          setNumber: index + 1,
+          weightKg: Number(set.load),
+          reps: Number(set.reps),
+          rir: numberFrom(set.rir),
+          warmup: set.warmup,
+        }
       }),
     })
   }

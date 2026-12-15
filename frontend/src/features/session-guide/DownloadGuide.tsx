@@ -16,16 +16,25 @@ export function DownloadGuide({ plan }: { plan: TrainingPlan }) {
       await downloadGuide(plan)
       toast.success('Session guide downloaded.')
     } catch {
-      toast.error('Could not prepare the session guide.', { action: { label: 'Retry', onClick: () => void download() } })
+      toast.error('Could not prepare the session guide.', {
+        action: { label: 'Retry', onClick: () => void download() },
+      })
     } finally {
       lock.current = false
       setPending(false)
     }
   }
   if (plan.workoutType === 'REST' || !plan.exercises.length) return null
-  return <Button className="guide-button" disabled={pending} aria-label="Download session guide (PDF)"
-    onClick={() => void download()} aria-busy={pending}>
-    {pending ? <LoaderCircle className="guide-spinner" size={16} /> : <Download size={16} />}
-    {pending ? 'Preparing...' : 'Download guide'}
-  </Button>
+  return (
+    <Button
+      className="guide-button"
+      disabled={pending}
+      aria-label="Download session guide (PDF)"
+      onClick={() => void download()}
+      aria-busy={pending}
+    >
+      {pending ? <LoaderCircle className="guide-spinner" size={16} /> : <Download size={16} />}
+      {pending ? 'Preparing...' : 'Download guide'}
+    </Button>
+  )
 }

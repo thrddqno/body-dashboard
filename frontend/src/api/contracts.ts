@@ -104,7 +104,10 @@ export interface DailyLog extends DailyLogInput {
   updatedAt: string
 }
 
-export interface DateRange { from: string; to: string }
+export interface DateRange {
+  from: string
+  to: string
+}
 
 export type DayStatus = 'DONE' | 'MISSED' | 'TODAY' | 'PLANNED' | 'REST' | 'NO_PLAN'
 
@@ -151,13 +154,25 @@ export interface Dashboard {
 export interface WeeklyAnalytics {
   period: { start: string; end: string }
   body: { latestWeightKg: number | null; weightChangeKg: number | null }
-  recovery: { averageSleepHours: number | null; averageSteps: number | null; sleepDaysLogged: number; stepsDaysLogged: number }
+  recovery: {
+    averageSleepHours: number | null
+    averageSteps: number | null
+    sleepDaysLogged: number
+    stepsDaysLogged: number
+  }
   training: { completedWorkouts: number; missedWorkouts: number; adherencePercentage: number | null }
   decision: { verdict: string; sufficientData: boolean; factors: string[] }
 }
 
-export type DataGapCode = 'NO_BODY_WEIGHT' | 'SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE' | 'AVERAGE_SLEEP_UNAVAILABLE'
-  | 'AVERAGE_STEPS_UNAVAILABLE' | 'ADHERENCE_UNAVAILABLE' | 'NO_RECENT_DAILY_LOGS' | 'NO_RECENT_WORKOUTS' | 'UNKNOWN'
+export type DataGapCode =
+  | 'NO_BODY_WEIGHT'
+  | 'SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE'
+  | 'AVERAGE_SLEEP_UNAVAILABLE'
+  | 'AVERAGE_STEPS_UNAVAILABLE'
+  | 'ADHERENCE_UNAVAILABLE'
+  | 'NO_RECENT_DAILY_LOGS'
+  | 'NO_RECENT_WORKOUTS'
+  | 'UNKNOWN'
 
 export interface DataGap {
   code: DataGapCode

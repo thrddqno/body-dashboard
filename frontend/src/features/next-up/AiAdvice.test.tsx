@@ -4,7 +4,11 @@ import { expect, it } from 'vitest'
 import { AiAdvice } from './AiAdvice'
 
 function show(recommendations: string[]) {
-  return render(<MemoryRouter><AiAdvice recommendations={recommendations} /></MemoryRouter>)
+  return render(
+    <MemoryRouter>
+      <AiAdvice recommendations={recommendations} />
+    </MemoryRouter>,
+  )
 }
 
 it('renders Markdown and full advice for all recommendations without duplicated ordinal prefixes', () => {
@@ -27,7 +31,9 @@ it('renders Markdown and full advice for all recommendations without duplicated 
 })
 
 it('keeps meaningful decimal values and blocks embedded HTML, images, and clickable links', () => {
-  show(['1.5 hours were recorded. <script>alert("unsafe")</script> ![remote](https://example.com/image.png) [Source](https://example.com)'])
+  show([
+    '1.5 hours were recorded. <script>alert("unsafe")</script> ![remote](https://example.com/image.png) [Source](https://example.com)',
+  ])
   const section = screen.getByRole('region', { name: 'AI advice' })
   expect(section).toHaveTextContent('1.5 hours were recorded.')
   expect(section.querySelector('script')).toBeNull()

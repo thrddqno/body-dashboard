@@ -7,11 +7,17 @@ import { SessionGuide } from './SessionGuide'
 import { registerGuideFonts } from './guideFonts'
 
 const bundledImages = import.meta.glob('/public/exercises/photos/*.jpg', {
-  eager: true, query: '?inline', import: 'default',
+  eager: true,
+  query: '?inline',
+  import: 'default',
 }) as Record<string, string>
-const assets = { regularFont, boldFont, images: Object.fromEntries(
-  Object.entries(bundledImages).map(([path, source]) => [path.replace('/public', ''), source]),
-) }
+const assets = {
+  regularFont,
+  boldFont,
+  images: Object.fromEntries(
+    Object.entries(bundledImages).map(([path, source]) => [path.replace('/public', ''), source]),
+  ),
+}
 
 export async function createGuide(plan: TrainingPlan) {
   const model = guideModel(plan)

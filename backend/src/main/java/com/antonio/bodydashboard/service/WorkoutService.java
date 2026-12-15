@@ -1,17 +1,5 @@
 package com.antonio.bodydashboard.service;
 
-import java.time.LocalDate;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetResponse;
 import com.antonio.bodydashboard.dto.LastExerciseResponse;
@@ -28,195 +16,196 @@ import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WorkoutService {
-	private static final Set<Integer> SUPPORTED_PAGE_SIZES = Set.of(7, 15, 30);
+    private static final Set<Integer> SUPPORTED_PAGE_SIZES = Set.of(7, 15, 30);
 
-	private final WorkoutRepository workoutRepository;
+    private final WorkoutRepository workoutRepository;
 
-	public WorkoutService(WorkoutRepository workoutRepository) {
-		this.workoutRepository = workoutRepository;
-	}
+    public WorkoutService(WorkoutRepository workoutRepository) {
+        this.workoutRepository = workoutRepository;
+    }
 
-	@Transactional
-	public WorkoutResponse create(WorkoutRequest request) {
-		Workout workout = new Workout();
-		workout.setDate(request.date());
-		workout.setWorkoutType(request.workoutType());
-		workout.setStatus(request.status());
-		workout.setNotes(request.notes());
+    @Transactional
+    public WorkoutResponse create(WorkoutRequest request) {
+        Workout workout = new Workout();
+        workout.setDate(request.date());
+        workout.setWorkoutType(request.workoutType());
+        workout.setStatus(request.status());
+        workout.setNotes(request.notes());
 
-		for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
-			WorkoutExercise exercise = toExercise(exerciseRequest);
-			workout.addExercise(exercise);
-		}
+        for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
+            WorkoutExercise exercise = toExercise(exerciseRequest);
+            workout.addExercise(exercise);
+        }
 
-		return toResponse(workoutRepository.save(workout));
-	}
+        return toResponse(workoutRepository.save(workout));
+    }
 
-	@Transactional(readOnly = true)
-	public List<WorkoutResponse> getAll() {
-		return workoutRepository.findAllByOrderByDateDescCreatedAtDesc()
-				.stream()
-				.map(this::toResponse)
-				.toList();
-	}
+    @Transactional(readOnly = true)
+    public List<WorkoutResponse> getAll() {
+        return workoutRepository.findAllByOrderByDateDescCreatedAtDesc().stream()
+                .map(this::toResponse)
+                .toList();
+    }
 
-	@Transactional(readOnly = true)
-	public WorkoutPageResponse getPage(int page, int pageSize) {
-		if (page < 0) {
-			throw new InvalidRequestException("Workout page must be greater than or equal to 0");
-		}
-		if (!SUPPORTED_PAGE_SIZES.contains(pageSize)) {
-			throw new InvalidRequestException("Workout page size must be one of 7, 15, or 30");
-		}
+    @Transactional(readOnly = true)
+    public WorkoutPageResponse getPage(int page, int pageSize) {
+        if (page < 0) {
+            throw new InvalidRequestException("Workout page must be greater than or equal to 0");
+        }
+        if (!SUPPORTED_PAGE_SIZES.contains(pageSize)) {
+            throw new InvalidRequestException("Workout page size must be one of 7, 15, or 30");
+        }
 
-		Page<Workout> workoutPage = workoutRepository.findAllByOrderByDateDescCreatedAtDescIdDesc(
-				PageRequest.of(page, pageSize));
-		return new WorkoutPageResponse(
-				workoutPage.getContent().stream().map(this::toResponse).toList(),
-				workoutPage.getNumber(),
-				workoutPage.getSize(),
-				workoutPage.getTotalElements(),
-				workoutPage.getTotalPages());
-	}
+        Page<Workout> workoutPage =
+                workoutRepository.findAllByOrderByDateDescCreatedAtDescIdDesc(PageRequest.of(page, pageSize));
+        return new WorkoutPageResponse(
+                workoutPage.getContent().stream().map(this::toResponse).toList(),
+                workoutPage.getNumber(),
+                workoutPage.getSize(),
+                workoutPage.getTotalElements(),
+                workoutPage.getTotalPages());
+    }
 
-	@Transactional(readOnly = true)
-	public List<WorkoutResponse> getByDateRange(LocalDate from, LocalDate to) {
-		DateRanges.requireValid("Workout", from, to);
-		return workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(from, to)
-				.stream()
-				.map(this::toResponse)
-				.toList();
-	}
+    @Transactional(readOnly = true)
+    public List<WorkoutResponse> getByDateRange(LocalDate from, LocalDate to) {
+        DateRanges.requireValid("Workout", from, to);
+        return workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(from, to).stream()
+                .map(this::toResponse)
+                .toList();
+    }
 
-	@Transactional(readOnly = true)
-	public List<WorkoutResponse> getByDate(LocalDate date) {
-		if (date == null) {
-			throw new InvalidRequestException("Workout date is required");
-		}
-		return getByDateRange(date, date);
-	}
+    @Transactional(readOnly = true)
+    public List<WorkoutResponse> getByDate(LocalDate date) {
+        if (date == null) {
+            throw new InvalidRequestException("Workout date is required");
+        }
+        return getByDateRange(date, date);
+    }
 
-	@Transactional(readOnly = true)
-	public WorkoutResponse getById(Long id) {
-		return workoutRepository.findById(id)
-				.map(this::toResponse)
-				.orElseThrow(() -> new WorkoutNotFoundException(id));
-	}
+    @Transactional(readOnly = true)
+    public WorkoutResponse getById(Long id) {
+        return workoutRepository.findById(id).map(this::toResponse).orElseThrow(() -> new WorkoutNotFoundException(id));
+    }
 
-	@Transactional
-	public WorkoutResponse updateStatus(Long id, WorkoutStatus status) {
-		Workout workout = workoutRepository.findById(id)
-				.orElseThrow(() -> new WorkoutNotFoundException(id));
+    @Transactional
+    public WorkoutResponse updateStatus(Long id, WorkoutStatus status) {
+        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
-		workout.setStatus(status);
+        workout.setStatus(status);
 
-		return toResponse(workoutRepository.saveAndFlush(workout));
-	}
+        return toResponse(workoutRepository.saveAndFlush(workout));
+    }
 
-	@Transactional
-	public WorkoutResponse updateWorkout(Long id, WorkoutRequest request) {
-		Workout workout = workoutRepository.findById(id)
-				.orElseThrow(() -> new WorkoutNotFoundException(id));
+    @Transactional
+    public WorkoutResponse updateWorkout(Long id, WorkoutRequest request) {
+        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
-		if (workout.getStatus() == WorkoutStatus.COMPLETED) {
-			throw new WorkoutCompletedException();
-		}
+        if (workout.getStatus() == WorkoutStatus.COMPLETED) {
+            throw new WorkoutCompletedException();
+        }
 
-		workout.setDate(request.date());
-		workout.setWorkoutType(request.workoutType());
-		workout.setNotes(request.notes());
+        workout.setDate(request.date());
+        workout.setWorkoutType(request.workoutType());
+        workout.setNotes(request.notes());
 
-		workout.getExercises().clear();
+        workout.getExercises().clear();
 
-		for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
-			WorkoutExercise exercise = toExercise(exerciseRequest);
-			workout.addExercise(exercise);
-		}
+        for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
+            WorkoutExercise exercise = toExercise(exerciseRequest);
+            workout.addExercise(exercise);
+        }
 
-		return toResponse(workoutRepository.save(workout));
-	}
+        return toResponse(workoutRepository.save(workout));
+    }
 
-	private WorkoutExercise toExercise(WorkoutExerciseRequest request) {
-		WorkoutExercise exercise = new WorkoutExercise();
-		exercise.setExerciseName(request.exerciseName());
-		exercise.setOrderIndex(request.orderIndex());
+    private WorkoutExercise toExercise(WorkoutExerciseRequest request) {
+        WorkoutExercise exercise = new WorkoutExercise();
+        exercise.setExerciseName(request.exerciseName());
+        exercise.setOrderIndex(request.orderIndex());
 
-		for (ExerciseSetRequest setRequest : nullSafe(request.sets())) {
-			exercise.addSet(toSet(setRequest));
-		}
+        for (ExerciseSetRequest setRequest : nullSafe(request.sets())) {
+            exercise.addSet(toSet(setRequest));
+        }
 
-		return exercise;
-	}
+        return exercise;
+    }
 
-	private ExerciseSet toSet(ExerciseSetRequest request) {
-		ExerciseSet set = new ExerciseSet();
-		set.setSetNumber(request.setNumber());
-		set.setWeightKg(request.weightKg());
-		set.setReps(request.reps());
-		set.setRir(request.rir());
-		set.setWarmup(Boolean.TRUE.equals(request.warmup()));
-		return set;
-	}
+    private ExerciseSet toSet(ExerciseSetRequest request) {
+        ExerciseSet set = new ExerciseSet();
+        set.setSetNumber(request.setNumber());
+        set.setWeightKg(request.weightKg());
+        set.setReps(request.reps());
+        set.setRir(request.rir());
+        set.setWarmup(Boolean.TRUE.equals(request.warmup()));
+        return set;
+    }
 
-	private WorkoutResponse toResponse(Workout workout) {
-		return new WorkoutResponse(
-				workout.getId(),
-				workout.getDate(),
-				workout.getWorkoutType(),
-				workout.getStatus(),
-				workout.getNotes(),
-				workout.getExercises().stream()
-						.sorted(Comparator.comparing(WorkoutExercise::getOrderIndex))
-						.map(this::toExerciseResponse)
-						.toList(),
-				workout.getCreatedAt(),
-				workout.getUpdatedAt());
-	}
+    private WorkoutResponse toResponse(Workout workout) {
+        return new WorkoutResponse(
+                workout.getId(),
+                workout.getDate(),
+                workout.getWorkoutType(),
+                workout.getStatus(),
+                workout.getNotes(),
+                workout.getExercises().stream()
+                        .sorted(Comparator.comparing(WorkoutExercise::getOrderIndex))
+                        .map(this::toExerciseResponse)
+                        .toList(),
+                workout.getCreatedAt(),
+                workout.getUpdatedAt());
+    }
 
-	/**
-	 * Most recent completed workout before {@code before} that logged sets for an exercise,
-	 * matched by trimmed, case-insensitive name. {@code excludeId} skips the workout being edited.
-	 */
-	@Transactional(readOnly = true)
-	public Optional<LastExerciseResponse> findLastExercise(String exerciseName, LocalDate before, Long excludeId) {
-		String normalizedName = exerciseName.trim().toLowerCase(Locale.ROOT);
-		if (normalizedName.isEmpty()) {
-			throw new InvalidRequestException("Exercise name must not be blank");
-		}
-		return workoutRepository.findLatestCompletedExercise(normalizedName, before, excludeId, WorkoutStatus.COMPLETED, PageRequest.of(0, 1))
-				.stream()
-				.findFirst()
-				.map(exercise -> new LastExerciseResponse(
-						exercise.getWorkout().getId(),
-						exercise.getWorkout().getDate(),
-						toExerciseResponse(exercise).sets()));
-	}
+    /**
+     * Most recent completed workout before {@code before} that logged sets for an exercise,
+     * matched by trimmed, case-insensitive name. {@code excludeId} skips the workout being edited.
+     */
+    @Transactional(readOnly = true)
+    public Optional<LastExerciseResponse> findLastExercise(String exerciseName, LocalDate before, Long excludeId) {
+        String normalizedName = exerciseName.trim().toLowerCase(Locale.ROOT);
+        if (normalizedName.isEmpty()) {
+            throw new InvalidRequestException("Exercise name must not be blank");
+        }
+        return workoutRepository
+                .findLatestCompletedExercise(
+                        normalizedName, before, excludeId, WorkoutStatus.COMPLETED, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .map(exercise -> new LastExerciseResponse(
+                        exercise.getWorkout().getId(),
+                        exercise.getWorkout().getDate(),
+                        toExerciseResponse(exercise).sets()));
+    }
 
-	private WorkoutExerciseResponse toExerciseResponse(WorkoutExercise exercise) {
-		return new WorkoutExerciseResponse(
-				exercise.getId(),
-				exercise.getExerciseName(),
-				exercise.getOrderIndex(),
-				exercise.getSets().stream()
-						.sorted(Comparator.comparing(ExerciseSet::getSetNumber))
-						.map(this::toSetResponse)
-						.toList());
-	}
+    private WorkoutExerciseResponse toExerciseResponse(WorkoutExercise exercise) {
+        return new WorkoutExerciseResponse(
+                exercise.getId(),
+                exercise.getExerciseName(),
+                exercise.getOrderIndex(),
+                exercise.getSets().stream()
+                        .sorted(Comparator.comparing(ExerciseSet::getSetNumber))
+                        .map(this::toSetResponse)
+                        .toList());
+    }
 
-	private ExerciseSetResponse toSetResponse(ExerciseSet set) {
-		return new ExerciseSetResponse(
-				set.getId(),
-				set.getSetNumber(),
-				set.getWeightKg(),
-				set.getReps(),
-				set.getRir(),
-				set.isWarmup());
-	}
+    private ExerciseSetResponse toSetResponse(ExerciseSet set) {
+        return new ExerciseSetResponse(
+                set.getId(), set.getSetNumber(), set.getWeightKg(), set.getReps(), set.getRir(), set.isWarmup());
+    }
 
-	private <T> List<T> nullSafe(List<T> values) {
-		return values == null ? List.of() : values;
-	}
+    private <T> List<T> nullSafe(List<T> values) {
+        return values == null ? List.of() : values;
+    }
 }

@@ -14,15 +14,22 @@ export function dateLabel(date: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat('en-PH', { ...options, ...dateOptions }).format(new Date(`${date}T00:00:00Z`))
 }
 
-export const fullDate = (date: string) => dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+export const fullDate = (date: string) =>
+  dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDate = (date: string) => dateLabel(date, { month: 'short', day: 'numeric' })
 export const recordDate = (date: string) => dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })
-export const timestamp = (value: string) => new Intl.DateTimeFormat('en-PH', {
-  dateStyle: 'medium', timeStyle: 'short',
-}).format(new Date(value))
-export const shortTimestamp = (value: string) => new Intl.DateTimeFormat('en-PH', {
-  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-}).format(new Date(value))
+export const timestamp = (value: string) =>
+  new Intl.DateTimeFormat('en-PH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+export const shortTimestamp = (value: string) =>
+  new Intl.DateTimeFormat('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(value))
 
 export function localDate(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -54,5 +61,9 @@ export function minutesToHours(minutes: number) {
 export function workoutType(type: string) {
   if (type === 'FULLBODY') return 'Full body'
   if (type !== type.toUpperCase()) return type
-  return type.split(/[_\s]+/).filter(Boolean).map(word => word[0] + word.slice(1).toLowerCase()).join(' ')
+  return type
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((word) => word[0] + word.slice(1).toLowerCase())
+    .join(' ')
 }

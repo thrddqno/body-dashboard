@@ -1,17 +1,16 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
+
+import com.antonio.bodydashboard.config.AiInterpretationProperties;
+import com.antonio.bodydashboard.service.ai.*;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
-
-
-import com.antonio.bodydashboard.config.AiInterpretationProperties;
-import com.antonio.bodydashboard.service.ai.*;
 import tools.jackson.databind.ObjectMapper;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.*;
 
 public class RoutingAiProvider implements AiInterpretationProvider {
     private final ConnectorSettingsService settings;
@@ -20,10 +19,13 @@ public class RoutingAiProvider implements AiInterpretationProvider {
     private final Semaphore generation = new Semaphore(1);
 
     public RoutingAiProvider(ConnectorSettingsService settings, CliAiProvider cli, ObjectMapper mapper) {
-        this.settings = settings; this.cli = cli; this.mapper = mapper;
+        this.settings = settings;
+        this.cli = cli;
+        this.mapper = mapper;
     }
 
-    @Override public AnalysisResult analyze(AnalysisContext context) {
+    @Override
+    public AnalysisResult analyze(AnalysisContext context) {
         Stored snapshot = settings.snapshot();
         return exclusive(() -> switch (snapshot.config().provider()) {
             case NONE -> new NoopAiInterpretationProvider().analyze(context);
@@ -32,7 +34,8 @@ public class RoutingAiProvider implements AiInterpretationProvider {
         });
     }
 
-    @Override public DashboardAiInterpretation interpretDashboard(DashboardAnalysisContext context) {
+    @Override
+    public DashboardAiInterpretation interpretDashboard(DashboardAnalysisContext context) {
         Stored snapshot = settings.snapshot();
         return exclusive(() -> switch (snapshot.config().provider()) {
             case NONE -> new NoopAiInterpretationProvider().interpretDashboard(context);
@@ -50,11 +53,17 @@ public class RoutingAiProvider implements AiInterpretationProvider {
                     // Synthetic context only; no repository reads or saved analysis.
                     api(draft).interpretDashboard(new DashboardAnalysisContext(null, null, null, null, List.of()));
                 } else cli.test(draft.config());
-                return new Check(draft.config().provider().name(), "READY", "Connection test passed. No fitness records were sent or changed.");
+                return new Check(
+                        draft.config().provider().name(),
+                        "READY",
+                        "Connection test passed. No fitness records were sent or changed.");
             } catch (ConnectorException exception) {
-                return new Check(draft.config().provider().name(), exception.code().name(), exception.getMessage());
+                return new Check(
+                        draft.config().provider().name(), exception.code().name(), exception.getMessage());
             } catch (com.antonio.bodydashboard.exception.AiProviderException exception) {
-                return new Check(draft.config().provider().name(), exception.getReason().name(),
+                return new Check(
+                        draft.config().provider().name(),
+                        exception.getReason().name(),
                         "API connection failed. Check the URL, key, model access, and usage limits.");
             }
         });
@@ -62,7 +71,11 @@ public class RoutingAiProvider implements AiInterpretationProvider {
 
     private <T> T exclusive(Supplier<T> action) {
         if (!generation.tryAcquire()) throw new ConnectorException(BUSY);
-        try { return action.get(); } finally { generation.release(); }
+        try {
+            return action.get();
+        } finally {
+            generation.release();
+        }
     }
 
     private OpenAiCompatibleAiInterpretationProvider api(Stored stored) {
@@ -73,8 +86,12 @@ public class RoutingAiProvider implements AiInterpretationProvider {
         properties.setApiKey(stored.apiKey());
         properties.setModel(config.apiModel());
         properties.setTimeout(Duration.ofSeconds(config.apiTimeoutSeconds()));
-        try { properties.validate(); }
-        catch (IllegalStateException exception) { throw new ConnectorException(INVALID_SETTINGS); }
-        return com.antonio.bodydashboard.config.AiInterpretationConfig.openAiCompatibleAiInterpretationProvider(properties, mapper);
+        try {
+            properties.validate();
+        } catch (IllegalStateException exception) {
+            throw new ConnectorException(INVALID_SETTINGS);
+        }
+        return com.antonio.bodydashboard.config.AiInterpretationConfig.openAiCompatibleAiInterpretationProvider(
+                properties, mapper);
     }
 }

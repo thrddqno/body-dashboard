@@ -4,22 +4,22 @@
 
 The journal uses warm paper in light mode and charcoal in dark mode. The first visit follows the operating-system theme. The theme button stores an explicit preference when used. CSS custom properties in [index.css](../../src/index.css) own the palette and map into Tailwind through `@theme inline`.
 
-| Token | Light | Dark | Role |
-| --- | --- | --- | --- |
-| `canvas` | `#f4f0e9` | `#141311` | Page canvas and field interiors |
-| `surface` | `#fcf9f3` | `#1d1b18` | Panels and navigation |
-| `surface-raised` | `#eee8de` | `#262320` | Neutral chips and hover surfaces |
-| `line` | `#dfd6c9` | `#38342e` | Dividers and panel outlines |
-| `control-line` | `#8e7f71` | `#81766a` | Control and overlay boundaries |
-| `ink` | `#251f1a` | `#f1ece3` | Primary text |
-| `muted` | `#65594d` | `#afa79a` | Labels, metadata and secondary text |
-| `accent` | `#8b442a` | `#e0925f` | Primary action, focus, selection and key emphasis |
-| `accent-hover` | `#70311d` | `#efaa7c` | Primary hover |
-| `on-accent` | `#fff9ee` | `#1a1511` | Text on filled copper |
-| `accent-soft` | `#f2e0d3` | `#39291f` | Selected controls and AI label |
-| `success` / `success-soft` | `#416448` / `#e7ede1` | `#a6be9e` / `#29332a` | Completed and recorded statuses |
-| `amber` / `amber-soft` | `#805216` / `#f4e7cc` | `#e4b971` / `#3b3020` | Missed sessions and error feedback |
-| `overlay` | `#1c140f99` | `#0a0908bc` | Modal scrim |
+| Token                      | Light                 | Dark                  | Role                                              |
+| -------------------------- | --------------------- | --------------------- | ------------------------------------------------- |
+| `canvas`                   | `#f4f0e9`             | `#141311`             | Page canvas and field interiors                   |
+| `surface`                  | `#fcf9f3`             | `#1d1b18`             | Panels and navigation                             |
+| `surface-raised`           | `#eee8de`             | `#262320`             | Neutral chips and hover surfaces                  |
+| `line`                     | `#dfd6c9`             | `#38342e`             | Dividers and panel outlines                       |
+| `control-line`             | `#8e7f71`             | `#81766a`             | Control and overlay boundaries                    |
+| `ink`                      | `#251f1a`             | `#f1ece3`             | Primary text                                      |
+| `muted`                    | `#65594d`             | `#afa79a`             | Labels, metadata and secondary text               |
+| `accent`                   | `#8b442a`             | `#e0925f`             | Primary action, focus, selection and key emphasis |
+| `accent-hover`             | `#70311d`             | `#efaa7c`             | Primary hover                                     |
+| `on-accent`                | `#fff9ee`             | `#1a1511`             | Text on filled copper                             |
+| `accent-soft`              | `#f2e0d3`             | `#39291f`             | Selected controls and AI label                    |
+| `success` / `success-soft` | `#416448` / `#e7ede1` | `#a6be9e` / `#29332a` | Completed and recorded statuses                   |
+| `amber` / `amber-soft`     | `#805216` / `#f4e7cc` | `#e4b971` / `#3b3020` | Missed sessions and error feedback                |
+| `overlay`                  | `#1c140f99`           | `#0a0908bc`           | Modal scrim                                       |
 
 Always label statuses in text. The focus ring uses copper and a 3px offset. Neutral borders provide hierarchy. Control borders use a separate higher-contrast token.
 

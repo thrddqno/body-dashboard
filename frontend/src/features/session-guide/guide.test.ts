@@ -3,8 +3,22 @@ import type { TrainingPlan } from '../../api/contracts'
 import { guideModel } from './model'
 import { sleepMinutes } from '../../utils/sleep'
 
-const plan = { title: 'Upper B', date: '2026-12-12', workoutType: 'UPPER_B', subtitle: 'Upper body',
-  exercises: [{ name: 'incline-dumbbell press', setPrescription: '2-3 sets', sets: null, reps: null, rir: null, rest: null, notes: null }],
+const plan = {
+  title: 'Upper B',
+  date: '2026-12-12',
+  workoutType: 'UPPER_B',
+  subtitle: 'Upper body',
+  exercises: [
+    {
+      name: 'incline-dumbbell press',
+      setPrescription: '2-3 sets',
+      sets: null,
+      reps: null,
+      rir: null,
+      rest: null,
+      notes: null,
+    },
+  ],
 } as TrainingPlan
 it('preserves set ranges and matches spacing, case and hyphens', () => {
   const model = guideModel(plan)
@@ -12,7 +26,9 @@ it('preserves set ranges and matches spacing, case and hyphens', () => {
   expect(model.exercises[0].guidance?.muscles).toContain('Upper chest')
 })
 it('supports unknown exercises and rejects rest or empty plans', () => {
-  expect(guideModel({ ...plan, exercises: [{ ...plan.exercises[0], name: 'Unknown' }] }).exercises[0].guidance).toBeNull()
+  expect(
+    guideModel({ ...plan, exercises: [{ ...plan.exercises[0], name: 'Unknown' }] }).exercises[0].guidance,
+  ).toBeNull()
   expect(() => guideModel({ ...plan, workoutType: 'REST' })).toThrow()
   expect(() => guideModel({ ...plan, exercises: [] })).toThrow()
 })

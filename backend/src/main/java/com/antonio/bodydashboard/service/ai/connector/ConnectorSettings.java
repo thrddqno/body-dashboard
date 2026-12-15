@@ -6,7 +6,12 @@ import jakarta.validation.constraints.*;
 public final class ConnectorSettings {
     private ConnectorSettings() {}
 
-    public enum Provider { NONE, CLAUDE_CODE, CODEX, OPENAI_COMPATIBLE }
+    public enum Provider {
+        NONE,
+        CLAUDE_CODE,
+        CODEX,
+        OPENAI_COMPATIBLE
+    }
 
     public record Options(
             @NotNull Provider provider,
@@ -17,14 +22,24 @@ public final class ConnectorSettings {
             @Min(1) @Max(300) int apiTimeoutSeconds,
             @Min(30) @Max(300) int cliTimeoutSeconds) {}
 
-    public record Update(@NotNull @Valid Options config, @Size(max = 4096) String apiKey, boolean clearApiKey) {
-        @Override public String toString() { return "ConnectorSettings.Update[credentials redacted]"; }
+    public record Update(
+            @NotNull @Valid Options config,
+            @Size(max = 4096) String apiKey,
+            boolean clearApiKey) {
+        @Override
+        public String toString() {
+            return "ConnectorSettings.Update[credentials redacted]";
+        }
     }
 
     public record Stored(Options config, String apiKey) {
-        @Override public String toString() { return "ConnectorSettings.Stored[credentials redacted]"; }
+        @Override
+        public String toString() {
+            return "ConnectorSettings.Stored[credentials redacted]";
+        }
     }
 
     public record View(Options config, boolean apiKeyConfigured, String source) {}
+
     public record Check(String provider, String status, String message) {}
 }

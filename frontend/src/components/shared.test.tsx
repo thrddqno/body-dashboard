@@ -6,7 +6,11 @@ import { Empty, ErrorState, Loading, NotFound, Status } from './shared'
 import { Field, Input } from './ui'
 
 it('associates visible form labels and errors with their inputs', () => {
-  render(<Field label="Sleep (hours)" error="Enter up to 24 hours.">{props => <Input {...props} />}</Field>)
+  render(
+    <Field label="Sleep (hours)" error="Enter up to 24 hours.">
+      {(props) => <Input {...props} />}
+    </Field>,
+  )
   const input = screen.getByRole('textbox', { name: 'Sleep (hours)' })
   expect(input).toBeInvalid()
   expect(input).toHaveAccessibleDescription('Enter up to 24 hours.')
@@ -26,7 +30,13 @@ it('announces load failures and exposes a keyboard-operable retry', async () => 
 })
 
 it('renders text statuses, an empty action and a standard 404 route', () => {
-  render(<MemoryRouter><Status status="MISSED" /><Empty message="No records yet." action={<button>Log it</button>} /><NotFound /></MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <Status status="MISSED" />
+      <Empty message="No records yet." action={<button>Log it</button>} />
+      <NotFound />
+    </MemoryRouter>,
+  )
   expect(screen.getByText('Missed')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Log it' })).toBeVisible()
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Page not found')

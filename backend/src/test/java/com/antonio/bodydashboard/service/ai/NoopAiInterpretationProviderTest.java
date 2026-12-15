@@ -10,7 +10,8 @@ class NoopAiInterpretationProviderTest {
     void returnsUnavailableInterpretationWhenAiIsNotConfigured() {
         NoopAiInterpretationProvider provider = new NoopAiInterpretationProvider();
 
-        DashboardAiInterpretation interpretation = provider.interpretDashboard(new DashboardAnalysisContext(null, null, null, null, null));
+        DashboardAiInterpretation interpretation =
+                provider.interpretDashboard(new DashboardAnalysisContext(null, null, null, null, null));
 
         assertThat(interpretation.available()).isFalse();
         assertThat(interpretation.summary()).contains("not configured");

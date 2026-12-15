@@ -17,29 +17,44 @@ afterEach(() => {
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: Error) => void
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
   return { promise, resolve, reject }
 }
 
 const saved: Analysis = {
-  generatedAt: '2026-12-13T06:00:00Z', summary: 'Keep logging your training.',
-  knownFacts: [], dataGaps: [], freshness: { previousWeek: false, updatedSinceGenerated: false }, interpretation: [], strengths: [], concerns: [], recommendations: [],
+  generatedAt: '2026-12-13T06:00:00Z',
+  summary: 'Keep logging your training.',
+  knownFacts: [],
+  dataGaps: [],
+  freshness: { previousWeek: false, updatedSinceGenerated: false },
+  interpretation: [],
+  strengths: [],
+  concerns: [],
+  recommendations: [],
 }
 
 function setup() {
   const cache = makeQueryClient()
   cache.setQueryDefaults(queries.analysis().queryKey, { staleTime: Infinity })
   cache.setQueryData(queries.analysis().queryKey, null)
-  render(<QueryClientProvider client={cache}>
-    <MemoryRouter initialEntries={['/analysis']}>
-      <nav><Link to="/analysis">Analysis</Link><Link to="/elsewhere">Elsewhere</Link></nav>
-      <Routes>
-        <Route path="/analysis" element={<AnalysisPage />} />
-        <Route path="/elsewhere" element={<p>Another page</p>} />
-      </Routes>
-      <Toaster />
-    </MemoryRouter>
-  </QueryClientProvider>)
+  render(
+    <QueryClientProvider client={cache}>
+      <MemoryRouter initialEntries={['/analysis']}>
+        <nav>
+          <Link to="/analysis">Analysis</Link>
+          <Link to="/elsewhere">Elsewhere</Link>
+        </nav>
+        <Routes>
+          <Route path="/analysis" element={<AnalysisPage />} />
+          <Route path="/elsewhere" element={<p>Another page</p>} />
+        </Routes>
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
   return { cache, user: userEvent.setup() }
 }
 
@@ -69,8 +84,7 @@ it('keeps progress across navigation, prevents duplicate requests, and shows the
 
 it('reports failure after navigation and retries only on request from the notification', async () => {
   const request = deferred<Analysis>()
-  const generate = vi.spyOn(api, 'generateAnalysis')
-    .mockReturnValueOnce(request.promise).mockResolvedValueOnce(saved)
+  const generate = vi.spyOn(api, 'generateAnalysis').mockReturnValueOnce(request.promise).mockResolvedValueOnce(saved)
   const { user, cache } = setup()
 
   await user.click(screen.getByRole('button', { name: 'Generate weekly analysis' }))

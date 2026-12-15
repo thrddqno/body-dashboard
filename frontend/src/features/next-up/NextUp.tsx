@@ -11,21 +11,39 @@ export function NextUp() {
   const analysis = useQuery(queries.analysis())
   const generation = useGenerateAnalysis()
   const result = analysis.data
-  const generate = <Button disabled={generation.isPending} onClick={generation.generate}>
-    {generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
-  </Button>
-  return <Panel title="Next up" className="ai-panel next-up" action={<Badge tone="accent">AI</Badge>}>
-    {analysis.isPending ? <Loading compact label="Loading next up" /> : analysis.isError
-      ? <ErrorState error={analysis.error} retry={() => void analysis.refetch()} /> : !result
-        ? <Empty message="No weekly analysis has been generated." action={generate} /> : <>
+  const generate = (
+    <Button disabled={generation.isPending} onClick={generation.generate}>
+      {generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
+    </Button>
+  )
+  return (
+    <Panel title="Next up" className="ai-panel next-up" action={<Badge tone="accent">AI</Badge>}>
+      {analysis.isPending ? (
+        <Loading compact label="Loading next up" />
+      ) : analysis.isError ? (
+        <ErrorState error={analysis.error} retry={() => void analysis.refetch()} />
+      ) : !result ? (
+        <Empty message="No weekly analysis has been generated." action={generate} />
+      ) : (
+        <>
           <div className="next-up-meta muted">
-            <span>From weekly analysis · <time dateTime={result.generatedAt}>{shortTimestamp(result.generatedAt)}</time></span>
+            <span>
+              From weekly analysis · <time dateTime={result.generatedAt}>{shortTimestamp(result.generatedAt)}</time>
+            </span>
             {result.freshness.previousWeek && <span>From a previous week</span>}
-            {result.freshness.updatedSinceGenerated && <span className="next-up-update">Updated since · <Button disabled={generation.isPending}
-              onClick={generation.generate}>{generation.isPending ? 'Generating…' : 'Regenerate'}</Button></span>}
+            {result.freshness.updatedSinceGenerated && (
+              <span className="next-up-update">
+                Updated since ·{' '}
+                <Button disabled={generation.isPending} onClick={generation.generate}>
+                  {generation.isPending ? 'Generating…' : 'Regenerate'}
+                </Button>
+              </span>
+            )}
           </div>
           <RecordedGaps gaps={result.dataGaps} />
           <AiAdvice recommendations={result.recommendations} />
-        </>}
-  </Panel>
+        </>
+      )}
+    </Panel>
+  )
 }

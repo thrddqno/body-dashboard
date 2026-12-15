@@ -19,20 +19,44 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
   const save = useSave({
     save: (selected: WorkoutStatus) => api.updateStatus(id, selected),
     success: 'Workout status updated.',
-    onCommitted: result => {
+    onCommitted: (result) => {
       cache.setQueryData(queries.workout(id).queryKey, result)
       invalidateRecordViews(cache, ['workouts'])
     },
   })
-  return <Panel title="Session status" action={<Status status={workout.status} />}>
-    <form className="form-stack" onSubmit={event => { event.preventDefault(); save.submit(status) }}>
-      <Field label="Update status">{props => <SelectField {...props} options={statusOptions} value={status} disabled={save.isPending}
-        onChange={next => { setStatus(next as WorkoutStatus); if (save.isError) save.clear() }} />}</Field>
-      <Button type="submit" disabled={save.isPending || status === workout.status}>{save.isPending ? 'Updating…' : 'Update status'}</Button>
-      {save.isError && <ErrorState error={save.error} retry={save.retry} />}
-    </form>
-    {workout.status === 'COMPLETED' && <p className="muted small completed-note">Completed workout details are read-only.</p>}
-  </Panel>
+  return (
+    <Panel title="Session status" action={<Status status={workout.status} />}>
+      <form
+        className="form-stack"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save.submit(status)
+        }}
+      >
+        <Field label="Update status">
+          {(props) => (
+            <SelectField
+              {...props}
+              options={statusOptions}
+              value={status}
+              disabled={save.isPending}
+              onChange={(next) => {
+                setStatus(next as WorkoutStatus)
+                if (save.isError) save.clear()
+              }}
+            />
+          )}
+        </Field>
+        <Button type="submit" disabled={save.isPending || status === workout.status}>
+          {save.isPending ? 'Updating…' : 'Update status'}
+        </Button>
+        {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+      </form>
+      {workout.status === 'COMPLETED' && (
+        <p className="muted small completed-note">Completed workout details are read-only.</p>
+      )}
+    </Panel>
+  )
 }
 
 function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => void }) {
@@ -40,59 +64,119 @@ function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => 
   const rest = workout.workoutType.trim().toUpperCase() === 'REST'
   const plan = useQuery({ ...queries.plan(workout.date, workout.workoutType), enabled: !rest && !withoutPlan })
   if (!rest && !withoutPlan && plan.data === undefined) {
-    return <section className="panel page-stack">
-      {plan.isError ? <>
-        <ErrorState error={plan.error} retry={() => void plan.refetch()} />
-        <Button onClick={() => setWithoutPlan(true)}>Edit without plan suggestions</Button>
-      </> : <Loading label="Loading planned exercises" />}
-      <Button onClick={onCancel}>Cancel edit</Button>
-    </section>
+    return (
+      <section className="panel page-stack">
+        {plan.isError ? (
+          <>
+            <ErrorState error={plan.error} retry={() => void plan.refetch()} />
+            <Button onClick={() => setWithoutPlan(true)}>Edit without plan suggestions</Button>
+          </>
+        ) : (
+          <Loading label="Loading planned exercises" />
+        )}
+        <Button onClick={onCancel}>Cancel edit</Button>
+      </section>
+    )
   }
   // Older workout types can receive a fallback schedule for a different type.
-  const matchingPlan = !rest && !withoutPlan && plan.data?.workoutType === workout.workoutType.trim().toUpperCase()
-    ? plan.data : null
+  const matchingPlan =
+    !rest && !withoutPlan && plan.data?.workoutType === workout.workoutType.trim().toUpperCase() ? plan.data : null
   return <WorkoutEditor date={workout.date} plan={matchingPlan} workout={workout} onCancel={onCancel} />
 }
 
 function WorkoutDetails({ workout }: { workout: Workout }) {
   const [editing, setEditing] = useState(false)
   const canEdit = workout.status !== 'COMPLETED'
-  return <>
-    <Link className="back-link" to="/workouts"><ArrowLeft size={16} />All workouts</Link>
-    <PageHeader context="Workout record" title={workoutType(workout.workoutType)}
-      description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
-      action={canEdit && !editing && <Button variant="primary" onClick={() => setEditing(true)}><Pencil size={16} />Edit workout</Button>} />
-    {editing && canEdit
-      ? <EditWorkout workout={workout} onCancel={() => setEditing(false)} />
-      : <div className="detail-grid">
-        <div className="page-stack">
-          {workout.exercises.length ? workout.exercises.map(exercise => <Panel key={exercise.id} title={exercise.exerciseName}>
-            {exercise.sets.length ? <Table label={`${exercise.exerciseName} sets`}><thead><tr>
-              <th scope="col">Set</th><th scope="col">Load (kg)</th><th scope="col">Reps</th><th scope="col">RIR</th><th scope="col">Set type</th>
-            </tr></thead><tbody>{exercise.sets.map(set => <tr key={set.id}>
-              <th scope="row">{set.setNumber}</th><td>{formatValue(set.weightKg)}</td><td>{formatValue(set.reps)}</td>
-              <td>{formatValue(set.rir)}</td><td>{set.warmup ? 'Warm-up' : 'Working'}</td>
-            </tr>)}</tbody></Table> : <Empty message="No sets were recorded for this exercise." />}
-          </Panel>) : <Panel title="Exercises"><Empty message="No exercises were recorded." /></Panel>}
+  return (
+    <>
+      <Link className="back-link" to="/workouts">
+        <ArrowLeft size={16} />
+        All workouts
+      </Link>
+      <PageHeader
+        context="Workout record"
+        title={workoutType(workout.workoutType)}
+        description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
+        action={
+          canEdit &&
+          !editing && (
+            <Button variant="primary" onClick={() => setEditing(true)}>
+              <Pencil size={16} />
+              Edit workout
+            </Button>
+          )
+        }
+      />
+      {editing && canEdit ? (
+        <EditWorkout workout={workout} onCancel={() => setEditing(false)} />
+      ) : (
+        <div className="detail-grid">
+          <div className="page-stack">
+            {workout.exercises.length ? (
+              workout.exercises.map((exercise) => (
+                <Panel key={exercise.id} title={exercise.exerciseName}>
+                  {exercise.sets.length ? (
+                    <Table label={`${exercise.exerciseName} sets`}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Set</th>
+                          <th scope="col">Load (kg)</th>
+                          <th scope="col">Reps</th>
+                          <th scope="col">RIR</th>
+                          <th scope="col">Set type</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {exercise.sets.map((set) => (
+                          <tr key={set.id}>
+                            <th scope="row">{set.setNumber}</th>
+                            <td>{formatValue(set.weightKg)}</td>
+                            <td>{formatValue(set.reps)}</td>
+                            <td>{formatValue(set.rir)}</td>
+                            <td>{set.warmup ? 'Warm-up' : 'Working'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  ) : (
+                    <Empty message="No sets were recorded for this exercise." />
+                  )}
+                </Panel>
+              ))
+            ) : (
+              <Panel title="Exercises">
+                <Empty message="No exercises were recorded." />
+              </Panel>
+            )}
+          </div>
+          <div className="page-stack">
+            <WorkoutStatusPanel key={workout.status} workout={workout} />
+            <Panel title="Session notes">
+              {workout.notes ? <p className="record-notes">{workout.notes}</p> : <Empty message="No notes recorded." />}
+            </Panel>
+          </div>
         </div>
-        <div className="page-stack">
-          <WorkoutStatusPanel key={workout.status} workout={workout} />
-          <Panel title="Session notes">
-            {workout.notes ? <p className="record-notes">{workout.notes}</p> : <Empty message="No notes recorded." />}
-          </Panel>
-        </div>
-      </div>}
-  </>
+      )}
+    </>
+  )
 }
 
 export function WorkoutDetailPage() {
   const { id = '' } = useParams()
   const valid = /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n
   const workout = useQuery({ ...queries.workout(id), enabled: valid })
-  if (!valid || workout.data === null) return <NotFound title="Workout not found" message="This workout record could not be found." />
-  if (!workout.data) return <>
-    <PageHeader context="Workout record" title="Workout detail" />
-    {workout.isError ? <ErrorState error={workout.error} retry={() => void workout.refetch()} /> : <Loading label="Loading workout" />}
-  </>
+  if (!valid || workout.data === null)
+    return <NotFound title="Workout not found" message="This workout record could not be found." />
+  if (!workout.data)
+    return (
+      <>
+        <PageHeader context="Workout record" title="Workout detail" />
+        {workout.isError ? (
+          <ErrorState error={workout.error} retry={() => void workout.refetch()} />
+        ) : (
+          <Loading label="Loading workout" />
+        )}
+      </>
+    )
   return <WorkoutDetails key={id} workout={workout.data} />
 }

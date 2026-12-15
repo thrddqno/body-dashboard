@@ -7,9 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 class BodyDashboardApplicationTests {
 
-	@Test
-	void applicationClassIsSpringBootApplication() {
-		assertThat(BodyDashboardApplication.class)
-				.hasAnnotation(SpringBootApplication.class);
-	}
+    @Test
+    void applicationClassIsSpringBootApplication() {
+        assertThat(BodyDashboardApplication.class).hasAnnotation(SpringBootApplication.class);
+    }
 }

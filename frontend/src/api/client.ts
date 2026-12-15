@@ -1,12 +1,28 @@
 import type {
-  Analysis, DailyLog, DailyLogInput, Dashboard, DateRange, LastExercise, Measurement, MeasurementInput,
-  TrainingPlan, WeeklyAnalytics, Workout, WorkoutInput, WorkoutPage, WorkoutStatus,
+  Analysis,
+  DailyLog,
+  DailyLogInput,
+  Dashboard,
+  DateRange,
+  LastExercise,
+  Measurement,
+  MeasurementInput,
+  TrainingPlan,
+  WeeklyAnalytics,
+  Workout,
+  WorkoutInput,
+  WorkoutPage,
+  WorkoutStatus,
 } from './contracts'
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public fieldErrors: Record<string, string> = {}) {
+  constructor(
+    public status: number,
+    message: string,
+    public fieldErrors: Record<string, string> = {},
+  ) {
     super(message)
     this.name = 'ApiError'
   }
@@ -32,18 +48,27 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    const payload: { message?: unknown; fieldErrors?: Record<string, unknown> } | null =
-      response.headers.get('content-type')?.includes('json') ? await response.json().catch(() => null) : null
+    const payload: { message?: unknown; fieldErrors?: Record<string, unknown> } | null = response.headers
+      .get('content-type')
+      ?.includes('json')
+      ? await response.json().catch(() => null)
+      : null
     const fieldErrors = Object.fromEntries(
-      Object.entries(payload?.fieldErrors ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+      Object.entries(payload?.fieldErrors ?? {}).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
     )
-    const message = response.status >= 500 ? 'The server could not complete the request.'
-      : typeof payload?.message === 'string' ? payload.message : `Request failed (${response.status}).`
+    const message =
+      response.status >= 500
+        ? 'The server could not complete the request.'
+        : typeof payload?.message === 'string'
+          ? payload.message
+          : `Request failed (${response.status}).`
     throw new ApiError(response.status, message, fieldErrors)
   }
 
   try {
-    return await response.json() as T
+    return (await response.json()) as T
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new ApiError(response.status, 'The server returned an unreadable response.')
@@ -70,15 +95,26 @@ function dateQuery(range?: DateRange) {
 export const api = {
   dashboard: (signal?: AbortSignal) => apiRequest<Dashboard>('/dashboard', { signal }),
   weekly: (signal?: AbortSignal) => apiRequest<WeeklyAnalytics>('/analytics/weekly', { signal }),
-  plan: (date: string, type?: string, signal?: AbortSignal) => optional(apiRequest<TrainingPlan>(
-    `/training-plans/${encodeURIComponent(date)}${query(type ? { workoutType: type } : undefined)}`, { signal },
-  )),
-  workouts: (range?: DateRange, signal?: AbortSignal) => apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
+  plan: (date: string, type?: string, signal?: AbortSignal) =>
+    optional(
+      apiRequest<TrainingPlan>(
+        `/training-plans/${encodeURIComponent(date)}${query(type ? { workoutType: type } : undefined)}`,
+        { signal },
+      ),
+    ),
+  workouts: (range?: DateRange, signal?: AbortSignal) =>
+    apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
   workoutPage: (page: number, size: number, signal?: AbortSignal) =>
     apiRequest<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
-  lastExercise: (name: string, before: string, excludeId?: number, signal?: AbortSignal) => optional(apiRequest<LastExercise>(
-    `/workouts/last-exercise${query({ name, before, ...(excludeId == null ? {} : { excludeId: String(excludeId) }) })}`, { signal })),
-  workout: (id: string, signal?: AbortSignal) => optional(apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
+  lastExercise: (name: string, before: string, excludeId?: number, signal?: AbortSignal) =>
+    optional(
+      apiRequest<LastExercise>(
+        `/workouts/last-exercise${query({ name, before, ...(excludeId == null ? {} : { excludeId: String(excludeId) }) })}`,
+        { signal },
+      ),
+    ),
+  workout: (id: string, signal?: AbortSignal) =>
+    optional(apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
   createWorkout: (body: WorkoutInput) => apiRequest<Workout>('/workouts', { method: 'POST', body }),
   updateWorkout: (id: string, body: WorkoutInput) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body }),
@@ -87,8 +123,10 @@ export const api = {
   measurements: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Measurement[]>(`/body-metrics${dateQuery(range)}`, { signal }),
   createMeasurement: (body: MeasurementInput) => apiRequest<Measurement>('/body-metrics', { method: 'POST', body }),
-  dailyLogs: (range: DateRange, signal?: AbortSignal) => apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
-  dailyLog: (date: string, signal?: AbortSignal) => optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
+  dailyLogs: (range: DateRange, signal?: AbortSignal) =>
+    apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
+  dailyLog: (date: string, signal?: AbortSignal) =>
+    optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
   saveDailyLog: (date: string, body: DailyLogInput) =>
     apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body }),
   latestAnalysis: (signal?: AbortSignal) => optional(apiRequest<Analysis>('/ai-analysis/weekly/latest', { signal })),

@@ -5,38 +5,16 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record WeeklyAnalyticsResponse(
-		Period period,
-		Body body,
-		Recovery recovery,
-		Training training,
-		Decision decision) {
+        Period period, Body body, Recovery recovery, Training training, Decision decision) {
 
-	public record Decision(
-			String verdict,
-			boolean sufficientData,
-			List<String> factors) {
-	}
+    public record Decision(String verdict, boolean sufficientData, List<String> factors) {}
 
-	public record Period(
-			LocalDate start,
-			LocalDate end) {
-	}
+    public record Period(LocalDate start, LocalDate end) {}
 
-	public record Body(
-			BigDecimal latestWeightKg,
-			BigDecimal weightChangeKg) {
-	}
+    public record Body(BigDecimal latestWeightKg, BigDecimal weightChangeKg) {}
 
-	public record Recovery(
-			BigDecimal averageSleepHours,
-			Integer averageSteps,
-			long sleepDaysLogged,
-			long stepsDaysLogged) {
-	}
+    public record Recovery(
+            BigDecimal averageSleepHours, Integer averageSteps, long sleepDaysLogged, long stepsDaysLogged) {}
 
-	public record Training(
-			long completedWorkouts,
-			long missedWorkouts,
-			BigDecimal adherencePercentage) {
-	}
+    public record Training(long completedWorkouts, long missedWorkouts, BigDecimal adherencePercentage) {}
 }

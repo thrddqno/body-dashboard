@@ -9,12 +9,24 @@ public class ConnectorException extends RuntimeException {
         INVALID_RESPONSE("The connector did not return valid analysis. Check its model and try again."),
         FAILED("The connector failed. Check its sign-in, model access, or usage limits."),
         CONFIGURATION("The AI connector configuration could not be read or saved. Check its backend file permissions."),
-        INVALID_SETTINGS("Check the connector settings. Use a valid model and an HTTPS API URL without embedded credentials."),
+        INVALID_SETTINGS(
+                "Check the connector settings. Use a valid model and an HTTPS API URL without embedded credentials."),
         DISABLED("Select an AI connector in Settings first.");
         public final String message;
-        Code(String message) { this.message = message; }
+
+        Code(String message) {
+            this.message = message;
+        }
     }
+
     private final Code code;
-    public ConnectorException(Code code) { super(code.message); this.code = code; }
-    public Code code() { return code; }
+
+    public ConnectorException(Code code) {
+        super(code.message);
+        this.code = code;
+    }
+
+    public Code code() {
+        return code;
+    }
 }
