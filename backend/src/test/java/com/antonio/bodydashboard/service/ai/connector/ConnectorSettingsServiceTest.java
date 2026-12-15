@@ -7,6 +7,7 @@ import com.antonio.bodydashboard.config.AiInterpretationProperties;
 import com.antonio.bodydashboard.dto.ConnectorOptions;
 import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
 import com.antonio.bodydashboard.dto.ConnectorSettingsRequest;
+import jakarta.validation.Validation;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -27,7 +28,7 @@ class ConnectorSettingsServiceTest {
     private ConnectorSettingsService service() {
         return new ConnectorSettingsService(
                 mapper,
-                jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator(),
+                Validation.buildDefaultValidatorFactory().getValidator(),
                 new AiInterpretationProperties(),
                 directory.resolve("private/settings.json").toString());
     }
@@ -117,7 +118,7 @@ class ConnectorSettingsServiceTest {
         env.setModel("environment-model");
         var service = new ConnectorSettingsService(
                 mapper,
-                jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator(),
+                Validation.buildDefaultValidatorFactory().getValidator(),
                 env,
                 directory.resolve("settings.json").toString());
         assertThat(service.view().config().apiModel()).isEqualTo("environment-model");

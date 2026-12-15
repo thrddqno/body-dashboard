@@ -9,6 +9,7 @@ import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
 import io.modelcontextprotocol.server.transport.ServerTransportSecurityValidator;
+import jakarta.validation.Validator;
 import java.util.List;
 import org.springframework.ai.mcp.server.common.autoconfigure.properties.McpServerStreamableHttpProperties;
 import org.springframework.ai.mcp.server.webmvc.transport.WebMvcStreamableServerTransportProvider;
@@ -46,10 +47,7 @@ public class McpConfiguration {
 
     @Bean
     RecordMcpTools recordMcpTools(
-            WorkoutService workouts,
-            DailyLogService dailyLogs,
-            BodyMetricService metrics,
-            jakarta.validation.Validator validator) {
+            WorkoutService workouts, DailyLogService dailyLogs, BodyMetricService metrics, Validator validator) {
         return new RecordMcpTools(workouts, dailyLogs, metrics, validator);
     }
 

@@ -10,6 +10,7 @@ import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
 import com.antonio.bodydashboard.dto.ConnectorSettingsRequest;
 import com.antonio.bodydashboard.dto.ConnectorSettingsResponse;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
+import jakarta.validation.Validator;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -26,13 +27,13 @@ public class ConnectorSettingsService {
     private static final int MAX_SETTINGS_BYTES = 32768;
     private static final int DEFAULT_CLI_TIMEOUT_SECONDS = 180;
     private final ObjectMapper mapper;
-    private final jakarta.validation.Validator validator;
+    private final Validator validator;
     private final AiInterpretationProperties environment;
     private final Path file;
 
     public ConnectorSettingsService(
             ObjectMapper mapper,
-            jakarta.validation.Validator validator,
+            Validator validator,
             AiInterpretationProperties environment,
             @Value("${body-dashboard.ai.connectors.settings-file:}") String configuredFile) {
         this.mapper = mapper;
