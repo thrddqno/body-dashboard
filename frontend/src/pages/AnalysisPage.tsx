@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
-import { AnalysisMarkdown } from '../features/analysis/AnalysisMarkdown'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Badge, Button } from '../components/ui'
+import { AnalysisMarkdown } from '../features/analysis/AnalysisMarkdown'
+import { useGenerateAnalysis } from '../hooks/useGenerateAnalysis'
 import { timestamp } from '../utils/format'
-import { useGenerateAnalysis } from '../features/analysis/useGenerateAnalysis'
 
 const analysisSections = [
   ['Interpretation', 'interpretation'],

@@ -5,9 +5,9 @@ import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { queries } from '../api/queries'
-import { workoutLogUrl } from '../features/workouts'
+import { destinations } from '../app/navigation'
+import { workoutLogUrl } from '../features/workouts/links'
 import { localDate } from '../utils/format'
-import { destinations } from './navigation'
 import { Button } from './ui'
 
 export function QuickActions({ collapsed }: { collapsed: boolean }) {

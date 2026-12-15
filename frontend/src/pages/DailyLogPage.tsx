@@ -1,31 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, ClipboardList, Footprints, Utensils } from 'lucide-react'
-import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { DailyLog, DailyLogInput, Energy } from '../api/contracts'
+import { energyLevels } from '../api/contracts'
 import { invalidateRecordViews, queries } from '../api/queries'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Badge, Button, Field, Input, SelectField } from '../components/ui'
-import { fullDate, isDate, localDate, shiftDate } from '../utils/format'
-import { useSave } from '../utils/useSave'
+import { useSave } from '../hooks/useSave'
+import { fullDate, hoursToMinutes, isDate, localDate, minutesToHours, shiftDate, workoutType } from '../utils/format'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../utils/validation'
 
 const energyOptions = [
   { value: 'none', label: 'Not recorded' },
-  { value: 'VERY_LOW', label: 'Very low' },
-  { value: 'LOW', label: 'Low' },
-  { value: 'AVERAGE', label: 'Average' },
-  { value: 'HIGH', label: 'High' },
-  { value: 'VERY_HIGH', label: 'Very high' },
+  ...energyLevels.map((value) => ({ value, label: workoutType(value) })),
 ]
 
 import { sleepMinutes } from '../utils/sleep'
 
 function initialValues(log: DailyLog | null) {
   return {
-    sleepHours: log?.sleepMinutes == null ? '' : String(Number((log.sleepMinutes / 60).toFixed(2))),
+    sleepHours: log?.sleepMinutes == null ? '' : String(minutesToHours(log.sleepMinutes, 2)),
     steps: String(log?.steps ?? ''),
     energy: log?.energy ?? 'none',
     estimatedCalories: String(log?.estimatedCalories ?? ''),
@@ -86,7 +83,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
     }
     const hours = numberFrom(values.sleepHours)
     save.submit({
-      sleepMinutes: sleepMode === 'times' ? timedMinutes : hours == null ? null : Math.round(hours * 60),
+      sleepMinutes: sleepMode === 'times' ? timedMinutes : hours == null ? null : hoursToMinutes(hours),
       steps: numberFrom(values.steps),
       energy: values.energy === 'none' ? null : (values.energy as Energy),
       estimatedCalories: numberFrom(values.estimatedCalories),

@@ -1,19 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Moon, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { TrainingPlan, Workout, WorkoutInput, WorkoutStatus } from '../../api/contracts'
-import { statusOptions } from '../workout-status'
-import { workoutTypeOptions } from '../workout-types'
-import { invalidateRecordViews, queries } from '../../api/queries'
+import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
 import { Empty, ErrorState, Loading } from '../../components/shared'
 import { Button, Field, Input, SelectField } from '../../components/ui'
+import { usePlanSuggestions } from '../../hooks/usePlanSuggestions'
+import { useSave } from '../../hooks/useSave'
 import { recordDate } from '../../utils/format'
-import { useSave } from '../../utils/useSave'
-import { hasValues, initialExercises, newExercise, switchPlanExercises, validateSet, workoutPayload } from './draft'
+import { isRest } from '../workouts/rest'
+import { statusOptions } from '../workouts/status'
+import { workoutTypeOptions } from '../workouts/types'
 import type { DraftExercise } from './draft'
+import { hasValues, initialExercises, newExercise, switchPlanExercises, validateSet, workoutPayload } from './draft'
 import { SetEditor } from './SetEditor'
 
 function setProgress(exercise: DraftExercise) {
@@ -37,33 +39,24 @@ export function WorkoutEditor({
 }) {
   const [workoutDate, setWorkoutDate] = useState(date)
   const [type, setType] = useState(workout?.workoutType ?? typeOverride ?? plan?.workoutType ?? '')
-  const previousType = useRef(type.trim().toUpperCase() === 'REST' ? '' : type)
+  const previousType = useRef(isRest(type) ? '' : type)
   const [status, setStatus] = useState<WorkoutStatus>(workout?.status ?? 'COMPLETED')
   const [notes, setNotes] = useState(workout?.notes ?? '')
   const [exercises, setExercises] = useState(() => initialExercises(plan, workout))
-  const [selectedKey, setActiveKey] = useState(exercises[0]?.key)
+  const [selectedKey, setSelectedKey] = useState(exercises[0]?.key)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [planStatus, setPlanStatus] = useState<'idle' | 'loading' | 'error' | 'missing'>('idle')
-  const [planError, setPlanError] = useState<Error | null>(null)
-  const planRequest = useRef(0)
-  useEffect(
-    () => () => {
-      planRequest.current++
-    },
-    [],
-  )
   const form = useRef<HTMLFormElement>(null)
   const cache = useQueryClient()
   const navigate = useNavigate()
-  const rest = type.trim().toUpperCase() === 'REST'
+  const rest = isRest(type)
   const exercise = exercises.find((item) => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
   const saved = useSave({
     save: (body: WorkoutInput) => (workout ? api.updateWorkout(String(workout.id), body) : api.createWorkout(body)),
-    success: (result) => (result.workoutType === 'REST' ? 'Rest day saved.' : 'Workout saved.'),
+    success: (result) => (isRest(result.workoutType) ? 'Rest day saved.' : 'Workout saved.'),
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)
-      invalidateRecordViews(cache, ['workouts'])
+      invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
       if (workout) onCancel?.()
@@ -76,28 +69,15 @@ export function WorkoutEditor({
     setErrors({})
   }
 
+  const suggestions = usePlanSuggestions(workoutDate, applyPlan)
+  const planStatus = suggestions.status
+  const planError = suggestions.error
+
   async function changeType(nextType: string) {
-    const request = ++planRequest.current
     setType(nextType)
     setErrors({})
     if (saved.isError) saved.clear()
-    if (nextType.trim().toUpperCase() === 'REST') {
-      setPlanStatus('idle')
-      return
-    }
-    setPlanStatus('loading')
-    setPlanError(null)
-    try {
-      const result = await cache.fetchQuery(queries.plan(workoutDate, nextType))
-      if (request !== planRequest.current) return
-      const matching = result?.workoutType === nextType.trim().toUpperCase() ? result : null
-      applyPlan(matching)
-      setPlanStatus(matching ? 'idle' : 'missing')
-    } catch (error) {
-      if (request !== planRequest.current) return
-      setPlanError(error instanceof Error ? error : new Error('Could not load planned exercises.'))
-      setPlanStatus('error')
-    }
+    await suggestions.load(nextType)
   }
 
   function updateExercise(updated: DraftExercise) {
@@ -120,7 +100,7 @@ export function WorkoutEditor({
   function addExercise() {
     const added = newExercise()
     setExercises((current) => [...current, added])
-    setActiveKey(added.key)
+    setSelectedKey(added.key)
     if (saved.isError) saved.clear()
     requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('.exercise-header input')?.focus())
   }
@@ -128,7 +108,7 @@ export function WorkoutEditor({
   function removeExercise() {
     const remaining = exercises.filter((item) => item.key !== activeKey)
     setExercises(remaining)
-    setActiveKey(remaining[0]?.key)
+    setSelectedKey(remaining[0]?.key)
     if (saved.isError) saved.clear()
   }
 
@@ -146,7 +126,7 @@ export function WorkoutEditor({
               (set) => problems[`load-${set.key}`] || problems[`reps-${set.key}`] || problems[`rir-${set.key}`],
             ),
         )
-        if (invalid) setActiveKey(invalid.key)
+        if (invalid) setSelectedKey(invalid.key)
       }
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
       return
@@ -215,13 +195,13 @@ export function WorkoutEditor({
           </div>
         </section>
         {planStatus === 'loading' && <Loading label="Loading planned exercises" />}
-        {planStatus === 'error' && (
+        {planStatus === 'error' && planError && (
           <section className="panel page-stack">
-            <ErrorState error={planError!} retry={() => void changeType(type)} />
+            <ErrorState error={planError} retry={() => void changeType(type)} />
             <Button
               onClick={() => {
                 applyPlan(null)
-                setPlanStatus('missing')
+                suggestions.dismiss()
               }}
             >
               Continue without suggestions
@@ -249,7 +229,7 @@ export function WorkoutEditor({
                         {...props}
                         className="control"
                         value={exercise?.key}
-                        onChange={(event) => setActiveKey(Number(event.target.value))}
+                        onChange={(event) => setSelectedKey(Number(event.target.value))}
                       >
                         {exercises.map((item, index) => (
                           <option key={item.key} value={item.key}>
@@ -270,7 +250,7 @@ export function WorkoutEditor({
                         <button
                           type="button"
                           aria-pressed={item.key === activeKey}
-                          onClick={() => setActiveKey(item.key)}
+                          onClick={() => setSelectedKey(item.key)}
                         >
                           <span>
                             <strong>{item.name.trim() || `Exercise ${index + 1}`}</strong>

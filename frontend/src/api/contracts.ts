@@ -1,5 +1,6 @@
 export type WorkoutStatus = 'PLANNED' | 'COMPLETED' | 'MISSED'
-export type Energy = 'VERY_LOW' | 'LOW' | 'AVERAGE' | 'HIGH' | 'VERY_HIGH'
+export const energyLevels = ['VERY_LOW', 'LOW', 'AVERAGE', 'HIGH', 'VERY_HIGH'] as const
+export type Energy = (typeof energyLevels)[number]
 
 export interface SetInput {
   setNumber: number
@@ -190,3 +191,17 @@ export interface Analysis {
   generatedAt: string
   freshness: { previousWeek: boolean; updatedSinceGenerated: boolean }
 }
+
+export type Provider = 'NONE' | 'CLAUDE_CODE' | 'CODEX' | 'OPENAI_COMPATIBLE'
+export type ConnectorOptions = {
+  provider: Provider
+  claudeModel: string
+  codexModel: string
+  apiModel: string
+  apiBaseUrl: string
+  apiTimeoutSeconds: number
+  cliTimeoutSeconds: number
+}
+export type Settings = { config: ConnectorOptions; apiKeyConfigured: boolean; source: 'saved' | 'environment' }
+export type SettingsUpdate = { config: ConnectorOptions; apiKey?: string; clearApiKey: boolean }
+export type ConnectionCheck = { provider: string; status: string; message: string }

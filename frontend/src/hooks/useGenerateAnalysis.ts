@@ -1,9 +1,9 @@
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { api } from '../../api/client'
-import { queries } from '../../api/queries'
+import { api } from '../api/client'
+import { queries, queryKeys } from '../api/queries'
 
-const mutationKey = ['analysis', 'generate'] as const
+const mutationKey = queryKeys.generateAnalysis
 
 export function useGenerateAnalysis() {
   const cache = useQueryClient()

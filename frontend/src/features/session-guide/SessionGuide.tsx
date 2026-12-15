@@ -1,6 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
-import type { guideModel } from './model'
 import { dateLabel, fullDate } from '../../utils/format'
+import type { guideModel } from './model'
 
 export type GuideModel = ReturnType<typeof guideModel>
 export interface GuideAssets {
@@ -249,7 +249,7 @@ export function SessionGuide({
             </View>
             {Boolean(exercise.guidance?.muscles.length) && (
               <View style={styles.muscles}>
-                {exercise.guidance!.muscles.map((muscle) => (
+                {exercise.guidance?.muscles.map((muscle) => (
                   <Text key={muscle} style={styles.muscle}>
                     {muscle}
                   </Text>

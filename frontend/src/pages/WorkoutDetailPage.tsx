@@ -4,13 +4,14 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Workout, WorkoutStatus } from '../api/contracts'
-import { statusOptions } from '../features/workout-status'
-import { invalidateRecordViews, queries } from '../api/queries'
+import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
 import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from '../components/shared'
 import { Button, Field, SelectField, Table } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
+import { isRest } from '../features/workouts/rest'
+import { statusOptions } from '../features/workouts/status'
+import { useSave } from '../hooks/useSave'
 import { formatValue, fullDate, workoutType } from '../utils/format'
-import { useSave } from '../utils/useSave'
 
 function WorkoutStatusPanel({ workout }: { workout: Workout }) {
   const cache = useQueryClient()
@@ -21,7 +22,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
     success: 'Workout status updated.',
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(id).queryKey, result)
-      invalidateRecordViews(cache, ['workouts'])
+      invalidateRecordViews(cache, queryKeys.workouts)
     },
   })
   return (
@@ -61,7 +62,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
 
 function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => void }) {
   const [withoutPlan, setWithoutPlan] = useState(false)
-  const rest = workout.workoutType.trim().toUpperCase() === 'REST'
+  const rest = isRest(workout.workoutType)
   const plan = useQuery({ ...queries.plan(workout.date, workout.workoutType), enabled: !rest && !withoutPlan })
   if (!rest && !withoutPlan && plan.data === undefined) {
     return (

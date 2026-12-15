@@ -6,8 +6,10 @@ import type {
   WorkoutInput,
   WorkoutStatus,
 } from '../../api/contracts'
+import { normalizeExerciseName } from '../../utils/exercises'
 import { isDate } from '../../utils/format'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../../utils/validation'
+import { isRest } from '../workouts/rest'
 
 export interface DraftSet {
   key: number
@@ -25,14 +27,12 @@ export interface DraftExercise {
   prescription?: PlanExercise
 }
 
-const normalizeName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '')
-
 export function switchPlanExercises(current: DraftExercise[], plan: TrainingPlan | null): DraftExercise[] {
   const retained = current.filter((exercise) => !exercise.seeded || exercise.edited || exercise.sets.some(hasValues))
-  const names = new Set(retained.map((exercise) => normalizeName(exercise.name)))
+  const names = new Set(retained.map((exercise) => normalizeExerciseName(exercise.name)))
   const result = [...retained]
   for (const exercise of plan?.exercises ?? []) {
-    const name = normalizeName(exercise.name)
+    const name = normalizeExerciseName(exercise.name)
     if (names.has(name)) continue
     result.push({ ...newExercise(exercise.name, true), prescription: exercise })
     names.add(name)
@@ -51,8 +51,7 @@ export function newExercise(name = '', seeded = false): DraftExercise {
 }
 
 export function initialExercises(plan: TrainingPlan | null, workout?: Workout): DraftExercise[] {
-  const planned =
-    plan?.workoutType === 'REST' || workout?.workoutType.trim().toUpperCase() === 'REST' ? [] : (plan?.exercises ?? [])
+  const planned = isRest(plan?.workoutType) || isRest(workout?.workoutType) ? [] : (plan?.exercises ?? [])
   if (workout) {
     const existing: DraftExercise[] = workout.exercises.map((exercise) => ({
       key: ++draftKey,
@@ -66,9 +65,9 @@ export function initialExercises(plan: TrainingPlan | null, workout?: Workout): 
         warmup: set.warmup,
       })),
     }))
-    const names = new Set(existing.map((exercise) => normalizeName(exercise.name)))
+    const names = new Set(existing.map((exercise) => normalizeExerciseName(exercise.name)))
     for (const exercise of planned) {
-      const name = normalizeName(exercise.name)
+      const name = normalizeExerciseName(exercise.name)
       if (names.has(name)) continue
       existing.push({ ...newExercise(exercise.name, true), prescription: exercise })
       names.add(name)
@@ -112,7 +111,7 @@ export function workoutPayload({
         : undefined,
     notes: notes.length > 4000 ? 'Use 4,000 characters or fewer.' : undefined,
   })
-  const rest = type.trim().toUpperCase() === 'REST'
+  const rest = isRest(type)
   const parsed: ExerciseInput[] = []
   for (const exercise of rest ? [] : exercises) {
     const sets = exercise.sets.filter(hasValues)

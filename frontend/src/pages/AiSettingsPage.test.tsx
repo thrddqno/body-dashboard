@@ -1,12 +1,12 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import type { Settings } from '../api/contracts'
+import { settingsApi } from '../api/settings'
 import { AiSettingsPage } from './AiSettingsPage'
-import { settingsApi } from '../features/settings/api'
-import type { Settings } from '../features/settings/api'
 
-vi.mock('../features/settings/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../features/settings/api')>()),
+vi.mock('../api/settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/settings')>()),
   settingsApi: { get: vi.fn(), save: vi.fn(), status: vi.fn(), test: vi.fn() },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))

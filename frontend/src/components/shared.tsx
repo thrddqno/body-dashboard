@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react'
 import { ArrowRight, CircleAlert, RotateCcw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button } from './ui'
-import { statusOptions } from '../features/workout-status'
 import type { WorkoutStatus } from '../api/contracts'
+import { statusOptions } from '../features/workouts/status'
+import { Badge, Button } from './ui'
 
 export function PageHeader({
   context,

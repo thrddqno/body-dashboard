@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
 import { Download, LoaderCircle } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { TrainingPlan } from '../../api/contracts'
 import { Button } from '../../components/ui'
+import { isRest } from '../workouts/rest'
 
 export function DownloadGuide({ plan }: { plan: TrainingPlan }) {
   const [pending, setPending] = useState(false)
@@ -24,7 +25,7 @@ export function DownloadGuide({ plan }: { plan: TrainingPlan }) {
       setPending(false)
     }
   }
-  if (plan.workoutType === 'REST' || !plan.exercises.length) return null
+  if (isRest(plan.workoutType) || !plan.exercises.length) return null
   return (
     <Button
       className="guide-button"

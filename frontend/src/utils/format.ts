@@ -54,9 +54,11 @@ export function dateRange(from: string, to: string) {
 }
 
 /** Display-only conversion; one decimal, matching backend hour rounding. */
-export function minutesToHours(minutes: number) {
-  return Math.round(minutes / 6) / 10
+export function minutesToHours(minutes: number, decimals = 1) {
+  return Number((minutes / 60).toFixed(decimals))
 }
+
+export const hoursToMinutes = (hours: number) => Math.round(hours * 60)
 
 export function workoutType(type: string) {
   if (type === 'FULLBODY') return 'Full body'

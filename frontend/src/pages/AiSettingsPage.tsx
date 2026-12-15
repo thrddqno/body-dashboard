@@ -1,12 +1,13 @@
-import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, Save, Unplug, FlaskConical } from 'lucide-react'
+import { FlaskConical, RefreshCw, Save, Unplug } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { Panel, Loading, ErrorState } from '../components/shared'
-import { Badge, Button, Field, Input } from '../components/ui'
 import { ApiError } from '../api/client'
-import { connectorStatusKey, providers, settingsApi, settingsKey } from '../features/settings/api'
-import type { ConnectorOptions, Settings, SettingsUpdate } from '../features/settings/api'
+import type { ConnectorOptions, Settings, SettingsUpdate } from '../api/contracts'
+import { connectorStatusKey, settingsApi, settingsKey } from '../api/settings'
+import { ErrorState, Loading, Panel } from '../components/shared'
+import { Badge, Button, Field, Input } from '../components/ui'
+import { providers } from '../features/settings/providers'
 
 export function AiSettingsPage() {
   const settings = useQuery({

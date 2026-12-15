@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardList, Dumbbell, Ruler, Sparkles, Settings } from 'lucide-react'
+import { CalendarDays, ClipboardList, Dumbbell, Ruler, Settings, Sparkles } from 'lucide-react'
 
 export const destinations = [
   { to: '/', label: 'Today', short: 'Today', icon: CalendarDays },

@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { shortTimestamp } from '../../utils/format'
 import { queries } from '../../api/queries'
-import { Badge, Button } from '../../components/ui'
 import { Empty, ErrorState, Loading, Panel } from '../../components/shared'
-import { useGenerateAnalysis } from '../analysis/useGenerateAnalysis'
-import { RecordedGaps } from './RecordedGaps'
+import { Badge, Button } from '../../components/ui'
+import { useGenerateAnalysis } from '../../hooks/useGenerateAnalysis'
+import { shortTimestamp } from '../../utils/format'
 import { AiAdvice } from './AiAdvice'
+import { RecordedGaps } from './RecordedGaps'
 
 export function NextUp() {
   const analysis = useQuery(queries.analysis())

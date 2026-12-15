@@ -1,9 +1,10 @@
 import type { TrainingPlan } from '../../api/contracts'
-import { exerciseImages } from './exerciseImages'
+import { isRest } from '../workouts/rest'
 import { findExerciseGuidance, normalizeExercise } from './exerciseGuidance'
+import { exerciseImages } from './exerciseImages'
 
 export function guideModel(plan: TrainingPlan) {
-  if (plan.workoutType === 'REST' || !plan.exercises.length) throw new Error('No training session is available.')
+  if (isRest(plan.workoutType) || !plan.exercises.length) throw new Error('No training session is available.')
   return {
     name: plan.title,
     date: plan.date,

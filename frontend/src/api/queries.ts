@@ -14,58 +14,80 @@ export const makeQueryClient = () =>
     },
   })
 
+export const queryKeys = {
+  dashboard: ['dashboard'] as const,
+  weekly: ['weekly'] as const,
+  workouts: ['workouts'] as const,
+  measurements: ['measurements'] as const,
+  dailyLogs: ['daily-logs'] as const,
+  analysis: ['analysis'] as const,
+  plan: (date: string, type?: string) => ['plan', date, type] as const,
+  workoutList: (range?: DateRange) => ['workouts', 'list', range] as const,
+  workoutPage: (page: number, size: number) => ['workouts', 'page', page, size] as const,
+  lastExercise: (name: string, before: string, excludeId?: number) =>
+    ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId] as const,
+  workout: (id: string) => ['workouts', 'detail', id] as const,
+  measurementList: (range?: DateRange) => ['measurements', range] as const,
+  dailyLogRange: (range: DateRange) => ['daily-logs', 'range', range] as const,
+  dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
+  generateAnalysis: ['analysis', 'generate'] as const,
+  settings: ['settings', 'ai'] as const,
+  connectorStatus: ['settings', 'ai', 'status'] as const,
+}
+
 export const queries = {
-  dashboard: () => queryOptions({ queryKey: ['dashboard'], queryFn: ({ signal }) => api.dashboard(signal) }),
-  weekly: () => queryOptions({ queryKey: ['weekly'], queryFn: ({ signal }) => api.weekly(signal) }),
+  dashboard: () => queryOptions({ queryKey: queryKeys.dashboard, queryFn: ({ signal }) => api.dashboard(signal) }),
+  weekly: () => queryOptions({ queryKey: queryKeys.weekly, queryFn: ({ signal }) => api.weekly(signal) }),
   plan: (date: string, type?: string) =>
     queryOptions({
-      queryKey: ['plan', date, type],
+      queryKey: queryKeys.plan(date, type),
       queryFn: ({ signal }) => api.plan(date, type, signal),
       retry: false,
     }),
   workouts: (range?: DateRange) =>
     queryOptions({
-      queryKey: ['workouts', 'list', range],
+      queryKey: queryKeys.workoutList(range),
       queryFn: ({ signal }) => api.workouts(range, signal),
     }),
   workoutPage: (page: number, size: number) =>
     queryOptions({
-      queryKey: ['workouts', 'page', page, size],
+      queryKey: queryKeys.workoutPage(page, size),
       queryFn: ({ signal }) => api.workoutPage(page, size, signal),
     }),
   lastExercise: (name: string, before: string, excludeId?: number) =>
     queryOptions({
-      queryKey: ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId],
+      queryKey: queryKeys.lastExercise(name, before, excludeId),
       queryFn: ({ signal }) => api.lastExercise(name.trim(), before, excludeId, signal),
     }),
   workout: (id: string) =>
     queryOptions({
-      queryKey: ['workouts', 'detail', id],
+      queryKey: queryKeys.workout(id),
       queryFn: ({ signal }) => api.workout(id, signal),
     }),
   measurements: (range?: DateRange) =>
     queryOptions({
-      queryKey: ['measurements', range],
+      queryKey: queryKeys.measurementList(range),
       queryFn: ({ signal }) => api.measurements(range, signal),
     }),
   dailyLogs: (range: DateRange) =>
     queryOptions({
-      queryKey: ['daily-logs', 'range', range],
+      queryKey: queryKeys.dailyLogRange(range),
       queryFn: ({ signal }) => api.dailyLogs(range, signal),
     }),
   dailyLog: (date: string) =>
     queryOptions({
-      queryKey: ['daily-logs', 'day', date],
+      queryKey: queryKeys.dailyLog(date),
       queryFn: ({ signal }) => api.dailyLog(date, signal),
     }),
   analysis: () =>
     queryOptions({
-      queryKey: ['analysis'],
+      queryKey: queryKeys.analysis,
       queryFn: ({ signal }) => api.latestAnalysis(signal),
     }),
 }
 
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */
 export function invalidateRecordViews(cache: QueryClient, records: readonly unknown[]) {
-  for (const queryKey of [records, ['dashboard'], ['weekly'], ['analysis']]) void cache.invalidateQueries({ queryKey })
+  for (const queryKey of [records, queryKeys.dashboard, queryKeys.weekly, queryKeys.analysis])
+    void cache.invalidateQueries({ queryKey })
 }

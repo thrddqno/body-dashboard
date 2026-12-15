@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { Toaster } from 'sonner'
 import { expect, it, vi } from 'vitest'
 import { ErrorState } from '../components/shared'
-import { useSave } from './useSave'
+import { useSave } from '../hooks/useSave'
 
 it('retains the attempted payload and retries it only after user action', async () => {
   const user = userEvent.setup()

@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import { Tooltip } from 'radix-ui'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Button, Hint } from './ui'
-import { destinations } from './navigation'
-import { QuickActions } from './QuickActions'
+import { destinations } from '../app/navigation'
+import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { Notifications } from './Notifications'
-import { mobileMedia, useMedia } from '../utils/useMedia'
+import { QuickActions } from './QuickActions'
+import { Button, Hint } from './ui'
 
 type Theme = 'light' | 'dark'
 

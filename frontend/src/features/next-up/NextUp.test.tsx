@@ -1,11 +1,11 @@
-import { Tooltip } from 'radix-ui'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import { Tooltip } from 'radix-ui'
+import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import type { Analysis } from '../../api/contracts'
 import { NextUp } from './NextUp'
-vi.mock('../analysis/useGenerateAnalysis', () => ({
+vi.mock('../../hooks/useGenerateAnalysis', () => ({
   useGenerateAnalysis: () => ({ generate: vi.fn(), isPending: false }),
 }))
 const fresh = { previousWeek: false, updatedSinceGenerated: false }

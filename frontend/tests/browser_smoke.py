@@ -62,7 +62,8 @@ ANALYSIS = {
     "strengths": ["The previous upper-body session included working sets."],
     "concerns": [],
     "recommendations": ["Repeat the current press load for the next session."],
-    "dataGaps": ["One day has no recorded step count."],
+    "dataGaps": [{"code": "STEPS", "message": "One day has no recorded step count."}],
+    "freshness": {"previousWeek": False, "updatedSinceGenerated": False},
     "generatedAt": STAMP,
 }
 
@@ -127,11 +128,20 @@ class MockApi:
                                   "estimatedMaintenanceMaxKcal": 2550, "minWeightLossKgPerWeek": 0.25,
                                   "maxWeightLossKgPerWeek": 0.5}, "recentMetrics": self.metrics},
                 "training": {"latestWorkout": self.workouts[0], "completedThisWeek": 1, "missedThisWeek": 0},
+                "week": [{"date": str(date.fromisoformat(START) + timedelta(days=index)),
+                          "status": ["DONE", "MISSED", "REST", "TODAY", "PLANNED", "REST", "REST"][index],
+                          "plannedWorkoutType": kind, "workoutType": kind,
+                          "session": next((row for row in self.workouts if row["date"] == str(date.fromisoformat(START) + timedelta(days=index))), None),
+                          "sleepMinutes": DAILY["sleepMinutes"] if index == 3 else None,
+                          "steps": DAILY["steps"] if index == 3 else None,
+                          "estimatedCalories": DAILY["estimatedCalories"] if index == 3 else None,
+                          "weightKg": next((row["weightKg"] for row in self.metrics if row["date"] == str(date.fromisoformat(START) + timedelta(days=index))), None)}
+                         for index, kind in enumerate(WEEK_TYPES)],
             }
         elif path == "/api/analytics/weekly":
             result = {
                 "period": {"start": START, "end": END}, "body": {"latestWeightKg": 72.6, "weightChangeKg": -0.8},
-                "recovery": {"averageSleepHours": 7.4, "averageSteps": 7450},
+                "recovery": {"averageSleepHours": 7.4, "averageSteps": 7450, "sleepDaysLogged": 4, "stepsDaysLogged": 3},
                 "training": {"completedWorkouts": 1, "missedWorkouts": 0, "adherencePercentage": 100},
                 "decision": {"verdict": "PROCEED", "sufficientData": True, "factors": []},
             }
@@ -147,6 +157,12 @@ class MockApi:
                 "exercises": [] if is_rest else PLAN_EXERCISES,
                 "guardrails": [], "optional": [],
             }
+        elif path == "/api/settings/ai":
+            result = {"config": {"provider": "NONE", "claudeModel": "", "codexModel": "", "apiModel": "", "apiBaseUrl": "https://api.example.com/v1", "apiTimeoutSeconds": 30, "cliTimeoutSeconds": 180}, "apiKeyConfigured": False, "source": "environment"}
+        elif path == "/api/settings/ai/status":
+            result = []
+        elif path == "/api/workouts/last-exercise":
+            result = {"workoutId": 6, "date": "2026-12-07", "sets": SETS} if params.get("name", [""])[0].strip().lower() == "incline dumbbell press" else None
         elif path == "/api/workouts/page":
             page, size = int(params["page"][0]), int(params["size"][0])
             result = {"workouts": self.workouts[page * size:(page + 1) * size], "page": page,
@@ -194,6 +210,7 @@ ROUTES = [
     ("/daily-log", "Thursday, December 10, 2026", "Sleep and activity"),
     (f"/daily-log/{TODAY}", "Thursday, December 10, 2026", "Recovery"),
     ("/analysis", "AI analysis", "Recorded facts"),
+    ("/settings", "Settings", "AI connector"),
     ("/unknown-path", "Page not found", None),
     (f"/workouts?log={TODAY}", "Log workout", "Exercises"),
 ]
@@ -206,7 +223,7 @@ def check_width(page):
 
 def verify_matrix(browser):
     for theme in ("light", "dark"):
-        for width in (1440, 1280, 360):
+        for width in (1440, 1280, 390, 360):
             ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=theme,
                                       reduced_motion="reduce", timezone_id="Asia/Manila")
             install_mock(ctx, MockApi())

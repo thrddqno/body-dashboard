@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { statusOptions } from '../features/workout-status'
-import { legacyWorkoutTypes, workoutTypeOptions } from '../features/workout-types'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Field, Input, SelectField } from '../components/ui'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
-import { workoutLogUrl } from '../features/workouts'
+import { workoutLogUrl } from '../features/workouts/links'
+import { statusOptions } from '../features/workouts/status'
+import { legacyWorkoutTypes, workoutTypeOptions } from '../features/workouts/types'
 import { fullDate, isDate, localDate } from '../utils/format'
 
 const pageSizes = [7, 15, 30].map((size) => ({ value: String(size), label: String(size) }))
@@ -50,26 +50,22 @@ function History({ today }: { today: string }) {
         <div className="history-filters">
           <Field label="Workout type">
             {(props) => (
-              <select
+              <SelectField
                 {...props}
-                className="control"
                 value={type}
-                onChange={(event) => {
+                onChange={(value) => {
                   setPage(0)
-                  setType(event.target.value)
+                  setType(value)
                 }}
-              >
-                <option value="">All workout types</option>
-                {workoutTypeOptions([
-                  ...legacyWorkoutTypes,
-                  type,
-                  ...(all.data ?? paginated.data?.workouts ?? []).map((workout) => workout.workoutType),
-                ]).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All workout types' },
+                  ...workoutTypeOptions([
+                    ...legacyWorkoutTypes,
+                    type,
+                    ...(all.data ?? paginated.data?.workouts ?? []).map((workout) => workout.workoutType),
+                  ]),
+                ]}
+              />
             )}
           </Field>
           <Field label="Status">

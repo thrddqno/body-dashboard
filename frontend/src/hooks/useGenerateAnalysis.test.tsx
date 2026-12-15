@@ -4,10 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Toaster, toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
-import { api } from '../../api/client'
-import type { Analysis } from '../../api/contracts'
-import { makeQueryClient, queries } from '../../api/queries'
-import { AnalysisPage } from '../../pages/AnalysisPage'
+import { api } from '../api/client'
+import type { Analysis } from '../api/contracts'
+import { makeQueryClient, queries } from '../api/queries'
+import { AnalysisPage } from '../pages/AnalysisPage'
 
 afterEach(() => {
   toast.dismiss()

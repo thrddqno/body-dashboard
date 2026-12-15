@@ -8,7 +8,7 @@ export interface Guidance {
   photoLabel?: string
 }
 
-export const normalizeExercise = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '')
+export { normalizeExerciseName as normalizeExercise } from '../../utils/exercises'
 
 // Guidance and embedded photos supplied in the user's reference guide.
 // Photos are attributed there to free-exercise-db under the Unlicense.
@@ -479,7 +479,7 @@ const aliases = new Map<string, string>([
   ['dumbbell lateral raise', 'lateral raise'],
 ])
 
-export function normalizeExerciseName(raw: string): string {
+function normalizeGuidanceName(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -498,7 +498,7 @@ function singularLastWord(name: string): string {
 }
 
 export function resolveGuidanceKey(raw: string, known: Set<string>): string | undefined {
-  const normalized = normalizeExerciseName(raw)
+  const normalized = normalizeGuidanceName(raw)
   const singular = singularLastWord(normalized)
   const candidates = [normalized, singular, aliases.get(normalized), aliases.get(singular)]
   for (const candidate of candidates) {
