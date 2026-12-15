@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.dto.LastExerciseResponse;
 import com.antonio.bodydashboard.dto.WorkoutPageResponse;
 import com.antonio.bodydashboard.dto.WorkoutResponse;
 import com.antonio.bodydashboard.dto.WorkoutStatusUpdateRequest;
@@ -46,8 +48,8 @@ public class WorkoutController {
 
 	@GetMapping
 	public List<WorkoutResponse> listWorkouts(
-			@RequestParam(required = false) LocalDate from,
-			@RequestParam(required = false) LocalDate to) {
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 		if (from == null && to == null) {
 			return workoutService.getAll();
 		}
@@ -59,6 +61,14 @@ public class WorkoutController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "7") int size) {
 		return workoutService.getPage(page, size);
+	}
+
+	@GetMapping("/last-exercise")
+	public ResponseEntity<LastExerciseResponse> findLastExercise(
+			@RequestParam String name,
+			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate before,
+			@RequestParam(required = false) Long excludeId) {
+		return ResponseEntity.of(workoutService.findLastExercise(name, before, excludeId));
 	}
 
 	@GetMapping("/{id}")

@@ -45,10 +45,10 @@ public class BodyMetricController {
 	public List<BodyMetricResponse> listBodyMetrics(
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-		if (from != null && to != null) {
-			return bodyMetricService.getBetween(from, to);
+		if (from == null && to == null) {
+			return bodyMetricService.getAll();
 		}
-		return bodyMetricService.getAll();
+		return bodyMetricService.getBetween(from, to);
 	}
 
 	@GetMapping("/{id}")

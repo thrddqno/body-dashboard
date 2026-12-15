@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Workout, WorkoutStatus } from '../api/contracts'
 import { statusOptions } from '../features/workout-status'
-import { queries } from '../api/queries'
+import { invalidateRecordViews, queries } from '../api/queries'
 import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from '../components/shared'
 import { Button, Field, SelectField, Table } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
@@ -21,9 +21,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
     success: 'Workout status updated.',
     onCommitted: result => {
       cache.setQueryData(queries.workout(id).queryKey, result)
-      void cache.invalidateQueries({ queryKey: ['workouts'] })
-      void cache.invalidateQueries({ queryKey: ['dashboard'] })
-      void cache.invalidateQueries({ queryKey: ['weekly'] })
+      invalidateRecordViews(cache, ['workouts'])
     },
   })
   return <Panel title="Session status" action={<Status status={workout.status} />}>

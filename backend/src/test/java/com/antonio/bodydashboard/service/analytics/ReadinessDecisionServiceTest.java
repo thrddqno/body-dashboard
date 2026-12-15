@@ -3,6 +3,8 @@ package com.antonio.bodydashboard.service.analytics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -154,5 +156,22 @@ class ReadinessDecisionServiceTest {
 		assertThat(FitnessGoals.CALORIE_TARGET_KCAL)
 				.isNotEqualTo(FitnessGoals.ESTIMATED_MAINTENANCE_MIN_KCAL)
 				.isNotEqualTo(FitnessGoals.ESTIMATED_MAINTENANCE_MAX_KCAL);
+	}
+
+	@Test
+	void decideForWeekUsesInWeekWeightChangeAndConvertsSleepMinutesToHours() {
+		LocalDate monday = LocalDate.of(2026, 9, 7);
+		LocalDate sunday = monday.plusDays(6);
+
+		ReadinessDecision decision = service.decideForWeek(
+				new BodyPeriodAnalyticsSummary(Optional.of(new BigDecimal("110.0")), Optional.of(new BigDecimal("-0.30"))),
+				new RecoveryAnalyticsSummary(monday, sunday, Optional.of(new BigDecimal("330")), Optional.empty(), 0, 1, 0),
+				new WorkoutAnalyticsSummary(monday, sunday, 3, 0, Optional.of(new BigDecimal("90.0")), List.of(), List.of()));
+
+		ReadinessDecision expected = service.decide(new ReadinessDecision.Inputs(
+				Optional.of(new BigDecimal("-0.30")),
+				Optional.of(new BigDecimal("90.0")),
+				Optional.of(new BigDecimal("5.5"))));
+		assertThat(decision).isEqualTo(expected);
 	}
 }

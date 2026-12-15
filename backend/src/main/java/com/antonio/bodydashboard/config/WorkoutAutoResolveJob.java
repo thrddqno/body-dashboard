@@ -25,14 +25,14 @@ public class WorkoutAutoResolveJob {
 	}
 
 	@EventListener(ApplicationReadyEvent.class)
-	@Scheduled(cron = "0 0 0 * * *", zone = WorkoutAutoResolveService.TIME_ZONE)
+	@Scheduled(cron = "0 0 0 * * *", zone = ClockConfig.TIME_ZONE_PROPERTY)
 	public void resolvePastWorkouts() {
 		try {
 			var result = service.resolvePastWorkouts();
 			log.info("Resolved workouts before {}: training marked missed={}, rest marked completed={}",
 					result.cutoffDate(), result.missedTraining(), result.completedRest());
 		} catch (RuntimeException exception) {
-			log.error("Workout auto-resolution failed; will retry at next Manila midnight or restart", exception);
+			log.error("Workout auto-resolution failed; will retry at next local midnight or restart", exception);
 		}
 	}
 }

@@ -1,16 +1,16 @@
 import { NextUp } from '../features/next-up/NextUp'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Activity, ArrowRight, CalendarRange, ClipboardList, Dumbbell, Scale, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { lazy, Suspense, useState } from 'react'
 import { queries } from '../api/queries'
-import type { Dashboard, DateRange, TrainingPlan, WeeklyAnalytics, Workout } from '../api/contracts'
+import type { Dashboard, DashboardDay, DayStatus, TrainingPlan } from '../api/contracts'
 import { Badge, Button, Disclosure, Segments } from '../components/ui'
 import { Empty, ErrorState, Loading, PageHeader, Panel, TextLink } from '../components/shared'
 import { mobileMedia, useMedia } from '../utils/useMedia'
 import { WorkoutTable } from '../components/WorkoutTable'
-import { scheduledStatus, workoutLogUrl } from '../features/workouts'
-import { dateLabel, dateRange, formatChange, formatValue, fullDate, shortDate, shiftDate, weekFor, workoutType } from '../utils/format'
+import { workoutLogUrl } from '../features/workouts'
+import { dateLabel, dateRange, formatChange, formatValue, fullDate, minutesToHours, shortDate, workoutType } from '../utils/format'
 
 import { DownloadGuide } from '../features/session-guide/DownloadGuide'
 
@@ -18,7 +18,8 @@ const TrendChart = lazy(() => import('../components/TrendChart'))
 
 const trendOptions = ['Weight', 'Sleep', 'Steps', 'Calories'] as const
 const trendUnits = { Weight: 'kg', Sleep: 'h', Steps: 'steps', Calories: 'kcal' }
-const tones = { Done: 'success', Missed: 'amber', Today: 'accent', Rest: 'neutral', Planned: 'neutral', 'No plan': 'neutral' } as const
+const statusLabels: Record<DayStatus, string> = { DONE: 'Done', MISSED: 'Missed', TODAY: 'Today', PLANNED: 'Planned', REST: 'Rest', NO_PLAN: 'No plan' }
+const statusTones = { DONE: 'success', MISSED: 'amber', TODAY: 'accent', PLANNED: 'neutral', REST: 'neutral', NO_PLAN: 'neutral' } as const satisfies Record<DayStatus, string>
 
 function PlanDetails({ plan }: { plan: TrainingPlan }) {
   const extra = [['Warm-up', plan.warmup], ['Guardrails', plan.guardrails], ['Optional', plan.optional]] as const
@@ -43,15 +44,9 @@ function PlanDetails({ plan }: { plan: TrainingPlan }) {
   </>
 }
 
-function SessionPanel({ date, today, plan, records, workoutsPending }: {
-  date: string; today: string; plan: ReturnType<typeof useSelectedPlan>; records: Workout[]; workoutsPending: boolean
-}) {
-  const session = records.find(record => record.status === 'COMPLETED' && record.workoutType !== 'REST')
-    ?? records.find(record => record.status === 'MISSED' && record.workoutType !== 'REST')
-    ?? records.find(record => record.status === 'PLANNED' && record.workoutType !== 'REST')
-    ?? records.find(record => record.workoutType === 'REST')
+function SessionPanel({ day, today, plan }: { day: DashboardDay; today: string; plan: ReturnType<typeof useSelectedPlan> }) {
+  const { date, session, status } = day
   const rest = plan.data?.workoutType === 'REST'
-  const status = scheduledStatus(date, today, plan.data, records)
   const action = session
     ? <Button asChild variant="primary"><Link to={`/workouts/${session.id}`}>View workout<ArrowRight size={16} /></Link></Button>
     : plan.data && <Button asChild variant="primary"><Link to={workoutLogUrl(date, plan.data.workoutType)}>
@@ -61,7 +56,7 @@ function SessionPanel({ date, today, plan, records, workoutsPending }: {
   return <section className="panel session-panel">
     <div className="session-top">
       <p className="eyebrow"><Dumbbell size={16} aria-hidden="true" />{date === today ? "Today's session" : fullDate(date)}</p>
-      {!workoutsPending && !plan.isPending && !plan.isError && <Badge tone={tones[status]}><span className="status-dot" />{status}</Badge>}
+      {!plan.isPending && !plan.isError && <Badge tone={statusTones[status]}><span className="status-dot" />{statusLabels[status]}</Badge>}
     </div>
     {plan.isPending ? <Loading compact label="Loading training plan" /> : plan.isError ? <ErrorState error={plan.error} retry={() => void plan.refetch()} />
       : plan.data ? <>
@@ -69,58 +64,43 @@ function SessionPanel({ date, today, plan, records, workoutsPending }: {
         {plan.data.subtitle && <p className="muted session-subtitle">{plan.data.subtitle}</p>}
         <PlanDetails plan={plan.data} />
       </> : <>
-        <h2>{session ? workoutType(session.workoutType) : 'No scheduled session'}</h2>
+        <h2>{day.workoutType ? workoutType(day.workoutType) : 'No scheduled session'}</h2>
         <Empty message={session ? 'The workout record is available in your history.' : 'There is no training plan for this date.'}
           action={session ? undefined : <TextLink to={workoutLogUrl(date)}>Log a workout</TextLink>} />
       </>}
-    {action && <div className="session-action">{action}{session?.status !== 'COMPLETED' && !plan.isError && plan.data && <DownloadGuide plan={plan.data} />}</div>}
+    {action && <div className="session-action">{action}{status !== 'DONE' && !plan.isError && plan.data && <DownloadGuide plan={plan.data} />}</div>}
   </section>
 }
 
-function useSelectedPlan(date: string, records: Workout[]) {
-  const type = records.find(record => record.status === 'PLANNED' && record.workoutType !== 'REST')?.workoutType
-  return useQuery(queries.plan(date, type))
+function useSelectedPlan(day: DashboardDay) {
+  return useQuery(queries.plan(day.date, day.plannedWorkoutType ?? undefined))
 }
 
-function WeekStrip({ range, today, selection, onSelect }: {
-  range: DateRange; today: string; selection: string; onSelect: (date: string) => void
+function WeekStrip({ days, today, selection, onSelect }: {
+  days: DashboardDay[]; today: string; selection: string; onSelect: (date: string) => void
 }) {
-  const dates = Array.from({ length: 7 }, (_, index) => shiftDate(range.from, index))
-  const plans = useQueries({ queries: dates.map(date => queries.plan(date)) })
-  const workouts = useQuery(queries.workouts(range))
-  const failedPlans = plans.filter(plan => plan.isError)
-  const error = workouts.error ?? failedPlans[0]?.error
-  const pending = workouts.isPending || plans.some(plan => plan.isPending)
-
-  return <Panel title="Training week" className="week-panel" subtitle={dateRange(range.from, range.to)}>
-    {error && <ErrorState error={error} retry={() => {
-      if (workouts.isError) void workouts.refetch()
-      failedPlans.forEach(plan => void plan.refetch())
-    }} />}
-    {pending && !error ? <Loading compact label="Loading training week" /> : <div className="week-days">
-      {dates.map((date, index) => {
-        const plan = plans[index]
-        const records = workouts.data?.filter(record => record.date === date) ?? []
-        const type = records.find(record => record.workoutType !== 'REST')?.workoutType ?? plan.data?.workoutType ?? records[0]?.workoutType
-        const status = scheduledStatus(date, today, plan.data, records)
-        const unavailable = (plan.isError || workouts.isError || plan.isPending || workouts.isPending) && records.length === 0
-        return <button type="button" key={date} className="week-day" aria-pressed={date === selection}
-          aria-current={date === today ? 'date' : undefined} onClick={() => onSelect(date)}>
-          <span className="week-date">{dateLabel(date, { weekday: 'short' })} <b>{dateLabel(date, { day: 'numeric' })}</b></span>
-          <span className="week-type">{type ? workoutType(type) : unavailable ? 'Unavailable' : 'No session'}</span>
-          <span className={`week-status week-status-${unavailable ? 'neutral' : tones[status]}`}><span className="status-dot" />{unavailable ? 'Unknown' : status}</span>
-        </button>
-      })}
-    </div>}
+  return <Panel title="Training week" className="week-panel" subtitle={dateRange(days[0].date, days[days.length - 1].date)}>
+    <div className="week-days">
+      {days.map(day => <button type="button" key={day.date} className="week-day" aria-pressed={day.date === selection}
+        aria-current={day.date === today ? 'date' : undefined} onClick={() => onSelect(day.date)}>
+        <span className="week-date">{dateLabel(day.date, { weekday: 'short' })} <b>{dateLabel(day.date, { day: 'numeric' })}</b></span>
+        <span className="week-type">{day.workoutType ? workoutType(day.workoutType) : 'No session'}</span>
+        <span className={`week-status week-status-${statusTones[day.status]}`}><span className="status-dot" />{statusLabels[day.status]}</span>
+      </button>)}
+    </div>
   </Panel>
+}
+
+function withDaysLogged(value: string, daysLogged: number) {
+  return daysLogged > 0 ? `${value} · ${daysLogged}/7 days logged` : value
 }
 
 function WeeklySummary({ weekly }: { weekly: ReturnType<typeof useWeekly> }) {
   const data = weekly.data
   const stats = data ? [
     ['Adherence', formatValue(data.training.adherencePercentage, '%')],
-    ['Average sleep', formatValue(data.recovery.averageSleepHours, 'h') + ' · Days logged unavailable'],
-    ['Average steps', formatValue(data.recovery.averageSteps) + ' · Days logged unavailable'],
+    ['Average sleep', withDaysLogged(formatValue(data.recovery.averageSleepHours, 'h'), data.recovery.sleepDaysLogged)],
+    ['Average steps', withDaysLogged(formatValue(data.recovery.averageSteps), data.recovery.stepsDaysLogged)],
     ['Latest weight', formatValue(data.body.latestWeightKg, 'kg')],
     ['Weight change', formatChange(data.body.weightChangeKg, 'kg')],
   ] : []
@@ -167,26 +147,20 @@ function BodyTarget({ body }: { body: Dashboard['body'] }) {
   </Panel>
 }
 
-function WeeklyTrends({ range, calorieTarget }: { range: DateRange; calorieTarget?: number }) {
+function WeeklyTrends({ days, calorieTarget }: { days: DashboardDay[]; calorieTarget: number }) {
   const [metric, setMetric] = useState<typeof trendOptions[number]>('Weight')
-  const metrics = useQuery({ ...queries.measurements(range), enabled: metric === 'Weight' })
-  const logs = useQuery({ ...queries.dailyLogs(range), enabled: metric !== 'Weight' })
-  const active = metric === 'Weight' ? metrics : logs
-  const points = Array.from({ length: 7 }, (_, index) => {
-    const date = shiftDate(range.from, index)
-    const log = logs.data?.find(item => item.date === date)
-    const value = metric === 'Weight' ? metrics.data?.find(item => item.date === date)?.weightKg
-      : metric === 'Steps' ? log?.steps : metric === 'Calories' ? log?.estimatedCalories
-        : log?.sleepMinutes != null ? log.sleepMinutes / 60 : null
-    return { date, value: value ?? null }
-  })
+  const points = days.map(day => ({
+    date: day.date,
+    value: metric === 'Weight' ? day.weightKg : metric === 'Steps' ? day.steps : metric === 'Calories' ? day.estimatedCalories
+      : day.sleepMinutes != null ? minutesToHours(day.sleepMinutes) : null,
+  }))
+  const from = days[0].date
+  const to = days[days.length - 1].date
   return <Panel title="Weekly trends" action={<Activity size={18} className="panel-icon" aria-hidden="true" />}>
     <Segments label="Trend metric" value={metric} items={trendOptions} onChange={setMetric}>
-      {active.isPending ? <Loading label="Loading trend" /> : active.isError
-        ? <ErrorState error={active.error} retry={() => void active.refetch()} />
-        : <Suspense fallback={<Loading label="Loading chart" />}><TrendChart title={metric} unit={trendUnits[metric]} points={points} from={range.from} to={range.to}
+      <Suspense fallback={<Loading label="Loading chart" />}><TrendChart title={metric} unit={trendUnits[metric]} points={points} from={from} to={to}
             target={metric === 'Calories' ? calorieTarget : undefined}
-            emptyAction={<TextLink to={metric === 'Weight' ? '/measurements' : '/daily-log'}>{metric === 'Weight' ? 'Add measurement' : 'Open daily log'}</TextLink>} /></Suspense>}
+            emptyAction={<TextLink to={metric === 'Weight' ? '/measurements' : '/daily-log'}>{metric === 'Weight' ? 'Add measurement' : 'Open daily log'}</TextLink>} /></Suspense>
     </Segments>
   </Panel>
 }
@@ -196,28 +170,27 @@ function RecentSessions({ date }: { date: string }) {
   return <Panel title="Recent sessions" action={<TextLink to="/workouts">View all</TextLink>}>
     {recent.isPending ? <Loading compact label="Loading sessions" /> : recent.isError
       ? <ErrorState error={recent.error} retry={() => void recent.refetch()} />
-      : recent.data.workouts.length ? <WorkoutTable recent today={date} workouts={recent.data.workouts.slice(0, 5)} />
+      : recent.data.workouts.length ? <WorkoutTable recent workouts={recent.data.workouts.slice(0, 5)} />
         : <Empty message="No workouts recorded yet." action={<TextLink to={workoutLogUrl(date)}>Log a workout</TextLink>} />}
   </Panel>
 }
 
-function TodayContent({ data, range, weekly }: { data: Dashboard; range: DateRange; weekly: ReturnType<typeof useWeekly> }) {
+function TodayContent({ data, weekly }: { data: Dashboard; weekly: ReturnType<typeof useWeekly> }) {
   const today = data.today.date
   const mobile = useMedia(mobileMedia)
   const [selection, setSelection] = useState(today)
-  const weekRecords = useQuery(queries.workouts(range))
-  const records = weekRecords.data?.filter(record => record.date === selection) ?? []
-  const plan = useSelectedPlan(selection, records)
+  const day = data.week.find(item => item.date === selection) ?? data.week[0]
+  const plan = useSelectedPlan(day)
   return <div className="dashboard-layout">
     <div className="dashboard-main">
-      <SessionPanel date={selection} today={today} plan={plan} records={records} workoutsPending={weekRecords.isPending} />
-      {mobile && <><NextUp dashboard={data} /><DailyCheckIn data={data} /></>}
-      <WeekStrip range={range} today={today} selection={selection} onSelect={setSelection} />
-      <WeeklyTrends range={range} calorieTarget={data.body.goal.calorieTargetKcal} />
+      <SessionPanel day={day} today={today} plan={plan} />
+      {mobile && <><NextUp /><DailyCheckIn data={data} /></>}
+      <WeekStrip days={data.week} today={today} selection={selection} onSelect={setSelection} />
+      <WeeklyTrends days={data.week} calorieTarget={data.body.goal.calorieTargetKcal} />
       {!mobile && <div className="dashboard-bottom"><RecentSessions date={today} /></div>}
     </div>
     <aside className="dashboard-rail" aria-label="Check-ins and goals">
-      {!mobile && <><NextUp dashboard={data} /><DailyCheckIn data={data} /></>}
+      {!mobile && <><NextUp /><DailyCheckIn data={data} /></>}
       <WeeklySummary weekly={weekly} />
       <BodyTarget body={data.body} />
     </aside>
@@ -229,12 +202,10 @@ export function TodayPage() {
   const dashboard = useQuery(queries.dashboard())
   const weekly = useWeekly()
   const date = dashboard.data?.today.date
-  const period: WeeklyAnalytics['period'] | undefined = weekly.data?.period
-  const range = period ? { from: period.start, to: period.end } : date ? weekFor(date) : null
   return <>
     <PageHeader context="Training journal" title="Today" description={date && <time dateTime={date}>{fullDate(date)}</time>} />
     {dashboard.isPending ? <Loading label="Loading dashboard" /> : dashboard.isError
       ? <ErrorState error={dashboard.error} retry={() => void dashboard.refetch()} />
-      : range && <TodayContent key={dashboard.data.today.date} data={dashboard.data} range={range} weekly={weekly} />}
+      : <TodayContent key={dashboard.data.today.date} data={dashboard.data} weekly={weekly} />}
   </>
 }

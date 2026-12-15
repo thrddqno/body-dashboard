@@ -29,6 +29,21 @@ public class ReadinessDecisionService {
 		this.fitnessGoals = fitnessGoals;
 	}
 
+	/**
+	 * Single entry point for the weekly readiness verdict, so every consumer
+	 * (weekly analytics, AI context) uses the same inputs: in-week first-to-last
+	 * weight change, calendar-week sleep, and calendar-week adherence.
+	 */
+	public ReadinessDecision decideForWeek(
+			BodyPeriodAnalyticsSummary weekBody,
+			RecoveryAnalyticsSummary weekRecovery,
+			WorkoutAnalyticsSummary weekTraining) {
+		return decide(new ReadinessDecision.Inputs(
+				weekBody.weightChangeKg(),
+				weekTraining.adherencePercentage(),
+				weekRecovery.averageSleepMinutes().map(Units::minutesToHours)));
+	}
+
 	public ReadinessDecision decide(ReadinessDecision.Inputs inputs) {
 		List<String> factors = new ArrayList<>();
 		boolean hasWeight = inputs.weeklyWeightChangeKg().isPresent();

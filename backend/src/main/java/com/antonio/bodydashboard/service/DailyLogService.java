@@ -36,6 +36,7 @@ public class DailyLogService {
 
 	@Transactional(readOnly = true)
 	public List<DailyLogResponse> getBetween(LocalDate start, LocalDate end) {
+		DateRanges.requireValid("Daily log", start, end);
 		return dailyLogRepository.findByDateBetweenOrderByDateAsc(start, end)
 				.stream()
 				.map(this::toResponse)

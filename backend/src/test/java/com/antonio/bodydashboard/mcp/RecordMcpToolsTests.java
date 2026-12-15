@@ -74,7 +74,7 @@ class RecordMcpToolsTests {
         assertThatThrownBy(() -> tools.saveDailyLog(date.toString(), new DailyLogRequest(-1, null, null, null, null, null, null)))
             .hasMessageContaining("sleepMinutes");
         assertThatThrownBy(() -> tools.getDailyLogs("bad", date.toString())).hasMessageContaining("YYYY-MM-DD");
-        assertThatThrownBy(() -> tools.getBodyMetrics(date.toString(), date.minusDays(1).toString())).hasMessageContaining("Date range");
+        assertThatThrownBy(() -> tools.getBodyMetrics(date.toString(), date.minusDays(1).toString())).hasMessageContaining("date range 'from' must not be after 'to'");
     }
 
     @Test void publishesWritableAnnotationsAndNestedRequestSchema() {

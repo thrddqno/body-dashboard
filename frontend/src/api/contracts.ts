@@ -23,6 +23,12 @@ export interface WorkoutInput {
   exercises: ExerciseInput[]
 }
 
+export interface LastExercise {
+  workoutId: number
+  date: string
+  sets: WorkoutExercise['sets']
+}
+
 export interface WorkoutExercise extends Omit<ExerciseInput, 'sets'> {
   id: number
   sets: (SetInput & { id: number })[]
@@ -100,6 +106,20 @@ export interface DailyLog extends DailyLogInput {
 
 export interface DateRange { from: string; to: string }
 
+export type DayStatus = 'DONE' | 'MISSED' | 'TODAY' | 'PLANNED' | 'REST' | 'NO_PLAN'
+
+export interface DashboardDay {
+  date: string
+  status: DayStatus
+  plannedWorkoutType: string | null
+  workoutType: string | null
+  session: WorkoutSummary | null
+  sleepMinutes: number | null
+  steps: number | null
+  estimatedCalories: number | null
+  weightKg: number | null
+}
+
 export interface Dashboard {
   today: { date: string; dailyLog: DailyLog | null }
   body: {
@@ -125,14 +145,23 @@ export interface Dashboard {
     completedThisWeek: number
     missedThisWeek: number
   }
+  week: DashboardDay[]
 }
 
 export interface WeeklyAnalytics {
   period: { start: string; end: string }
   body: { latestWeightKg: number | null; weightChangeKg: number | null }
-  recovery: { averageSleepHours: number | null; averageSteps: number | null }
+  recovery: { averageSleepHours: number | null; averageSteps: number | null; sleepDaysLogged: number; stepsDaysLogged: number }
   training: { completedWorkouts: number; missedWorkouts: number; adherencePercentage: number | null }
   decision: { verdict: string; sufficientData: boolean; factors: string[] }
+}
+
+export type DataGapCode = 'NO_BODY_WEIGHT' | 'SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE' | 'AVERAGE_SLEEP_UNAVAILABLE'
+  | 'AVERAGE_STEPS_UNAVAILABLE' | 'ADHERENCE_UNAVAILABLE' | 'NO_RECENT_DAILY_LOGS' | 'NO_RECENT_WORKOUTS' | 'UNKNOWN'
+
+export interface DataGap {
+  code: DataGapCode
+  message: string
 }
 
 export interface Analysis {
@@ -142,6 +171,7 @@ export interface Analysis {
   strengths: string[]
   concerns: string[]
   recommendations: string[]
-  dataGaps: string[]
+  dataGaps: DataGap[]
   generatedAt: string
+  freshness: { previousWeek: boolean; updatedSinceGenerated: boolean }
 }

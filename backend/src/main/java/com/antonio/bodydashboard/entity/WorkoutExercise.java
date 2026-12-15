@@ -78,15 +78,4 @@ public class WorkoutExercise {
 	public List<ExerciseSet> getSets() {
 		return sets;
 	}
-
-	public void setSets(List<ExerciseSet> sets) {
-		this.sets.clear();
-		if (sets != null) {
-			sets.forEach(this::addSet);
-		}
-	}
-
-	public void removeAllSets() {
-		sets.clear();
-	}
 }

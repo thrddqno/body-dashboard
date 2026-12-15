@@ -1,10 +1,11 @@
 import { Copy, Plus, Trash2 } from 'lucide-react'
-import { useRef } from 'react'
+import { useDeferredValue, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type { KeyboardEvent } from 'react'
-import type { Workout } from '../../api/contracts'
 import { Badge, Button, Field, Input, Table } from '../../components/ui'
 import { formatValue, recordDate } from '../../utils/format'
-import { previousExercise } from '../workouts'
+import { queries } from '../../api/queries'
+import { ErrorState } from '../../components/shared'
 import { newSet } from './draft'
 import type { DraftExercise, DraftSet } from './draft'
 
@@ -14,8 +15,8 @@ const setFields = [
   { key: 'rir', label: 'RIR', mode: 'numeric' },
 ] as const
 
-export function SetEditor({ exercise, errors, history, date, excludeId, update, remove }: {
-  exercise: DraftExercise; errors: Record<string, string>; history: Workout[] | undefined; date: string; excludeId?: number
+export function SetEditor({ exercise, errors, date, excludeId, update, remove }: {
+  exercise: DraftExercise; errors: Record<string, string>; date: string; excludeId?: number
   update: (exercise: DraftExercise) => void; remove: () => void
 }) {
   const body = useRef<HTMLTableSectionElement>(null)
@@ -26,7 +27,9 @@ export function SetEditor({ exercise, errors, history, date, excludeId, update, 
     plan.rir ? `RIR ${plan.rir}` : null,
     plan.rest ? `Rest ${plan.rest}` : null,
   ].filter(Boolean).join(' · ') : ''
-  const prior = exercise.name.trim() ? previousExercise(history ?? [], date, exercise.name, excludeId) : null
+  const lookupName = useDeferredValue(exercise.name.trim())
+  const last = useQuery({ ...queries.lastExercise(lookupName, date, excludeId), enabled: lookupName.length > 0 })
+  const prior = lookupName ? last.data : null
 
   function updateSet(key: number, changes: Partial<DraftSet>) {
     update({ ...exercise, sets: exercise.sets.map(set => set.key === key ? { ...set, ...changes } : set) })
@@ -54,6 +57,7 @@ export function SetEditor({ exercise, errors, history, date, excludeId, update, 
     </div>
     {guidance && <p className="planned-guidance muted small">Plan · {guidance}</p>}
     {plan?.notes && <p className="planned-guidance muted small">{plan.notes}</p>}
+    {last.isError && <ErrorState error={last.error} retry={() => void last.refetch()} />}
     {prior && <div className="previous-sets">
       <span className="muted small">Last session · {recordDate(prior.date)}</span>
       <ul aria-label="Previous session sets">

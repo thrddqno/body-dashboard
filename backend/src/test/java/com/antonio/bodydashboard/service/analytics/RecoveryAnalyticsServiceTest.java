@@ -32,6 +32,8 @@ class RecoveryAnalyticsServiceTest {
 		assertThat(summary.averageSleepMinutes()).hasValueSatisfying(value -> assertThat(value).isEqualByComparingTo("450.00"));
 		assertThat(summary.averageSteps()).contains(9001);
 		assertThat(summary.daysWithReportedEnergy()).isEqualTo(2);
+		assertThat(summary.sleepDaysLogged()).isEqualTo(2);
+		assertThat(summary.stepsDaysLogged()).isEqualTo(2);
 	}
 
 	@Test
@@ -46,6 +48,8 @@ class RecoveryAnalyticsServiceTest {
 		assertThat(summary.averageSleepMinutes()).isEmpty();
 		assertThat(summary.averageSteps()).isEmpty();
 		assertThat(summary.daysWithReportedEnergy()).isEqualTo(1);
+		assertThat(summary.sleepDaysLogged()).isZero();
+		assertThat(summary.stepsDaysLogged()).isZero();
 	}
 
 	@Test

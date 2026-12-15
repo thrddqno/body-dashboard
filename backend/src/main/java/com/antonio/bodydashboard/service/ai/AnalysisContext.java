@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.entity.EnergyLevel;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 
@@ -17,7 +18,7 @@ public record AnalysisContext(
 		ReadinessFacts readiness,
 		List<RecentDailyLog> recentDailyLogs,
 		List<RecentWorkout> recentWorkouts,
-		List<String> dataGaps) {
+		List<DataGap> dataGaps) {
 
 	public AnalysisContext {
 		generatedAt = generatedAt == null ? Instant.now() : generatedAt;

@@ -3,9 +3,7 @@ package com.antonio.bodydashboard.service.analytics;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -31,14 +29,6 @@ public class WorkoutAnalyticsService {
 	public WorkoutAnalyticsService(Clock clock, WorkoutRepository workoutRepository) {
 		this.clock = clock;
 		this.workoutRepository = workoutRepository;
-	}
-
-	@Transactional(readOnly = true)
-	public WorkoutAnalyticsSummary summarizeCurrentWeek() {
-		LocalDate today = LocalDate.now(clock);
-		LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-		LocalDate weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-		return summarizeWeek(weekStart, weekEnd);
 	}
 
 	@Transactional(readOnly = true)

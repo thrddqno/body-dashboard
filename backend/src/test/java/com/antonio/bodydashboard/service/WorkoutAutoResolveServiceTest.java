@@ -7,7 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +30,7 @@ import com.antonio.bodydashboard.repository.WorkoutRepository;
 @ActiveProfiles("test")
 @Import(WorkoutAutoResolveServiceTest.FixedClockConfig.class)
 class WorkoutAutoResolveServiceTest {
+	private static final ZoneId MANILA = ZoneId.of("Asia/Manila");
 	private static final LocalDate TODAY = LocalDate.of(2026, 12, 14);
 	private static final LocalDateTime ORIGINAL_TIMESTAMP = LocalDateTime.of(2026, 1, 1, 12, 0);
 
@@ -118,9 +119,9 @@ class WorkoutAutoResolveServiceTest {
 	}
 
 	@Test
-	void usesManilaMidnightEvenWhenClockZoneIsUtc() {
+	void usesTheApplicationClockZoneForMidnight() {
 		save(TODAY.minusDays(1), "PUSH", WorkoutStatus.PLANNED);
-		Clock beforeMidnight = Clock.fixed(Instant.parse("2026-12-13T15:59:59Z"), ZoneOffset.UTC);
+		Clock beforeMidnight = Clock.fixed(Instant.parse("2026-12-13T15:59:59Z"), MANILA);
 		var before = transactions.execute(status ->
 				new WorkoutAutoResolveService(repository, beforeMidnight).resolvePastWorkouts());
 		assertThat(before.cutoffDate()).isEqualTo(TODAY.minusDays(1));
@@ -151,7 +152,7 @@ class WorkoutAutoResolveServiceTest {
 		@Bean
 		@Primary
 		Clock fixedClock() {
-			return Clock.fixed(Instant.parse("2026-12-13T16:00:00Z"), ZoneOffset.UTC);
+			return Clock.fixed(Instant.parse("2026-12-13T16:00:00Z"), MANILA);
 		}
 	}
 }

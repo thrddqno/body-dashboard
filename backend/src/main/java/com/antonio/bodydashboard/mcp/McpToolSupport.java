@@ -1,6 +1,7 @@
 package com.antonio.bodydashboard.mcp;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeParseException;
 import java.util.function.Supplier;
 
@@ -22,6 +23,18 @@ final class McpToolSupport {
 			return LocalDate.parse(value);
 		} catch (DateTimeParseException exception) {
 			throw new IllegalArgumentException("Invalid '" + field + "': expected YYYY-MM-DD");
+		}
+	}
+
+	static final long MAX_RANGE_DAYS = 366;
+
+	/** Rejects reversed or over-long ranges. */
+	static void requireBoundedRange(String label, LocalDate from, LocalDate to) {
+		if (from.isAfter(to)) {
+			throw new IllegalArgumentException(label + " date range 'from' must not be after 'to'");
+		}
+		if (ChronoUnit.DAYS.between(from, to) >= MAX_RANGE_DAYS) {
+			throw new IllegalArgumentException(label + " date range must not exceed " + MAX_RANGE_DAYS + " days");
 		}
 	}
 

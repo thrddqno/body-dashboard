@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 
+import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.exception.AiProviderException;
 import com.antonio.bodydashboard.service.ai.AnalysisContext;
 import com.antonio.bodydashboard.service.ai.AnalysisResult;
@@ -266,7 +267,7 @@ class OpenAiCompatibleHttpContractTest {
 				new AnalysisContext.ReadinessFacts("MAINTAIN", true, List.of("Workout adherence was 66.7%.")),
 				List.of(),
 				List.of(),
-				List.of("No body fat data."));
+				List.of(DataGap.fromLegacyMessage("No body fat data.")));
 	}
 
 	private AiProviderException invokeProvider(OpenAiCompatibleAiInterpretationProvider provider) {

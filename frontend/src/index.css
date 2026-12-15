@@ -387,7 +387,7 @@ textarea.control { resize: vertical; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
 .mobile-exercises { display: none; }
@@ -454,6 +454,11 @@ textarea.control { resize: vertical; }
 .next-up-label { display: flex; align-items: center; gap: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; padding-bottom: 4px; }
 .next-up-label .badge { font-size: 10px; }
 .next-up-info { display: inline-flex; align-items: center; justify-content: center; padding: 4px; color: var(--muted); }
+@media (max-width: 767px) {
+  /* Declared after the compact desktop variant so the DESIGN.md 44px mobile target wins. */
+  .next-up .button { min-height: 44px; }
+  .next-up-info { min-width: 44px; min-height: 44px; }
+}
 .next-up-action { display: flex; align-items: center; gap: 12px; padding-block: 12px; border-top: 1px solid var(--line); }
 .next-up-action .next-up-copy { flex: 1; min-width: 0; }
 .next-up-action .button { flex-shrink: 0; }

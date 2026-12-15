@@ -13,9 +13,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.antonio.bodydashboard.entity.Workout;
+import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 
 public interface WorkoutRepository extends JpaRepository<Workout, Long> {
+
+	boolean existsByCreatedAtAfterOrUpdatedAtAfter(LocalDateTime created, LocalDateTime updated);
+
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("""
@@ -46,7 +50,17 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
 
 	Optional<Workout> findFirstByOrderByDateDescIdDesc();
 
-	long countByDateBetweenAndStatus(LocalDate start, LocalDate end, WorkoutStatus status);
+	@Query("""
+			select e from WorkoutExercise e join e.workout w
+			where w.status = :completed and w.date < :before
+			and (:excludeId is null or w.id <> :excludeId)
+			and lower(trim(e.exerciseName)) = :normalizedName
+			and size(e.sets) > 0
+			order by w.date desc, w.createdAt desc, w.id desc, e.orderIndex asc
+			""")
+	List<WorkoutExercise> findLatestCompletedExercise(@Param("normalizedName") String normalizedName,
+			@Param("before") LocalDate before, @Param("excludeId") Long excludeId,
+			@Param("completed") WorkoutStatus completed, Pageable limit);
 
 	List<Workout> findByDateBetweenOrderByDateAscCreatedAtAsc(LocalDate start, LocalDate end);
 }

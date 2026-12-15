@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.antonio.bodydashboard.dto.DataGap;
+
 import org.junit.jupiter.api.Test;
 
 class AiCoachServiceTest {
@@ -44,7 +46,7 @@ class AiCoachServiceTest {
 				new AnalysisContext.ReadinessFacts("INSUFFICIENT_DATA", false, List.of("No data available.")),
 				List.of(),
 				List.of(),
-				List.of("No data available."));
+				List.of(DataGap.fromLegacyMessage("No data available.")));
 	}
 
 	private static class CapturingProvider implements AiProvider {

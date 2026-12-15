@@ -42,6 +42,8 @@ server:
   port: ${SERVER_PORT:8080}
 
 body-dashboard:
+  # Calendar zone for "today", week boundaries, and the midnight auto-resolve job.
+  time-zone: ${APP_TIMEZONE:Asia/Manila}
   ai:
     connectors:
       settings-file: ${AI_CONNECTOR_SETTINGS_FILE:}

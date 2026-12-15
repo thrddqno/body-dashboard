@@ -1,9 +1,12 @@
 package com.antonio.bodydashboard.service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -26,6 +29,18 @@ public class TrainingPlanService {
 	public TrainingPlanService(TrainingPlanRepository repository, ObjectMapper objectMapper) {
 		this.repository = repository;
 		this.objectMapper = objectMapper;
+	}
+
+	/** Weekday schedule as a map of day to workout type, read in one query. */
+	@Transactional(readOnly = true)
+	public Map<DayOfWeek, String> scheduledWorkoutTypes() {
+		Map<DayOfWeek, String> schedule = new EnumMap<>(DayOfWeek.class);
+		for (TrainingPlan plan : repository.findAll()) {
+			if (plan.getDayOfWeek() != null) {
+				schedule.put(plan.getDayOfWeek(), plan.getWorkoutType());
+			}
+		}
+		return schedule;
 	}
 
 	@Transactional(readOnly = true)

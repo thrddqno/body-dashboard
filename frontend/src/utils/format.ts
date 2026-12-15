@@ -20,6 +20,9 @@ export const recordDate = (date: string) => dateLabel(date, { month: 'short', da
 export const timestamp = (value: string) => new Intl.DateTimeFormat('en-PH', {
   dateStyle: 'medium', timeStyle: 'short',
 }).format(new Date(value))
+export const shortTimestamp = (value: string) => new Intl.DateTimeFormat('en-PH', {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+}).format(new Date(value))
 
 export function localDate(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -43,10 +46,9 @@ export function dateRange(from: string, to: string) {
   return `${start} – ${recordDate(to)}`
 }
 
-export function weekFor(date: string) {
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
-  const from = shiftDate(date, -((weekday + 6) % 7))
-  return { from, to: shiftDate(from, 6) }
+/** Display-only conversion; one decimal, matching backend hour rounding. */
+export function minutesToHours(minutes: number) {
+  return Math.round(minutes / 6) / 10
 }
 
 export function workoutType(type: string) {

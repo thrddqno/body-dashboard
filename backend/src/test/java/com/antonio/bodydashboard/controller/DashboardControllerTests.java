@@ -153,6 +153,33 @@ class DashboardControllerTests {
 				.andExpect(jsonPath("$.training.missedThisWeek").value(0));
 	}
 
+	@Test
+	void returnsCurrentWeekDaysWithScheduleStatusAndDailyValues() throws Exception {
+		// FIXED_TODAY is Sunday 2026-08-30; the seeded schedule is UPPER_A, LOWER_A, REST x3, UPPER_B, LOWER_B.
+		LocalDate monday = LocalDate.of(2026, 8, 24);
+		Workout completed = saveWorkout(monday, "UPPER_A", WorkoutStatus.COMPLETED);
+		saveDailyLog(monday, 450, 8000, EnergyLevel.HIGH);
+		saveBodyMetric(monday, "112.40");
+
+		mockMvc.perform(get("/api/dashboard"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.week", hasSize(7)))
+				.andExpect(jsonPath("$.week[0].date").value("2026-08-24"))
+				.andExpect(jsonPath("$.week[0].status").value("DONE"))
+				.andExpect(jsonPath("$.week[0].workoutType").value("UPPER_A"))
+				.andExpect(jsonPath("$.week[0].session.id").value(completed.getId()))
+				.andExpect(jsonPath("$.week[0].sleepMinutes").value(450))
+				.andExpect(jsonPath("$.week[0].steps").value(8000))
+				.andExpect(jsonPath("$.week[0].weightKg").value(112.40))
+				.andExpect(jsonPath("$.week[1].status").value("MISSED"))
+				.andExpect(jsonPath("$.week[1].plannedWorkoutType").value("LOWER_A"))
+				.andExpect(jsonPath("$.week[1].session").doesNotExist())
+				.andExpect(jsonPath("$.week[2].status").value("REST"))
+				.andExpect(jsonPath("$.week[6].date").value("2026-08-30"))
+				.andExpect(jsonPath("$.week[6].status").value("TODAY"))
+				.andExpect(jsonPath("$.week[6].sleepMinutes").doesNotExist());
+	}
+
 	private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {
 		BodyMetric bodyMetric = new BodyMetric();
 		bodyMetric.setDate(date);

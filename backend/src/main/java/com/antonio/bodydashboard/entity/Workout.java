@@ -115,13 +115,6 @@ public class Workout {
 		return exercises;
 	}
 
-	public void setExercises(List<WorkoutExercise> exercises) {
-		this.exercises.clear();
-		if (exercises != null) {
-			exercises.forEach(this::addExercise);
-		}
-	}
-
 	public LocalDateTime getCreatedAt() {
 		return createdAt;
 	}

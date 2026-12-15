@@ -34,6 +34,7 @@ import com.antonio.bodydashboard.exception.AiProviderException;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.entity.WeeklyAiAnalysis;
 import com.antonio.bodydashboard.repository.WeeklyAiAnalysisRepository;
 import com.antonio.bodydashboard.service.ai.AiProvider;
 import com.antonio.bodydashboard.service.ai.AnalysisContext;
@@ -113,6 +114,47 @@ class AiAnalysisControllerTests {
 	}
 
 	@Test
+	void readsAnalysesStoredWithPlainStringDataGaps() throws Exception {
+		WeeklyAiAnalysis legacy = new WeeklyAiAnalysis();
+		legacy.setPeriodStart(LocalDate.of(2026, 8, 24));
+		legacy.setPeriodEnd(LocalDate.of(2026, 8, 30));
+		legacy.setGeneratedAt(Instant.parse("2026-08-30T04:00:00Z"));
+		legacy.setResponseJson("""
+				{"sufficientData":false,"summary":"Older analysis","knownFacts":[],"interpretation":[],
+				"strengths":[],"concerns":[],"recommendations":[],
+				"dataGaps":["No body weight metrics are available.","A retired gap message."],
+				"generatedAt":"2026-08-30T04:00:00Z"}
+				""");
+		weeklyAiAnalysisRepository.save(legacy);
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.dataGaps[0].code").value("NO_BODY_WEIGHT"))
+				.andExpect(jsonPath("$.dataGaps[1].code").value("UNKNOWN"))
+				.andExpect(jsonPath("$.dataGaps[1].message").value("A retired gap message."))
+				.andExpect(jsonPath("$.freshness.previousWeek").value(false))
+				.andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(false));
+	}
+
+	@Test
+	void flagsStoredAnalysisFromAPreviousWeekWithLaterRecords() throws Exception {
+		WeeklyAiAnalysis stored = new WeeklyAiAnalysis();
+		stored.setPeriodStart(LocalDate.of(2026, 8, 17));
+		stored.setPeriodEnd(LocalDate.of(2026, 8, 23));
+		stored.setGeneratedAt(Instant.parse("2026-08-23T04:00:00Z"));
+		stored.setResponseJson("""
+				{"summary":"Last week","dataGaps":[],"generatedAt":"2026-08-23T04:00:00Z"}
+				""");
+		weeklyAiAnalysisRepository.save(stored);
+		saveBodyMetric(LocalDate.of(2026, 8, 29), "111.00");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.freshness.previousWeek").value(true))
+				.andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
+	}
+
+	@Test
 	void returnsInsufficientDataWithoutAskingProviderToGuess() throws Exception {
 		mockMvc.perform(post("/api/ai-analysis/weekly").contentType(MediaType.APPLICATION_JSON))
 				.andExpect(status().isOk())
@@ -121,8 +163,9 @@ class AiAnalysisControllerTests {
 				.andExpect(jsonPath("$.strengths", hasSize(0)))
 				.andExpect(jsonPath("$.concerns", hasItem("Not enough body, recovery, or completed/missed workout data exists for this week.")))
 				.andExpect(jsonPath("$.recommendations", hasItem("Log body metrics, daily recovery data, and workout outcomes before requesting weekly AI analysis.")))
-				.andExpect(jsonPath("$.dataGaps", hasItem("No body weight metrics are available.")))
-				.andExpect(jsonPath("$.dataGaps", hasItem("Workout adherence is unavailable because no planned workout data exists for the current week.")));
+				.andExpect(jsonPath("$.dataGaps[*].code", hasItem("NO_BODY_WEIGHT")))
+				.andExpect(jsonPath("$.dataGaps[*].message", hasItem("No body weight metrics are available.")))
+				.andExpect(jsonPath("$.dataGaps[*].code", hasItem("ADHERENCE_UNAVAILABLE")));
 
 		assertThat(aiProvider.analysisCallCount).isZero();
 	}

@@ -1,5 +1,5 @@
 import type {
-  Analysis, DailyLog, DailyLogInput, Dashboard, DateRange, Measurement, MeasurementInput,
+  Analysis, DailyLog, DailyLogInput, Dashboard, DateRange, LastExercise, Measurement, MeasurementInput,
   TrainingPlan, WeeklyAnalytics, Workout, WorkoutInput, WorkoutPage, WorkoutStatus,
 } from './contracts'
 
@@ -76,6 +76,8 @@ export const api = {
   workouts: (range?: DateRange, signal?: AbortSignal) => apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
   workoutPage: (page: number, size: number, signal?: AbortSignal) =>
     apiRequest<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
+  lastExercise: (name: string, before: string, excludeId?: number, signal?: AbortSignal) => optional(apiRequest<LastExercise>(
+    `/workouts/last-exercise${query({ name, before, ...(excludeId == null ? {} : { excludeId: String(excludeId) }) })}`, { signal })),
   workout: (id: string, signal?: AbortSignal) => optional(apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
   createWorkout: (body: WorkoutInput) => apiRequest<Workout>('/workouts', { method: 'POST', body }),
   updateWorkout: (id: string, body: WorkoutInput) =>

@@ -1,6 +1,7 @@
 package com.antonio.bodydashboard.repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,8 @@ import com.antonio.bodydashboard.entity.BodyMetric;
 public interface BodyMetricRepository extends JpaRepository<BodyMetric, Long> {
 
 	boolean existsByDate(LocalDate date);
+
+	boolean existsByCreatedAtAfter(LocalDateTime instant);
 
 	List<BodyMetric> findAllByOrderByDateDesc();
 

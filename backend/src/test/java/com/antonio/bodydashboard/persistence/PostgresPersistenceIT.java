@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -109,7 +110,7 @@ class PostgresPersistenceIT {
 		assertThat(flyway.info().pending()).isEmpty();
 		assertThat(flyway.info().applied())
 				.extracting(info -> info.getVersion().getVersion())
-				.containsExactly("1", "2", "3", "4", "5", "6");
+				.containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
 	}
 
 	@Test
@@ -177,6 +178,27 @@ class PostgresPersistenceIT {
 		assertThat(jdbcTemplate.queryForObject(
 				"select count(*) from workout_exercises where workout_id = ?", Long.class, workoutId)).isEqualTo(1L);
 		assertThat(jdbcTemplate.queryForObject("select count(*) from exercise_sets", Long.class)).isEqualTo(1L);
+	}
+
+	@Test
+	void runsLastExerciseAndFreshnessQueriesOnPostgres() {
+		Long earlier = workoutService.create(new WorkoutRequest(LocalDate.of(2026, 2, 2), "UPPER", WorkoutStatus.COMPLETED, null,
+				List.of(new WorkoutExerciseRequest(" Bench Press ", 1,
+						List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))))).id();
+		workoutService.create(new WorkoutRequest(LocalDate.of(2026, 2, 3), "UPPER", WorkoutStatus.COMPLETED, null,
+				List.of(new WorkoutExerciseRequest("bench press", 1, List.of()))));
+
+		assertThat(workoutService.findLastExercise("BENCH PRESS", LocalDate.of(2026, 2, 10), null))
+				.hasValueSatisfying(last -> {
+					assertThat(last.workoutId()).isEqualTo(earlier);
+					assertThat(last.sets()).hasSize(1);
+				});
+		assertThat(workoutService.findLastExercise("Bench Press", LocalDate.of(2026, 2, 10), earlier)).isEmpty();
+
+		LocalDateTime past = LocalDateTime.of(2000, 1, 1, 0, 0);
+		assertThat(workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(past, past)).isTrue();
+		assertThat(dailyLogRepository.existsByCreatedAtAfterOrUpdatedAtAfter(past, past)).isFalse();
+		assertThat(bodyMetricRepository.existsByCreatedAtAfter(past)).isFalse();
 	}
 
 	@Test

@@ -11,7 +11,7 @@ Deterministic Java code calculates facts. AI receives structured facts and may i
 | AI recovery facts | Trailing 7 days ending today, inclusive |
 | AI recent context | 7 newest daily logs and 5 newest workouts |
 
-The injected clock uses the JVM default zone. Future-dated records are accepted and can enter current-week or recent-record results.
+The injected clock uses `body-dashboard.time-zone` (`APP_TIMEZONE`, default `Asia/Manila`); the midnight auto-resolve job uses the same zone. Record `createdAt`/`updatedAt` timestamps use the JVM default zone, so set `TZ` to the same value (Docker Compose does). Future-dated records are accepted and can enter current-week or recent-record results.
 
 ## Body Calculations
 
@@ -42,6 +42,16 @@ adherence        = completed * 100 / (completed + missed)
 - Exercise names group by exact case-sensitive text.
 - PR facts include highest weight (reps break ties), best reps at each weight, and highest single exercise-instance volume.
 - Weekly public analytics expose only counts/adherence; volume and PR facts feed AI context.
+
+## Readiness Decision
+
+`ReadinessDecisionService.decideForWeek` is the only entry point, used by both `/api/analytics/weekly` and the AI context, so the two always agree. Inputs come from the current Monday–Sunday week:
+
+- weight change: weekly first-to-last weigh-in (absent with fewer than two);
+- average sleep: Monday–Sunday sleep minutes converted to hours (1 decimal);
+- adherence: weekly completed vs missed.
+
+The AI context still carries the exact-date 7/30-day changes as body facts; they do not drive the verdict.
 
 ## Weekly AI Flow
 

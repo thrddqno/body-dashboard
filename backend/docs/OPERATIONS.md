@@ -37,6 +37,7 @@ Inside Docker Compose, the backend uses `jdbc:postgresql://postgres:5432/body_da
 | `DB_USERNAME` | `body_dashboard` | Database user |
 | `DB_PASSWORD` | `body_dashboard` | Database password |
 | `SERVER_PORT` | `8080` | HTTP port |
+| `APP_TIMEZONE` | `Asia/Manila` | Calendar zone for "today", week boundaries, and the midnight job; keep `TZ` equal |
 | `AI_INTERPRETATION_PROVIDER` | `none` | `none` or `openai-compatible` |
 | `AI_INTERPRETATION_MODEL` | empty | Remote model; required in AI mode |
 | `AI_INTERPRETATION_BASE_URL` | `https://api.openai.com/v1` | HTTPS API root |

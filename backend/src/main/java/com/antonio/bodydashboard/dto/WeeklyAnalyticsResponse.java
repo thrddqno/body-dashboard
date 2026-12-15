@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public record WeeklyAnalyticsResponse(
 		Period period,
@@ -13,7 +14,7 @@ public record WeeklyAnalyticsResponse(
 	public record Decision(
 			String verdict,
 			boolean sufficientData,
-			java.util.List<String> factors) {
+			List<String> factors) {
 	}
 
 	public record Period(
@@ -28,7 +29,9 @@ public record WeeklyAnalyticsResponse(
 
 	public record Recovery(
 			BigDecimal averageSleepHours,
-			Integer averageSteps) {
+			Integer averageSteps,
+			long sleepDaysLogged,
+			long stepsDaysLogged) {
 	}
 
 	public record Training(

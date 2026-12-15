@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { DailyLog, DailyLogInput, Energy } from '../api/contracts'
-import { queries } from '../api/queries'
+import { invalidateRecordViews, queries } from '../api/queries'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Badge, Button, Field, Input, SelectField } from '../components/ui'
 import { fullDate, isDate, localDate, shiftDate } from '../utils/format'
@@ -38,9 +38,7 @@ function useDailySave(date: string) {
     success: 'Daily log saved.',
     onCommitted: result => {
       cache.setQueryData(queries.dailyLog(date).queryKey, result)
-      void cache.invalidateQueries({ queryKey: ['daily-logs', 'range'] })
-      void cache.invalidateQueries({ queryKey: ['dashboard'] })
-      void cache.invalidateQueries({ queryKey: ['weekly'] })
+      invalidateRecordViews(cache, ['daily-logs', 'range'])
     },
   })
 }

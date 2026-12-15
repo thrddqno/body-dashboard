@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Moon, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -7,7 +7,7 @@ import { api } from '../../api/client'
 import type { TrainingPlan, Workout, WorkoutInput, WorkoutStatus } from '../../api/contracts'
 import { statusOptions } from '../workout-status'
 import { workoutTypeOptions } from '../workout-types'
-import { queries } from '../../api/queries'
+import { invalidateRecordViews, queries } from '../../api/queries'
 import { Empty, ErrorState, Loading } from '../../components/shared'
 import { Button, Field, Input, SelectField } from '../../components/ui'
 import { recordDate } from '../../utils/format'
@@ -41,7 +41,6 @@ export function WorkoutEditor({ date, plan, workout, typeOverride, onCancel }: {
   const cache = useQueryClient()
   const navigate = useNavigate()
   const rest = type.trim().toUpperCase() === 'REST'
-  const history = useQuery({ ...queries.workouts(), enabled: !rest && exercises.length > 0 })
   const exercise = exercises.find(item => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
   const saved = useSave({
@@ -49,9 +48,7 @@ export function WorkoutEditor({ date, plan, workout, typeOverride, onCancel }: {
     success: result => result.workoutType === 'REST' ? 'Rest day saved.' : 'Workout saved.',
     onCommitted: result => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)
-      void cache.invalidateQueries({ queryKey: ['workouts'] })
-      void cache.invalidateQueries({ queryKey: ['dashboard'] })
-      void cache.invalidateQueries({ queryKey: ['weekly'] })
+      invalidateRecordViews(cache, ['workouts'])
     },
     onSaved: result => {
       if (workout) onCancel?.()
@@ -183,8 +180,7 @@ export function WorkoutEditor({ date, plan, workout, typeOverride, onCancel }: {
             <Button onClick={addExercise}><Plus size={16} />Add exercise</Button>
           </section>
           {exercise ? <div className="exercise-workspace">
-            {history.isError && <ErrorState error={history.error} retry={() => void history.refetch()} />}
-            <SetEditor key={exercise.key} exercise={exercise} errors={errors} history={history.data}
+            <SetEditor key={exercise.key} exercise={exercise} errors={errors}
               date={workoutDate} excludeId={workout?.id} update={updateExercise} remove={removeExercise} />
           </div> : <section className="panel"><Empty message="Add an exercise to start entering sets." /></section>}
         </div>}

@@ -1,7 +1,6 @@
 package com.antonio.bodydashboard.mcp;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.function.Supplier;
@@ -20,6 +19,7 @@ import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
+import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 
 // Return normal DTO JSON without generated output schemas: nullable fields must
 // remain null, and range reads return arrays rather than schema-required objects.
@@ -102,8 +102,7 @@ public class RecordMcpTools {
     private LocalDate rangeStart(String from, String to) {
         var start = McpToolSupport.parseDate(from, "from");
         var end = McpToolSupport.parseDate(to, "to");
-        if (start.isAfter(end) || ChronoUnit.DAYS.between(start, end) >= 366)
-            throw new IllegalArgumentException("Date range must be ordered and at most 366 days");
+        McpToolSupport.requireBoundedRange("Record", start, end);
         return start;
     }
 
@@ -113,11 +112,8 @@ public class RecordMcpTools {
                 return operation.get();
             } catch (IllegalArgumentException | WorkoutNotFoundException | DuplicateBodyMetricDateException error) {
                 throw new IllegalArgumentException(error.getMessage());
-            } catch (IllegalStateException error) {
-                // Only this domain restriction is safe to disclose.
-                if ("Cannot update a workout that is already completed".equals(error.getMessage()))
-                    throw new IllegalArgumentException(error.getMessage());
-                throw new IllegalArgumentException("Request failed. Check recorded data before retrying.");
+            } catch (WorkoutCompletedException error) {
+                throw new IllegalArgumentException(error.getMessage());
             } catch (RuntimeException error) {
                 throw new IllegalArgumentException("Request failed. Check recorded data before retrying.");
             }

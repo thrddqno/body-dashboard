@@ -125,7 +125,7 @@ class BodyMetricControllerTests {
 		mockMvc.perform(post("/api/body-metrics")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(objectMapper.writeValueAsString(request)))
-				.andExpect(status().isBadRequest())
+				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.message").value("Body metric already exists for date: 2026-08-30"));
 	}
 
@@ -192,5 +192,19 @@ class BodyMetricControllerTests {
 		bodyMetric.setDate(date);
 		bodyMetric.setWeightKg(new BigDecimal(weightKg));
 		return bodyMetricRepository.save(bodyMetric);
+	}
+
+	@Test
+	void rejectsReversedDateRange() throws Exception {
+		mockMvc.perform(get("/api/body-metrics").param("from", "2026-09-10").param("to", "2026-09-01"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Body metric date range 'from' must not be after 'to'"));
+	}
+
+	@Test
+	void rejectsHalfOpenDateRange() throws Exception {
+		mockMvc.perform(get("/api/body-metrics").param("from", "2026-09-01"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Body metric date range requires both 'from' and 'to'"));
 	}
 }

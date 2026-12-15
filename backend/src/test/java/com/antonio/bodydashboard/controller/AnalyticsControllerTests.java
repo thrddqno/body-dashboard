@@ -73,6 +73,8 @@ class AnalyticsControllerTests {
 				.andExpect(jsonPath("$.body.weightChangeKg").value(-0.50))
 				.andExpect(jsonPath("$.recovery.averageSleepHours").value(6.2))
 				.andExpect(jsonPath("$.recovery.averageSteps").value(4800))
+				.andExpect(jsonPath("$.recovery.sleepDaysLogged").value(3))
+				.andExpect(jsonPath("$.recovery.stepsDaysLogged").value(3))
 				.andExpect(jsonPath("$.training.completedWorkouts").value(3))
 				.andExpect(jsonPath("$.training.missedWorkouts").value(1))
 				.andExpect(jsonPath("$.training.adherencePercentage").value(75.0));

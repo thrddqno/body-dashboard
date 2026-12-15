@@ -10,8 +10,35 @@ public record WeeklyAiAnalysisResponse(
 		List<String> strengths,
 		List<String> concerns,
 		List<String> recommendations,
-		List<String> dataGaps,
-		Instant generatedAt) {
+		List<DataGap> dataGaps,
+		Instant generatedAt,
+		Freshness freshness) {
+
+	/**
+	 * Whether the analysis still describes current data; recomputed whenever a stored analysis is read.
+	 *
+	 * @param previousWeek the analysed week ended before the current week started
+	 * @param updatedSinceGenerated a body metric, daily log, or workout was created or changed afterwards
+	 */
+	public record Freshness(boolean previousWeek, boolean updatedSinceGenerated) {
+		public static final Freshness CURRENT = new Freshness(false, false);
+	}
+
+	public WeeklyAiAnalysisResponse(
+			String summary,
+			List<String> knownFacts,
+			List<String> interpretation,
+			List<String> strengths,
+			List<String> concerns,
+			List<String> recommendations,
+			List<DataGap> dataGaps,
+			Instant generatedAt) {
+		this(summary, knownFacts, interpretation, strengths, concerns, recommendations, dataGaps, generatedAt, Freshness.CURRENT);
+	}
+
+	public WeeklyAiAnalysisResponse withFreshness(Freshness value) {
+		return new WeeklyAiAnalysisResponse(summary, knownFacts, interpretation, strengths, concerns, recommendations, dataGaps, generatedAt, value);
+	}
 
 	public WeeklyAiAnalysisResponse {
 		summary = summary == null ? "" : summary;
@@ -22,9 +49,10 @@ public record WeeklyAiAnalysisResponse(
 		recommendations = recommendations == null ? List.of() : List.copyOf(recommendations);
 		dataGaps = dataGaps == null ? List.of() : List.copyOf(dataGaps);
 		generatedAt = generatedAt == null ? Instant.now() : generatedAt;
+		freshness = freshness == null ? Freshness.CURRENT : freshness;
 	}
 
-	public static WeeklyAiAnalysisResponse insufficientData(List<String> knownFacts, List<String> dataGaps) {
+	public static WeeklyAiAnalysisResponse insufficientData(List<String> knownFacts, List<DataGap> dataGaps) {
 		return new WeeklyAiAnalysisResponse(
 				"Log body metrics, recovery data, and workout outcomes this week before changing your training plan. The available evidence is too limited for a more specific coaching recommendation.",
 				knownFacts,

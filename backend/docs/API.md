@@ -7,12 +7,13 @@ Base URL in local development: `http://localhost:8080`. All endpoints consume/pr
 | Method and path | Success | Function |
 |---|---:|---|
 | `POST /api/body-metrics` | `201` | Create one dated measurement; returns `Location` |
-| `GET /api/body-metrics` | `200` | List all measurements, date descending |
+| `GET /api/body-metrics` | `200` | List all measurements, date descending; optional inclusive `from`+`to` (both or neither) |
 | `GET /api/body-metrics/{id}` | `200` | Get one measurement |
 | `GET /api/daily-logs/{date}` | `200` | Get one ISO-date daily log |
 | `PUT /api/daily-logs/{date}` | `200` | Create or fully replace one daily log |
 | `POST /api/workouts` | `201` | Create a workout aggregate; returns `Location` |
 | `GET /api/workouts` | `200` | List all workouts with nested data, newest first |
+| `GET /api/workouts/last-exercise` | `200` | Sets from the latest completed workout before a date that logged an exercise; `404` when none |
 | `GET /api/workouts/{id}` | `200` | Get one nested workout |
 | `PATCH /api/workouts/{id}/status` | `200` | Replace only workout status |
 | `GET /api/training-plans/{date}` | `200` | Get a persisted plan for an ISO date and optional workout type |
@@ -37,7 +38,7 @@ Create request:
 | `waistCm` | Optional; greater than zero; at most 4 integer and 2 fractional digits |
 | `bodyFatPercentage` | Optional; greater than zero and at most 100; at most 3 integer and 2 fractional digits |
 
-Response adds `id` and `createdAt`. Duplicate dates return `400`. Missing IDs return `404`.
+Response adds `id` and `createdAt`. Duplicate dates return `409`. Missing IDs return `404`.
 
 ## Daily Logs
 
@@ -101,10 +102,17 @@ Responses add IDs/timestamps, sort exercises by `orderIndex`, and sort sets by `
 - `today`: server-clock date and that date's daily log or `null`.
 - `body`: latest weight plus at most 30 recent metrics.
 - `training`: latest workout regardless of status plus current Monday-Sunday completed/missed counts. `PLANNED` is excluded.
+- `week`: seven entries, Monday to Sunday, each with `date`, `status`, `plannedWorkoutType`, `workoutType`, `session` (workout summary or `null`), and that day's `sleepMinutes`, `steps`, `estimatedCalories`, and `weightKg` (each `null` when not recorded).
+  - `status` is one of `DONE`, `MISSED`, `TODAY`, `PLANNED`, `REST`, `NO_PLAN`. Recorded non-rest training wins (completed → `DONE`, missed → `MISSED`); a planned record is `MISSED` once its date has passed. Without planned training, a `REST` schedule or rest record gives `REST` and an unscheduled day gives `NO_PLAN`. `REST` matching ignores case and surrounding spaces.
+  - `plannedWorkoutType` is the type to request the day's training plan with: a planned non-rest record's type, otherwise the weekday schedule type.
+
+### `GET /api/workouts/last-exercise`
+
+Query: `name` (required, matched trimmed and case-insensitively), `before` (required ISO date, exclusive), `excludeId` (optional workout to skip, for editing). Only `COMPLETED` workouts with at least one set for the exercise count. Returns `{"workoutId":12,"date":"2026-08-24","sets":[…]}` or `404`. A blank or missing `name` returns `400`.
 
 ## Weekly Analytics Response
 
-`GET /api/analytics/weekly` returns `period`, `body`, `recovery`, and `training`. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for formulas and boundaries.
+`GET /api/analytics/weekly` returns `period`, `body`, `recovery`, `training`, and `decision`. `recovery` includes `sleepDaysLogged` and `stepsDaysLogged`: the number of days in the window with a non-null value behind each average. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for formulas and boundaries.
 
 ## Weekly AI Response
 
@@ -118,9 +126,12 @@ Responses add IDs/timestamps, sort exercises by `orderIndex`, and sort sets by `
   "strengths":[],
   "concerns":[],
   "recommendations":[],
-  "dataGaps":[]
+  "dataGaps":[{"code":"NO_BODY_WEIGHT","message":"No body weight metrics are available."}],
+  "freshness":{"previousWeek":false,"updatedSinceGenerated":false}
 }
 ```
+
+`dataGaps[].code` is stable and one of `NO_BODY_WEIGHT`, `SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE`, `AVERAGE_SLEEP_UNAVAILABLE`, `AVERAGE_STEPS_UNAVAILABLE`, `ADHERENCE_UNAVAILABLE`, `NO_RECENT_DAILY_LOGS`, `NO_RECENT_WORKOUTS`, or `UNKNOWN` (text stored by an older version); `message` is display text. `freshness` is recomputed on every `GET …/latest`: `previousWeek` when the analysed week ended before the current week, `updatedSinceGenerated` when any body metric, daily log, or workout was created or changed after generation.
 
 Insufficient data returns a deterministic `200` response without provider use. Provider transport, serialization, or empty-response failure returns `503`.
 
@@ -140,12 +151,15 @@ Handled errors have this shape:
 
 | Cause | Status |
 |---|---:|
-| Bean validation, malformed JSON/path/date/enum, duplicate body date | `400` |
+| Bean validation, malformed JSON/path/date/enum, half-open or reversed `from`/`to` range | `400` |
 | Missing body metric, daily log, or workout | `404` |
+| Duplicate body metric date, update of a completed workout, AI connector busy | `409` |
+| AI connector misconfigured or failed | `422` |
 | AI provider failure | `503` |
-| Unrecognized persistence integrity failure | `500` |
+| Unrecognized persistence integrity failure or unexpected internal state (generic message, details logged only) | `500` |
 
 The application uses `ApiError` for the cases above. Unrecognized persistence failures use a sanitized message and do not expose SQL details. Spring still handles unlisted failures such as unsupported methods and media types, so those response bodies may differ.
+
 ## Training Plans
 
 ### `GET /api/training-plans/{date}`

@@ -17,6 +17,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.antonio.bodydashboard.service.ai.connector.ConnectorException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 	private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
@@ -41,16 +43,22 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(DuplicateBodyMetricDateException.class)
 	public ResponseEntity<ApiError> handleDuplicateBodyMetricDate(DuplicateBodyMetricDateException exception) {
-		return ResponseEntity.badRequest()
-				.body(ApiError.of(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), exception.getMessage()));
+		return conflict(exception.getMessage());
 	}
 
-    @ExceptionHandler(com.antonio.bodydashboard.service.ai.connector.ConnectorException.class)
-    public ResponseEntity<Map<String, String>> handleConnectorException(
-            com.antonio.bodydashboard.service.ai.connector.ConnectorException exception) {
-        int status = exception.code() == com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.BUSY ? 409 : 422;
-        return ResponseEntity.status(status).body(Map.of("message", exception.getMessage(), "code", exception.code().name()));
-    }
+	@ExceptionHandler(WorkoutCompletedException.class)
+	public ResponseEntity<ApiError> handleWorkoutCompleted(WorkoutCompletedException exception) {
+		return conflict(exception.getMessage());
+	}
+
+	@ExceptionHandler(ConnectorException.class)
+	public ResponseEntity<ApiError> handleConnectorException(ConnectorException exception) {
+		HttpStatus status = exception.code() == ConnectorException.Code.BUSY
+				? HttpStatus.CONFLICT
+				: HttpStatus.UNPROCESSABLE_ENTITY;
+		return ResponseEntity.status(status)
+				.body(ApiError.of(status.value(), status.getReasonPhrase(), exception.getMessage()));
+	}
 
 	@ExceptionHandler(AiProviderException.class)
 	public ResponseEntity<ApiError> handleAiProviderException(AiProviderException exception) {
@@ -127,11 +135,12 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(IllegalStateException.class)
 	public ResponseEntity<ApiError> handleIllegalState(IllegalStateException exception) {
-		return ResponseEntity.status(HttpStatus.CONFLICT)
+		LOGGER.error("Unexpected application state", exception);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 				.body(ApiError.of(
-						HttpStatus.CONFLICT.value(),
-						HttpStatus.CONFLICT.getReasonPhrase(),
-						exception.getMessage()));
+						HttpStatus.INTERNAL_SERVER_ERROR.value(),
+						HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(),
+						"The server could not complete the request"));
 	}
 
 	@ExceptionHandler(InvalidRequestException.class)
@@ -141,5 +150,10 @@ public class GlobalExceptionHandler {
 						HttpStatus.BAD_REQUEST.value(),
 						HttpStatus.BAD_REQUEST.getReasonPhrase(),
 						exception.getMessage()));
+	}
+
+	private static ResponseEntity<ApiError> conflict(String message) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(ApiError.of(HttpStatus.CONFLICT.value(), HttpStatus.CONFLICT.getReasonPhrase(), message));
 	}
 }

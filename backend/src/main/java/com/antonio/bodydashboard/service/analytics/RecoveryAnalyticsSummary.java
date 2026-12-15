@@ -9,7 +9,9 @@ public record RecoveryAnalyticsSummary(
 		LocalDate periodEnd,
 		Optional<BigDecimal> averageSleepMinutes,
 		Optional<Integer> averageSteps,
-		long daysWithReportedEnergy) {
+		long daysWithReportedEnergy,
+		long sleepDaysLogged,
+		long stepsDaysLogged) {
 
 	public RecoveryAnalyticsSummary {
 		averageSleepMinutes = averageSleepMinutes == null ? Optional.empty() : averageSleepMinutes;

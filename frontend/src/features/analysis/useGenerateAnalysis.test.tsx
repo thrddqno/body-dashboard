@@ -23,7 +23,7 @@ function deferred<T>() {
 
 const saved: Analysis = {
   generatedAt: '2026-12-13T06:00:00Z', summary: 'Keep logging your training.',
-  knownFacts: [], dataGaps: [], interpretation: [], strengths: [], concerns: [], recommendations: [],
+  knownFacts: [], dataGaps: [], freshness: { previousWeek: false, updatedSinceGenerated: false }, interpretation: [], strengths: [], concerns: [], recommendations: [],
 }
 
 function setup() {

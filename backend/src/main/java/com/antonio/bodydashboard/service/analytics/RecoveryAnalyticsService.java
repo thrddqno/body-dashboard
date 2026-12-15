@@ -27,11 +27,6 @@ public class RecoveryAnalyticsService {
 	}
 
 	@Transactional(readOnly = true)
-	public RecoveryAnalyticsSummary summarizeCurrentSevenDayWindow() {
-		return summarizeLastSevenDays(LocalDate.now(clock));
-	}
-
-	@Transactional(readOnly = true)
 	public RecoveryAnalyticsSummary summarizeLastSevenDays(LocalDate periodEnd) {
 		LocalDate periodStart = periodEnd.minusDays(RECOVERY_WINDOW_DAYS - 1L);
 		return summarize(periodStart, periodEnd, dailyLogRepository.findByDateBetweenOrderByDateAsc(periodStart, periodEnd));
@@ -47,7 +42,9 @@ public class RecoveryAnalyticsService {
 				periodEnd,
 				averageSleepMinutes(logsInPeriod),
 				averageSteps(logsInPeriod),
-				logsInPeriod.stream().filter(log -> log.getEnergy() != null).count());
+				logsInPeriod.stream().filter(log -> log.getEnergy() != null).count(),
+				logsInPeriod.stream().filter(log -> log.getSleepMinutes() != null).count(),
+				logsInPeriod.stream().filter(log -> log.getSteps() != null).count());
 	}
 
 	private Optional<BigDecimal> averageSleepMinutes(List<DailyLog> logs) {

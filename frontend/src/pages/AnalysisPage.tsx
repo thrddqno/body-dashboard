@@ -29,7 +29,7 @@ export function AnalysisPage() {
           {result.knownFacts.length ? <ul className="facts-list">{result.knownFacts.map((item, index) => <li key={index}>{item}</li>)}</ul>
             : <Empty message="The snapshot contains no recorded facts." />}
           {result.dataGaps.length > 0 && <section className="analysis-section">
-            <h3>Data gaps</h3><ul className="prose-list">{result.dataGaps.map((item, index) => <li key={index}>{item}</li>)}</ul>
+            <h3>Data gaps</h3><ul className="prose-list">{result.dataGaps.map((gap, index) => <li key={`${gap.code}-${index}`}>{gap.message}</li>)}</ul>
           </section>}
         </Panel>
         <Panel title="AI observations" action={<Badge tone="accent"><Sparkles size={13} />AI</Badge>} className="ai-panel analysis-prose">

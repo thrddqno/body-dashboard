@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.EnergyLevel;
@@ -102,10 +103,12 @@ class AnalysisContextBuilderTest {
 		assertThat(context.body().latestWeightKg()).isNull();
 		assertThat(context.recovery().averageSleepHours()).isNull();
 		assertThat(context.training().adherencePercentage()).isNull();
-		assertThat(context.dataGaps()).contains(
-				"No body weight metrics are available.",
-				"Average sleep is unavailable for the current seven-day recovery window.",
-				"Workout adherence is unavailable because no planned workout data exists for the current week.");
+		assertThat(context.dataGaps()).extracting(DataGap::code).contains(
+				DataGap.Code.NO_BODY_WEIGHT,
+				DataGap.Code.AVERAGE_SLEEP_UNAVAILABLE,
+				DataGap.Code.ADHERENCE_UNAVAILABLE);
+		assertThat(context.dataGaps()).extracting(DataGap::message)
+				.contains("No body weight metrics are available.");
 	}
 
 	private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {

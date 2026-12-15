@@ -487,6 +487,42 @@ class WorkoutControllerTests {
 				.andExpect(jsonPath("$.message").value("Workout not found for id: 999"));
 	}
 
+	@Test
+	void returnsLastCompletedExerciseBeforeDateIgnoringCaseAndSpaces() throws Exception {
+		createWorkout(workoutRequest(LocalDate.of(2026, 8, 20), "PULL", WorkoutStatus.COMPLETED,
+				List.of(exerciseRequest("Lat Pulldown", 1, List.of(setRequest(1, "45.00", 12, 2, false))))));
+		Long latest = createWorkout(workoutRequest(LocalDate.of(2026, 8, 24), "PULL", WorkoutStatus.COMPLETED,
+				List.of(exerciseRequest("lat pulldown", 1, List.of(setRequest(1, "50.00", 10, 1, false))))));
+		createWorkout(workoutRequest(LocalDate.of(2026, 8, 26), "PULL", WorkoutStatus.PLANNED,
+				List.of(exerciseRequest("Lat Pulldown", 1, List.of(setRequest(1, "55.00", 8, 1, false))))));
+		Long sameDay = createWorkout(workoutRequest(LocalDate.of(2026, 8, 28), "PULL", WorkoutStatus.COMPLETED,
+				List.of(exerciseRequest("Lat Pulldown", 1, List.of(setRequest(1, "60.00", 8, 1, false))))));
+
+		mockMvc.perform(get("/api/workouts/last-exercise").param("name", "  LAT PULLDOWN ").param("before", "2026-08-28"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.workoutId").value(latest))
+				.andExpect(jsonPath("$.date").value("2026-08-24"))
+				.andExpect(jsonPath("$.sets[0].weightKg").value(50.00));
+
+		mockMvc.perform(get("/api/workouts/last-exercise").param("name", "Lat Pulldown").param("before", "2026-08-29")
+						.param("excludeId", sameDay.toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.workoutId").value(latest));
+	}
+
+	@Test
+	void returnsNotFoundWhenNoEarlierCompletedExerciseHasSets() throws Exception {
+		createWorkout(workoutRequest(LocalDate.of(2026, 8, 24), "PULL", WorkoutStatus.COMPLETED,
+				List.of(exerciseRequest("Face Pull", 1, List.of()))));
+
+		mockMvc.perform(get("/api/workouts/last-exercise").param("name", "Face Pull").param("before", "2026-08-30"))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/workouts/last-exercise").param("before", "2026-08-30"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/workouts/last-exercise").param("name", "  ").param("before", "2026-08-30"))
+				.andExpect(status().isBadRequest());
+	}
+
 	private Long createWorkout(WorkoutRequest request) throws Exception {
 		String response = mockMvc.perform(post("/api/workouts")
 					.contentType(MediaType.APPLICATION_JSON)

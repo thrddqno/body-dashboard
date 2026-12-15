@@ -1,8 +1,10 @@
 package com.antonio.bodydashboard.service.ai;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +14,20 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.dto.WeeklyAiAnalysisResponse;
 import com.antonio.bodydashboard.entity.WeeklyAiAnalysis;
+import com.antonio.bodydashboard.repository.BodyMetricRepository;
+import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WeeklyAiAnalysisRepository;
+import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.analytics.WeekRange;
+import com.antonio.bodydashboard.service.analytics.Units;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class WeeklyAiAnalysisService {
@@ -26,16 +37,28 @@ public class WeeklyAiAnalysisService {
 	private final AiProvider aiProvider;
 	private final WeeklyAiAnalysisRepository repository;
 	private final ObjectMapper objectMapper;
+	private final Clock clock;
+	private final BodyMetricRepository bodyMetricRepository;
+	private final DailyLogRepository dailyLogRepository;
+	private final WorkoutRepository workoutRepository;
 
 	public WeeklyAiAnalysisService(
 			AnalysisContextBuilder analysisContextBuilder,
 			AiProvider aiProvider,
 			WeeklyAiAnalysisRepository repository,
-			ObjectMapper objectMapper) {
+			ObjectMapper objectMapper,
+			Clock clock,
+			BodyMetricRepository bodyMetricRepository,
+			DailyLogRepository dailyLogRepository,
+			WorkoutRepository workoutRepository) {
 		this.analysisContextBuilder = analysisContextBuilder;
 		this.aiProvider = aiProvider;
 		this.repository = repository;
 		this.objectMapper = objectMapper;
+		this.clock = clock;
+		this.bodyMetricRepository = bodyMetricRepository;
+		this.dailyLogRepository = dailyLogRepository;
+		this.workoutRepository = workoutRepository;
 	}
 
 	public WeeklyAiAnalysisResponse analyzeCurrentWeek() {
@@ -53,7 +76,18 @@ public class WeeklyAiAnalysisService {
 
 	@Transactional(readOnly = true)
 	public Optional<WeeklyAiAnalysisResponse> latest() {
-		return repository.findFirstByOrderByGeneratedAtDescIdDesc().map(this::deserialize);
+		return repository.findFirstByOrderByGeneratedAtDescIdDesc()
+				.map(entity -> deserialize(entity).withFreshness(freshness(entity)));
+	}
+
+	private WeeklyAiAnalysisResponse.Freshness freshness(WeeklyAiAnalysis entity) {
+		boolean previousWeek = entity.getPeriodEnd().isBefore(WeekRange.containing(LocalDate.now(clock)).start());
+		// Record timestamps are JVM-local LocalDateTime values (entity @PrePersist/@PreUpdate).
+		LocalDateTime generated = LocalDateTime.ofInstant(entity.getGeneratedAt(), ZoneId.systemDefault());
+		boolean updated = bodyMetricRepository.existsByCreatedAtAfter(generated)
+				|| dailyLogRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
+				|| workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated);
+		return new WeeklyAiAnalysisResponse.Freshness(previousWeek, updated);
 	}
 
 	private void persist(AnalysisContext context, WeeklyAiAnalysisResponse response) {
@@ -71,10 +105,25 @@ public class WeeklyAiAnalysisService {
 
 	private WeeklyAiAnalysisResponse deserialize(WeeklyAiAnalysis entity) {
 		try {
-			return normalizeLegacyFacts(objectMapper.readValue(entity.getResponseJson(), WeeklyAiAnalysisResponse.class));
+			JsonNode stored = objectMapper.readTree(entity.getResponseJson());
+			return normalizeLegacyFacts(objectMapper.treeToValue(withCodedDataGaps(stored), WeeklyAiAnalysisResponse.class));
 		} catch (JacksonException exception) {
 			throw new IllegalStateException("Stored weekly AI analysis is invalid", exception);
 		}
+	}
+
+	/** Analyses stored before gap codes existed hold plain strings; convert them to coded gaps. */
+	private JsonNode withCodedDataGaps(JsonNode stored) {
+		JsonNode gaps = stored.path("dataGaps");
+		if (!(stored instanceof ObjectNode object) || !gaps.isArray()) {
+			return stored;
+		}
+		ArrayNode coded = objectMapper.createArrayNode();
+		for (JsonNode gap : gaps) {
+			coded.add(gap.isString() ? objectMapper.valueToTree(DataGap.fromLegacyMessage(gap.asString())) : gap);
+		}
+		object.set("dataGaps", coded);
+		return object;
 	}
 
 	private WeeklyAiAnalysisResponse normalizeLegacyFacts(WeeklyAiAnalysisResponse response) {
@@ -105,7 +154,7 @@ public class WeeklyAiAnalysisService {
 			String minutesSuffix = " minutes";
 			if (fact.startsWith(sleepPrefix) && fact.endsWith(minutesSuffix)) {
 				String minutes = fact.substring(sleepPrefix.length(), fact.length() - minutesSuffix.length());
-				BigDecimal hours = new BigDecimal(minutes).divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP);
+				BigDecimal hours = Units.minutesToHours(new BigDecimal(minutes));
 				return sleepPrefix + hours + " hours";
 			}
 		} catch (RuntimeException ignored) {

@@ -235,4 +235,11 @@ class DailyLogControllerTests {
 		dailyLog.setEnergy(energy);
 		return dailyLogRepository.save(dailyLog);
 	}
+
+	@Test
+	void rejectsReversedDateRange() throws Exception {
+		mockMvc.perform(get("/api/daily-logs").param("from", "2026-09-10").param("to", "2026-09-01"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Daily log date range 'from' must not be after 'to'"));
+	}
 }

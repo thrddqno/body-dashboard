@@ -7,7 +7,8 @@ import java.util.List;
 public record DashboardResponse(
 		Today today,
 		Body body,
-		Training training) {
+		Training training,
+		List<Day> week) {
 
 	public record Today(
 			LocalDate date,
@@ -38,6 +39,29 @@ public record DashboardResponse(
 			Integer estimatedMaintenanceMaxKcal,
 			BigDecimal minWeightLossKgPerWeek,
 			BigDecimal maxWeightLossKgPerWeek) {
+	}
+
+	public enum DayStatus { DONE, MISSED, TODAY, PLANNED, REST, NO_PLAN }
+
+	/**
+	 * One Monday-to-Sunday day of the current week.
+	 *
+	 * @param plannedWorkoutType workout type to request the day's training plan with: the type of a
+	 *        planned non-rest record if one exists, otherwise the weekday schedule type (null if none)
+	 * @param workoutType display type: first non-rest record, else scheduled type, else first record
+	 * @param session the record a "view workout" action should open (completed, then missed, then
+	 *        planned training, then a rest record), or null when nothing is recorded
+	 */
+	public record Day(
+			LocalDate date,
+			DayStatus status,
+			String plannedWorkoutType,
+			String workoutType,
+			WorkoutSummaryResponse session,
+			Integer sleepMinutes,
+			Integer steps,
+			Integer estimatedCalories,
+			BigDecimal weightKg) {
 	}
 
 	public record Training(

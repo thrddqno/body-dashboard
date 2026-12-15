@@ -3,6 +3,8 @@ package com.antonio.bodydashboard.service;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetResponse;
+import com.antonio.bodydashboard.dto.LastExerciseResponse;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutExerciseResponse;
 import com.antonio.bodydashboard.dto.WorkoutPageResponse;
@@ -22,6 +25,7 @@ import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
+import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 
@@ -80,12 +84,7 @@ public class WorkoutService {
 
 	@Transactional(readOnly = true)
 	public List<WorkoutResponse> getByDateRange(LocalDate from, LocalDate to) {
-		if (from == null || to == null) {
-			throw new InvalidRequestException("Workout date range requires both 'from' and 'to'");
-		}
-		if (from.isAfter(to)) {
-			throw new InvalidRequestException("Workout date range 'from' must not be after 'to'");
-		}
+		DateRanges.requireValid("Workout", from, to);
 		return workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(from, to)
 				.stream()
 				.map(this::toResponse)
@@ -123,7 +122,7 @@ public class WorkoutService {
 				.orElseThrow(() -> new WorkoutNotFoundException(id));
 
 		if (workout.getStatus() == WorkoutStatus.COMPLETED) {
-			throw new IllegalStateException("Cannot update a workout that is already completed");
+			throw new WorkoutCompletedException();
 		}
 
 		workout.setDate(request.date());
@@ -175,6 +174,25 @@ public class WorkoutService {
 						.toList(),
 				workout.getCreatedAt(),
 				workout.getUpdatedAt());
+	}
+
+	/**
+	 * Most recent completed workout before {@code before} that logged sets for an exercise,
+	 * matched by trimmed, case-insensitive name. {@code excludeId} skips the workout being edited.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<LastExerciseResponse> findLastExercise(String exerciseName, LocalDate before, Long excludeId) {
+		String normalizedName = exerciseName.trim().toLowerCase(Locale.ROOT);
+		if (normalizedName.isEmpty()) {
+			throw new InvalidRequestException("Exercise name must not be blank");
+		}
+		return workoutRepository.findLatestCompletedExercise(normalizedName, before, excludeId, WorkoutStatus.COMPLETED, PageRequest.of(0, 1))
+				.stream()
+				.findFirst()
+				.map(exercise -> new LastExerciseResponse(
+						exercise.getWorkout().getId(),
+						exercise.getWorkout().getDate(),
+						toExerciseResponse(exercise).sets()));
 	}
 
 	private WorkoutExerciseResponse toExerciseResponse(WorkoutExercise exercise) {

@@ -25,6 +25,10 @@ export const queries = {
   workoutPage: (page: number, size: number) => queryOptions({
     queryKey: ['workouts', 'page', page, size], queryFn: ({ signal }) => api.workoutPage(page, size, signal),
   }),
+  lastExercise: (name: string, before: string, excludeId?: number) => queryOptions({
+    queryKey: ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId],
+    queryFn: ({ signal }) => api.lastExercise(name.trim(), before, excludeId, signal),
+  }),
   workout: (id: string) => queryOptions({
     queryKey: ['workouts', 'detail', id], queryFn: ({ signal }) => api.workout(id, signal),
   }),
@@ -40,4 +44,9 @@ export const queries = {
   analysis: () => queryOptions({
     queryKey: ['analysis'], queryFn: ({ signal }) => api.latestAnalysis(signal),
   }),
+}
+
+/** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */
+export function invalidateRecordViews(cache: QueryClient, records: readonly unknown[]) {
+  for (const queryKey of [records, ['dashboard'], ['weekly'], ['analysis']]) void cache.invalidateQueries({ queryKey })
 }

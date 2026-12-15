@@ -4,7 +4,7 @@ import { lazy, Suspense, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Measurement, MeasurementInput } from '../api/contracts'
-import { queries } from '../api/queries'
+import { invalidateRecordViews, queries } from '../api/queries'
 import { ModalForm } from '../components/ModalForm'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Field, Input, Segments, SelectField, Table } from '../components/ui'
@@ -78,9 +78,7 @@ function useMeasurementSave(close: () => void) {
     save: api.createMeasurement,
     success: 'Measurement saved.',
     onCommitted: () => {
-      void cache.invalidateQueries({ queryKey: ['measurements'] })
-      void cache.invalidateQueries({ queryKey: ['dashboard'] })
-      void cache.invalidateQueries({ queryKey: ['weekly'] })
+      invalidateRecordViews(cache, ['measurements'])
     },
     onSaved: close,
   })

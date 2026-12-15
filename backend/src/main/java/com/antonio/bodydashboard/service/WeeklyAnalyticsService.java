@@ -3,9 +3,7 @@ package com.antonio.bodydashboard.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +17,8 @@ import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsSummary;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
+import com.antonio.bodydashboard.service.analytics.Units;
+import com.antonio.bodydashboard.service.analytics.WeekRange;
 
 @Service
 public class WeeklyAnalyticsService {
@@ -45,9 +45,8 @@ public class WeeklyAnalyticsService {
 	@Transactional(readOnly = true)
 	public WeeklyAnalyticsResponse getCurrentWeekSummary() {
 		LocalDate today = LocalDate.now(clock);
-		LocalDate start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-		LocalDate end = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-		return getSummary(start, end);
+		WeekRange week = WeekRange.containing(today);
+		return getSummary(week.start(), week.end());
 	}
 
 	WeeklyAnalyticsResponse getSummary(LocalDate start, LocalDate end) {
@@ -67,10 +66,7 @@ public class WeeklyAnalyticsService {
 			BodyPeriodAnalyticsSummary body,
 			RecoveryAnalyticsSummary recovery,
 			WorkoutAnalyticsSummary training) {
-		ReadinessDecision decision = readinessDecisionService.decide(new ReadinessDecision.Inputs(
-				body.weightChangeKg(),
-				training.adherencePercentage(),
-				recovery.averageSleepMinutes().map(minutes -> minutes.divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP))));
+		ReadinessDecision decision = readinessDecisionService.decideForWeek(body, recovery, training);
 		return new WeeklyAnalyticsResponse.Decision(
 				decision.verdict().name(),
 				decision.sufficientData(),
@@ -85,11 +81,13 @@ public class WeeklyAnalyticsService {
 
 	private WeeklyAnalyticsResponse.Recovery buildRecovery(RecoveryAnalyticsSummary recovery) {
 		BigDecimal averageSleepHours = recovery.averageSleepMinutes()
-				.map(minutes -> minutes.divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP))
+				.map(Units::minutesToHours)
 				.orElse(null);
 		return new WeeklyAnalyticsResponse.Recovery(
 				averageSleepHours,
-				recovery.averageSteps().orElse(null));
+				recovery.averageSteps().orElse(null),
+				recovery.sleepDaysLogged(),
+				recovery.stepsDaysLogged());
 	}
 
 	private WeeklyAnalyticsResponse.Training buildTraining(WorkoutAnalyticsSummary training) {

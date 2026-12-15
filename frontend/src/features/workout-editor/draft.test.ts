@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest'
-import { scheduledStatus } from '../workouts'
 import type { TrainingPlan, Workout } from '../../api/contracts'
 import { initialExercises, newExercise, newSet, workoutPayload } from './draft'
 
@@ -70,13 +69,4 @@ it('skips untouched scheduled rows and reports a partially entered set', () => {
   const { body, errors } = workoutPayload({ ...base, exercises: [blank, entered] })
   expect(body.exercises.map(exercise => exercise.exerciseName)).toEqual(['Press'])
   expect(errors[`reps-${entered.sets[0].key}`]).toBe('Enter a value.')
-})
-
-it('shows an unlogged past training day as missed and distinguishes rest and missing plans', () => {
-  const plan = { workoutType: 'UPPER_A' } as TrainingPlan
-  expect(scheduledStatus('2026-12-07', base.date, plan, [])).toBe('Missed')
-  expect(scheduledStatus(base.date, base.date, plan, [])).toBe('Today')
-  expect(scheduledStatus('2026-12-11', base.date, plan, [])).toBe('Planned')
-  expect(scheduledStatus('2026-12-09', base.date, { ...plan, workoutType: 'REST' }, [])).toBe('Rest')
-  expect(scheduledStatus('2026-12-09', base.date, null, [])).toBe('No plan')
 })
