@@ -2,13 +2,13 @@ package com.antonio.bodydashboard.service.ai.connector;
 
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.CONFIGURATION;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.INVALID_SETTINGS;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Stored;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.View;
 
 import com.antonio.bodydashboard.config.AiInterpretationProperties;
+import com.antonio.bodydashboard.dto.ConnectorOptions;
+import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
+import com.antonio.bodydashboard.dto.ConnectorSettingsRequest;
+import com.antonio.bodydashboard.dto.ConnectorSettingsResponse;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
 import java.io.IOException;
 import java.net.URI;
@@ -23,30 +23,36 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class ConnectorSettingsService {
+    private static final int MAX_SETTINGS_BYTES = 32768;
+    private static final int DEFAULT_CLI_TIMEOUT_SECONDS = 180;
     private final ObjectMapper mapper;
+    private final jakarta.validation.Validator validator;
     private final AiInterpretationProperties environment;
     private final Path file;
 
     public ConnectorSettingsService(
             ObjectMapper mapper,
+            jakarta.validation.Validator validator,
             AiInterpretationProperties environment,
             @Value("${body-dashboard.ai.connectors.settings-file:}") String configuredFile) {
         this.mapper = mapper;
+        this.validator = validator;
         this.environment = environment;
         this.file = configuredFile.isBlank()
                 ? Path.of(System.getProperty("user.home"), ".local", "share", "body-dashboard", "ai-connectors.json")
                 : Path.of(configuredFile).toAbsolutePath();
     }
 
-    public synchronized View view() {
+    public synchronized ConnectorSettingsResponse view() {
         Stored current = snapshot();
-        return new View(current.config(), !current.apiKey().isBlank(), Files.exists(file) ? "saved" : "environment");
+        return new ConnectorSettingsResponse(
+                current.config(), !current.apiKey().isBlank(), Files.exists(file) ? "saved" : "environment");
     }
 
     public synchronized Stored snapshot() {
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
             try {
-                if (Files.isSymbolicLink(file) || !Files.isRegularFile(file) || Files.size(file) > 32768) {
+                if (Files.isSymbolicLink(file) || !Files.isRegularFile(file) || Files.size(file) > MAX_SETTINGS_BYTES) {
                     throw new IOException();
                 }
                 Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
@@ -57,7 +63,7 @@ public class ConnectorSettingsService {
                 throw new ConnectorException(CONFIGURATION);
             }
         }
-        Options options = new Options(
+        ConnectorOptions options = new ConnectorOptions(
                 environment.getProvider() == AiInterpretationProperties.Provider.OPENAI_COMPATIBLE
                         ? Provider.OPENAI_COMPATIBLE
                         : Provider.NONE,
@@ -66,12 +72,12 @@ public class ConnectorSettingsService {
                 environment.getModel(),
                 environment.getBaseUrl().toString(),
                 (int) environment.getTimeout().toSeconds(),
-                180);
+                DEFAULT_CLI_TIMEOUT_SECONDS);
         return new Stored(options, environment.getApiKey());
     }
 
-    public synchronized Stored draft(Update update) {
-        if (update == null || update.config() == null) {
+    public synchronized Stored draft(ConnectorSettingsRequest update) {
+        if (update == null || !validator.validate(update).isEmpty()) {
             throw new ConnectorException(INVALID_SETTINGS);
         }
         if (update.clearApiKey() && update.apiKey() != null && !update.apiKey().isBlank()) {
@@ -87,7 +93,7 @@ public class ConnectorSettingsService {
         return stored;
     }
 
-    public synchronized View save(Update update) {
+    public synchronized ConnectorSettingsResponse save(ConnectorSettingsRequest update) {
         Stored stored = draft(update);
         Path temporary = null;
         try {
@@ -108,7 +114,8 @@ public class ConnectorSettingsService {
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.writeString(temporary, mapper.writeValueAsString(stored));
             Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            return new View(stored.config(), !stored.apiKey().isBlank(), "saved");
+            return new ConnectorSettingsResponse(
+                    stored.config(), !stored.apiKey().isBlank(), "saved");
         } catch (Exception exception) {
             throw new ConnectorException(CONFIGURATION);
         } finally {
@@ -123,32 +130,19 @@ public class ConnectorSettingsService {
 
     private void validate(Stored stored) {
         if (stored == null
-                || stored.config() == null
-                || stored.apiKey() == null
-                || stored.apiKey().length() > 4096
+                || !validator.validate(stored).isEmpty()
                 || stored.apiKey().chars().anyMatch(Character::isISOControl)) {
             throw new ConnectorException(INVALID_SETTINGS);
         }
         var config = stored.config();
-        if (config.provider() == null
-                || config.cliTimeoutSeconds() < 30
-                || config.cliTimeoutSeconds() > 300
-                || config.apiTimeoutSeconds() < 1
-                || config.apiTimeoutSeconds() > 300) {
-            throw new ConnectorException(INVALID_SETTINGS);
-        }
         for (String model : new String[] {config.claudeModel(), config.codexModel(), config.apiModel()}) {
-            if (model == null
-                    || model.length() > 150
-                    || model.trim().startsWith("-")
-                    || model.chars().anyMatch(Character::isISOControl)) {
+            if (model.trim().startsWith("-") || model.chars().anyMatch(Character::isISOControl)) {
                 throw new ConnectorException(INVALID_SETTINGS);
             }
         }
         try {
             URI uri = URI.create(config.apiBaseUrl());
-            if (config.apiBaseUrl().length() > 2048
-                    || !"https".equalsIgnoreCase(uri.getScheme())
+            if (!"https".equalsIgnoreCase(uri.getScheme())
                     || uri.getHost() == null
                     || uri.getUserInfo() != null
                     || uri.getFragment() != null

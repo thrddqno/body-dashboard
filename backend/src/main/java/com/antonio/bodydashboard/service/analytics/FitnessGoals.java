@@ -1,4 +1,4 @@
-package com.antonio.bodydashboard.config;
+package com.antonio.bodydashboard.service.analytics;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

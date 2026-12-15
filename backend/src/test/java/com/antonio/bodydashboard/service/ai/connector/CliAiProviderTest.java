@@ -1,7 +1,5 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,6 +8,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.antonio.bodydashboard.dto.ConnectorOptions;
+import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -22,8 +22,8 @@ class CliAiProviderTest {
     private final CliAiProvider cli =
             new CliAiProvider(runner, JsonMapper.builder().build(), "/fixed/codex", "/fixed/claude");
 
-    private Options config(Provider provider) {
-        return new Options(provider, "claude-model", "codex-model", "", "https://example.com", 30, 180);
+    private ConnectorOptions config(Provider provider) {
+        return new ConnectorOptions(provider, "claude-model", "codex-model", "", "https://example.com", 30, 180);
     }
 
     @Test

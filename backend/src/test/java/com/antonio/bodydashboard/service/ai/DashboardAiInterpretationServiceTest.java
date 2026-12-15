@@ -28,7 +28,7 @@ class DashboardAiInterpretationServiceTest {
         assertThat(interpretation.summary()).isEqualTo("Provider interpretation");
     }
 
-    private static class CapturingProvider implements AiInterpretationProvider {
+    private static class CapturingProvider implements AiProvider {
         private DashboardAnalysisContext context;
 
         @Override

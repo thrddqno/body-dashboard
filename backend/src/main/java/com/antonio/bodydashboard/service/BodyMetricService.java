@@ -6,6 +6,7 @@ import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.exception.BodyMetricNotFoundException;
 import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
 import com.antonio.bodydashboard.exception.PersistenceConstraintViolation;
+import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,7 +36,7 @@ public class BodyMetricService {
         bodyMetric.setBodyFatPercentage(request.bodyFatPercentage());
 
         try {
-            return toResponse(bodyMetricRepository.saveAndFlush(bodyMetric));
+            return BodyMetricMapper.toResponse(bodyMetricRepository.saveAndFlush(bodyMetric));
         } catch (DataIntegrityViolationException exception) {
             if (PersistenceConstraintViolation.isConstraint(exception, "uq_body_metrics_date")) {
                 throw new DuplicateBodyMetricDateException(request.date());
@@ -47,7 +48,7 @@ public class BodyMetricService {
     @Transactional(readOnly = true)
     public List<BodyMetricResponse> getAll() {
         return bodyMetricRepository.findAllByOrderByDateDesc().stream()
-                .map(this::toResponse)
+                .map(BodyMetricMapper::toResponse)
                 .toList();
     }
 
@@ -55,7 +56,7 @@ public class BodyMetricService {
     public List<BodyMetricResponse> getBetween(LocalDate start, LocalDate end) {
         DateRanges.requireValid("Body metric", start, end);
         return bodyMetricRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
-                .map(this::toResponse)
+                .map(BodyMetricMapper::toResponse)
                 .toList();
     }
 
@@ -63,17 +64,7 @@ public class BodyMetricService {
     public BodyMetricResponse getById(Long id) {
         return bodyMetricRepository
                 .findById(id)
-                .map(this::toResponse)
+                .map(BodyMetricMapper::toResponse)
                 .orElseThrow(() -> new BodyMetricNotFoundException(id));
-    }
-
-    private BodyMetricResponse toResponse(BodyMetric bodyMetric) {
-        return new BodyMetricResponse(
-                bodyMetric.getId(),
-                bodyMetric.getDate(),
-                bodyMetric.getWeightKg(),
-                bodyMetric.getWaistCm(),
-                bodyMetric.getBodyFatPercentage(),
-                bodyMetric.getCreatedAt());
     }
 }

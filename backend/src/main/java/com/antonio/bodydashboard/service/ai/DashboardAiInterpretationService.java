@@ -5,9 +5,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class DashboardAiInterpretationService {
 
-    private final AiInterpretationProvider aiInterpretationProvider;
+    private final AiProvider aiInterpretationProvider;
 
-    public DashboardAiInterpretationService(AiInterpretationProvider aiInterpretationProvider) {
+    public DashboardAiInterpretationService(AiProvider aiInterpretationProvider) {
         this.aiInterpretationProvider = aiInterpretationProvider;
     }
 

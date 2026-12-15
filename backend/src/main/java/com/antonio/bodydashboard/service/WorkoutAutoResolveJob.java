@@ -1,6 +1,6 @@
-package com.antonio.bodydashboard.config;
+package com.antonio.bodydashboard.service;
 
-import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
+import com.antonio.bodydashboard.config.ClockConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

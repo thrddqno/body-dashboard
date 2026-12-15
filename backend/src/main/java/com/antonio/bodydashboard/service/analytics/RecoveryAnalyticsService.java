@@ -1,5 +1,7 @@
 package com.antonio.bodydashboard.service.analytics;
 
+import static com.antonio.bodydashboard.service.Lists.nullSafe;
+
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import java.math.BigDecimal;
@@ -74,9 +76,5 @@ public class RecoveryAnalyticsService {
         BigDecimal total = stepValues.stream().map(BigDecimal::valueOf).reduce(BigDecimal.ZERO, BigDecimal::add);
         return Optional.of(total.divide(BigDecimal.valueOf(stepValues.size()), 0, RoundingMode.HALF_UP)
                 .intValueExact());
-    }
-
-    private List<DailyLog> nullSafe(List<DailyLog> logs) {
-        return logs == null ? List.of() : logs;
     }
 }

@@ -1,5 +1,7 @@
 package com.antonio.bodydashboard.service;
 
+import static com.antonio.bodydashboard.service.Lists.nullSafe;
+
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetResponse;
 import com.antonio.bodydashboard.dto.LastExerciseResponse;
@@ -40,15 +42,8 @@ public class WorkoutService {
     @Transactional
     public WorkoutResponse create(WorkoutRequest request) {
         Workout workout = new Workout();
-        workout.setDate(request.date());
-        workout.setWorkoutType(request.workoutType());
         workout.setStatus(request.status());
-        workout.setNotes(request.notes());
-
-        for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
-            WorkoutExercise exercise = toExercise(exerciseRequest);
-            workout.addExercise(exercise);
-        }
+        replaceDetails(workout, request);
 
         return toResponse(workoutRepository.save(workout));
     }
@@ -117,18 +112,21 @@ public class WorkoutService {
             throw new WorkoutCompletedException();
         }
 
+        replaceDetails(workout, request);
+
+        return toResponse(workoutRepository.save(workout));
+    }
+
+    private void replaceDetails(Workout workout, WorkoutRequest request) {
+        workout.getExercises().clear();
         workout.setDate(request.date());
         workout.setWorkoutType(request.workoutType());
         workout.setNotes(request.notes());
-
-        workout.getExercises().clear();
 
         for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
             WorkoutExercise exercise = toExercise(exerciseRequest);
             workout.addExercise(exercise);
         }
-
-        return toResponse(workoutRepository.save(workout));
     }
 
     private WorkoutExercise toExercise(WorkoutExerciseRequest request) {
@@ -203,9 +201,5 @@ public class WorkoutService {
     private ExerciseSetResponse toSetResponse(ExerciseSet set) {
         return new ExerciseSetResponse(
                 set.getId(), set.getSetNumber(), set.getWeightKg(), set.getReps(), set.getRir(), set.isWarmup());
-    }
-
-    private <T> List<T> nullSafe(List<T> values) {
-        return values == null ? List.of() : values;
     }
 }

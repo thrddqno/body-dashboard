@@ -1,9 +1,6 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Stored;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.antonio.bodydashboard.dto.ConnectorOptions;
+import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
+import com.antonio.bodydashboard.dto.ConnectorSettingsRequest;
 import com.antonio.bodydashboard.service.ai.AnalysisResult;
 import java.time.Instant;
 import java.util.List;
@@ -29,8 +29,8 @@ class RoutingAiProviderTest {
     private final RoutingAiProvider provider =
             new RoutingAiProvider(settings, cli, JsonMapper.builder().build());
 
-    private Options config(Provider selected) {
-        return new Options(selected, "", "", "", "https://example.com", 30, 180);
+    private ConnectorOptions config(Provider selected) {
+        return new ConnectorOptions(selected, "", "", "", "https://example.com", 30, 180);
     }
 
     private AnalysisResult result() {
@@ -66,13 +66,15 @@ class RoutingAiProviderTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var running = executor.submit(() -> provider.analyze(null));
             assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            assertThatThrownBy(() -> provider.test(new Update(config, null, false)))
+            assertThatThrownBy(() -> provider.test(new ConnectorSettingsRequest(config, null, false)))
                     .isInstanceOf(ConnectorException.class)
                     .extracting(error -> ((ConnectorException) error).code())
                     .isEqualTo(ConnectorException.Code.BUSY);
             release.countDown();
             assertThat(running.get(3, TimeUnit.SECONDS).available()).isTrue();
         }
-        assertThat(provider.test(new Update(config, null, false)).status()).isEqualTo("READY");
+        assertThat(provider.test(new ConnectorSettingsRequest(config, null, false))
+                        .status())
+                .isEqualTo("READY");
     }
 }

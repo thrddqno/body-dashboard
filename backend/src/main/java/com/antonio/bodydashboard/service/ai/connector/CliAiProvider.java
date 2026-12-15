@@ -4,10 +4,10 @@ import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.FAILED;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.INVALID_RESPONSE;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.SIGN_IN_REQUIRED;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Check;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
 
+import com.antonio.bodydashboard.dto.ConnectorCheckResponse;
+import com.antonio.bodydashboard.dto.ConnectorOptions;
+import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
 import com.antonio.bodydashboard.service.ai.AiPrompts;
 import com.antonio.bodydashboard.service.ai.AnalysisContext;
 import com.antonio.bodydashboard.service.ai.AnalysisResult;
@@ -32,6 +32,9 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class CliAiProvider {
+    private static final int STATUS_TIMEOUT_SECONDS = 10;
+    private static final int MAX_TEXT_LENGTH = 20000;
+    private static final int MAX_LIST_ITEMS = 50;
     private final CliProcessRunner runner;
     private final ObjectMapper mapper;
     private final String codexExecutable;
@@ -48,13 +51,13 @@ public class CliAiProvider {
         this.claudeExecutable = claudeExecutable;
     }
 
-    public Check status(Provider provider) {
+    public ConnectorCheckResponse status(Provider provider) {
         Path directory = temporaryDirectory();
         try {
             List<String> args = provider == Provider.CODEX
                     ? List.of(codexExecutable, "login", "status")
                     : List.of(claudeExecutable, "auth", "status");
-            var result = runner.run(args, "", directory, Duration.ofSeconds(10));
+            var result = runner.run(args, "", directory, Duration.ofSeconds(STATUS_TIMEOUT_SECONDS));
             boolean signedIn;
             if (provider == Provider.CODEX) {
                 signedIn = result.exitCode() == 0;
@@ -62,28 +65,28 @@ public class CliAiProvider {
                 signedIn = result.exitCode() == 0
                         && mapper.readTree(result.stdout()).path("loggedIn").asBoolean(false);
             }
-            return new Check(
+            return new ConnectorCheckResponse(
                     provider.name(),
                     signedIn ? "READY" : "SIGN_IN_REQUIRED",
                     signedIn
                             ? "Installed and signed in. Test the connection to verify model access."
                             : SIGN_IN_REQUIRED.message);
         } catch (ConnectorException exception) {
-            return new Check(provider.name(), exception.code().name(), exception.getMessage());
+            return new ConnectorCheckResponse(provider.name(), exception.code().name(), exception.getMessage());
         } catch (Exception exception) {
-            return new Check(provider.name(), "FAILED", FAILED.message);
+            return new ConnectorCheckResponse(provider.name(), "FAILED", FAILED.message);
         } finally {
             cleanup(directory);
         }
     }
 
-    public AnalysisResult analyze(Options config, AnalysisContext context) {
+    public AnalysisResult analyze(ConnectorOptions config, AnalysisContext context) {
         String prompt = AiPrompts.analysisSystemInstruction() + "\n"
                 + AiPrompts.weeklyUserPrompt(mapper.writeValueAsString(context));
         return decode(invoke(config, prompt, analysisSchema()));
     }
 
-    public DashboardAiInterpretation interpretDashboard(Options config, DashboardAnalysisContext context) {
+    public DashboardAiInterpretation interpretDashboard(ConnectorOptions config, DashboardAnalysisContext context) {
         String schema =
                 "{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\"}},\"required\":[\"summary\"],\"additionalProperties\":false}";
         JsonNode result = invoke(
@@ -95,7 +98,7 @@ public class CliAiProvider {
         return new DashboardAiInterpretation(true, summary, List.of(), List.of(), Instant.now());
     }
 
-    public void test(Options config) {
+    public void test(ConnectorOptions config) {
         String schema =
                 "{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"ok\"]}},\"required\":[\"status\"],\"additionalProperties\":false}";
         JsonNode result = invoke(
@@ -105,7 +108,7 @@ public class CliAiProvider {
         }
     }
 
-    private JsonNode invoke(Options config, String prompt, String schema) {
+    private JsonNode invoke(ConnectorOptions config, String prompt, String schema) {
         Path directory = temporaryDirectory();
         try {
             boolean codex = config.provider() == Provider.CODEX;
@@ -222,14 +225,14 @@ public class CliAiProvider {
     }
 
     private String text(JsonNode node) {
-        if (!node.isString() || node.asString().isBlank() || node.asString().length() > 20000) {
+        if (!node.isString() || node.asString().isBlank() || node.asString().length() > MAX_TEXT_LENGTH) {
             throw new ConnectorException(INVALID_RESPONSE);
         }
         return node.asString();
     }
 
     private List<String> strings(JsonNode node) {
-        if (!node.isArray() || node.size() > 50) {
+        if (!node.isArray() || node.size() > MAX_LIST_ITEMS) {
             throw new ConnectorException(INVALID_RESPONSE);
         }
         List<String> result = new ArrayList<>();

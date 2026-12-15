@@ -3,15 +3,15 @@ package com.antonio.bodydashboard.service.ai.connector;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.BUSY;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.DISABLED;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.INVALID_SETTINGS;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Check;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
 import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Stored;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
 
 import com.antonio.bodydashboard.config.AiInterpretationConfig;
 import com.antonio.bodydashboard.config.AiInterpretationProperties;
+import com.antonio.bodydashboard.dto.ConnectorCheckResponse;
+import com.antonio.bodydashboard.dto.ConnectorOptions.Provider;
+import com.antonio.bodydashboard.dto.ConnectorSettingsRequest;
 import com.antonio.bodydashboard.exception.AiProviderException;
-import com.antonio.bodydashboard.service.ai.AiInterpretationProvider;
+import com.antonio.bodydashboard.service.ai.AiProvider;
 import com.antonio.bodydashboard.service.ai.AnalysisContext;
 import com.antonio.bodydashboard.service.ai.AnalysisResult;
 import com.antonio.bodydashboard.service.ai.DashboardAiInterpretation;
@@ -25,7 +25,7 @@ import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 import tools.jackson.databind.ObjectMapper;
 
-public class RoutingAiProvider implements AiInterpretationProvider {
+public class RoutingAiProvider implements AiProvider {
     private final ConnectorSettingsService settings;
     private final CliAiProvider cli;
     private final ObjectMapper mapper;
@@ -57,11 +57,11 @@ public class RoutingAiProvider implements AiInterpretationProvider {
         });
     }
 
-    public Check test(Update update) {
+    public ConnectorCheckResponse test(ConnectorSettingsRequest update) {
         Stored draft = settings.draft(update);
         return exclusive(() -> {
             if (draft.config().provider() == Provider.NONE) {
-                return new Check("NONE", "DISABLED", DISABLED.message);
+                return new ConnectorCheckResponse("NONE", "DISABLED", DISABLED.message);
             }
             try {
                 if (draft.config().provider() == Provider.OPENAI_COMPATIBLE) {
@@ -70,18 +70,18 @@ public class RoutingAiProvider implements AiInterpretationProvider {
                 } else {
                     cli.test(draft.config());
                 }
-                return new Check(
+                return new ConnectorCheckResponse(
                         draft.config().provider().name(),
                         "READY",
                         "Connection test passed. No fitness records were sent or changed.");
             } catch (ConnectorException exception) {
-                return new Check(
+                return new ConnectorCheckResponse(
                         draft.config().provider().name(), exception.code().name(), exception.getMessage());
             } catch (AiProviderException exception) {
-                return new Check(
+                return new ConnectorCheckResponse(
                         draft.config().provider().name(),
                         exception.getReason().name(),
-                        "API connection failed. Check the URL, key, model access, and usage limits.");
+                        "API connection failed. ConnectorCheckResponse the URL, key, model access, and usage limits.");
             }
         });
     }

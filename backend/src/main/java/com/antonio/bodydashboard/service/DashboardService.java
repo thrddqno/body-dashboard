@@ -1,17 +1,18 @@
 package com.antonio.bodydashboard.service;
 
-import com.antonio.bodydashboard.config.FitnessGoals;
 import com.antonio.bodydashboard.dto.BodyMetricResponse;
-import com.antonio.bodydashboard.dto.DailyLogResponse;
 import com.antonio.bodydashboard.dto.DashboardResponse;
 import com.antonio.bodydashboard.dto.WorkoutSummaryResponse;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
+import com.antonio.bodydashboard.mapper.BodyMetricMapper;
+import com.antonio.bodydashboard.mapper.DailyLogMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.analytics.FitnessGoals;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
@@ -64,7 +65,7 @@ public class DashboardService {
         LocalDate today = LocalDate.now(clock);
         List<BodyMetricResponse> recentMetrics =
                 bodyMetricRepository.findByOrderByDateDesc(PageRequest.of(0, RECENT_BODY_METRIC_LIMIT)).stream()
-                        .map(this::toBodyMetricResponse)
+                        .map(BodyMetricMapper::toResponse)
                         .toList();
         WeekRange week = WeekRange.containing(today);
         LocalDate weekStart = week.start();
@@ -75,7 +76,7 @@ public class DashboardService {
                 today,
                 dailyLogRepository
                         .findByDate(today)
-                        .map(this::toDailyLogResponse)
+                        .map(DailyLogMapper::toResponse)
                         .orElse(null));
         BigDecimal currentWeightKg =
                 recentMetrics.isEmpty() ? null : recentMetrics.getFirst().weightKg();
@@ -202,31 +203,6 @@ public class DashboardService {
                 FitnessGoals.ESTIMATED_MAINTENANCE_MAX_KCAL,
                 FitnessGoals.MIN_WEIGHT_LOSS_KG_PER_WEEK,
                 FitnessGoals.MAX_WEIGHT_LOSS_KG_PER_WEEK);
-    }
-
-    private BodyMetricResponse toBodyMetricResponse(BodyMetric bodyMetric) {
-        return new BodyMetricResponse(
-                bodyMetric.getId(),
-                bodyMetric.getDate(),
-                bodyMetric.getWeightKg(),
-                bodyMetric.getWaistCm(),
-                bodyMetric.getBodyFatPercentage(),
-                bodyMetric.getCreatedAt());
-    }
-
-    private DailyLogResponse toDailyLogResponse(DailyLog dailyLog) {
-        return new DailyLogResponse(
-                dailyLog.getId(),
-                dailyLog.getDate(),
-                dailyLog.getSleepMinutes(),
-                dailyLog.getSteps(),
-                dailyLog.getEnergy(),
-                dailyLog.getPainNotes(),
-                dailyLog.getRecoveryNotes(),
-                dailyLog.getEstimatedCalories(),
-                dailyLog.getEstimatedProteinGrams(),
-                dailyLog.getCreatedAt(),
-                dailyLog.getUpdatedAt());
     }
 
     private WorkoutSummaryResponse toWorkoutSummaryResponse(Workout workout) {

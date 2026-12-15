@@ -1,6 +1,5 @@
 package com.antonio.bodydashboard.service.analytics;
 
-import com.antonio.bodydashboard.config.FitnessGoals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;

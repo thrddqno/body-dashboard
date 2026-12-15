@@ -2,7 +2,6 @@ package com.antonio.bodydashboard.service.analytics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.antonio.bodydashboard.config.FitnessGoals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;

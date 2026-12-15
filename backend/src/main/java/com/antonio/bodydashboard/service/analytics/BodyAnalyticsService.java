@@ -1,5 +1,7 @@
 package com.antonio.bodydashboard.service.analytics;
 
+import static com.antonio.bodydashboard.service.Lists.nullSafe;
+
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import java.math.BigDecimal;
@@ -97,9 +99,5 @@ public class BodyAnalyticsService {
         return nullSafe(metrics).stream()
                 .sorted(Comparator.comparing(BodyMetric::getDate))
                 .toList();
-    }
-
-    private List<BodyMetric> nullSafe(List<BodyMetric> metrics) {
-        return metrics == null ? List.of() : metrics;
     }
 }

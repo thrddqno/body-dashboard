@@ -1,4 +1,4 @@
-package com.antonio.bodydashboard.config;
+package com.antonio.bodydashboard.service;
 
 import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
 import com.antonio.bodydashboard.service.WorkoutAutoResolveService.ResolutionResult;
 import java.time.Clock;
 import java.time.Duration;

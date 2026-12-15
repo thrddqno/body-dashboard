@@ -2,9 +2,9 @@ package com.antonio.bodydashboard.service;
 
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.DailyLogResponse;
-import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.exception.DailyLogNotFoundException;
 import com.antonio.bodydashboard.exception.PersistenceConstraintViolation;
+import com.antonio.bodydashboard.mapper.DailyLogMapper;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,7 +28,7 @@ public class DailyLogService {
     public DailyLogResponse getByDate(LocalDate date) {
         return dailyLogRepository
                 .findByDate(date)
-                .map(this::toResponse)
+                .map(DailyLogMapper::toResponse)
                 .orElseThrow(() -> new DailyLogNotFoundException(date));
     }
 
@@ -36,33 +36,18 @@ public class DailyLogService {
     public List<DailyLogResponse> getBetween(LocalDate start, LocalDate end) {
         DateRanges.requireValid("Daily log", start, end);
         return dailyLogRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
-                .map(this::toResponse)
+                .map(DailyLogMapper::toResponse)
                 .toList();
     }
 
     public DailyLogResponse upsert(LocalDate date, DailyLogRequest request) {
         try {
-            return toResponse(dailyLogPersistenceService.upsertInNewTransaction(date, request));
+            return DailyLogMapper.toResponse(dailyLogPersistenceService.upsertInNewTransaction(date, request));
         } catch (DataIntegrityViolationException exception) {
             if (!PersistenceConstraintViolation.isConstraint(exception, "uq_daily_logs_date")) {
                 throw exception;
             }
-            return toResponse(dailyLogPersistenceService.upsertInNewTransaction(date, request));
+            return DailyLogMapper.toResponse(dailyLogPersistenceService.upsertInNewTransaction(date, request));
         }
-    }
-
-    private DailyLogResponse toResponse(DailyLog dailyLog) {
-        return new DailyLogResponse(
-                dailyLog.getId(),
-                dailyLog.getDate(),
-                dailyLog.getSleepMinutes(),
-                dailyLog.getSteps(),
-                dailyLog.getEnergy(),
-                dailyLog.getPainNotes(),
-                dailyLog.getRecoveryNotes(),
-                dailyLog.getEstimatedCalories(),
-                dailyLog.getEstimatedProteinGrams(),
-                dailyLog.getCreatedAt(),
-                dailyLog.getUpdatedAt());
     }
 }

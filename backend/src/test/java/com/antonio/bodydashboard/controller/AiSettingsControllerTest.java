@@ -13,8 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.antonio.bodydashboard.dto.ConnectorCheckResponse;
 import com.antonio.bodydashboard.service.ai.connector.CliAiProvider;
-import com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Check;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,8 +106,8 @@ class AiSettingsControllerTest {
                         .content(request("CODEX", "").replace("180", "999")))
                 .andExpect(status().isBadRequest());
         when(cli.status(any()))
-                .thenAnswer(call ->
-                        new Check(call.getArgument(0).toString(), "SIGN_IN_REQUIRED", "Sign in through the CLI."));
+                .thenAnswer(call -> new ConnectorCheckResponse(
+                        call.getArgument(0).toString(), "SIGN_IN_REQUIRED", "Sign in through the CLI."));
         mvc.perform(get("/api/settings/ai/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("SIGN_IN_REQUIRED"));

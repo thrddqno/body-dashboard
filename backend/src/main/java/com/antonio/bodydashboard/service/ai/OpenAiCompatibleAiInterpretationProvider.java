@@ -12,7 +12,9 @@ import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-public class OpenAiCompatibleAiInterpretationProvider implements AiInterpretationProvider {
+public class OpenAiCompatibleAiInterpretationProvider implements AiProvider {
+    private static final double TEMPERATURE = 0.2;
+    private static final int DASHBOARD_MAX_OUTPUT_TOKENS = 1200;
 
     private final AiInterpretationProperties properties;
     private final RestClient restClient;
@@ -94,9 +96,9 @@ public class OpenAiCompatibleAiInterpretationProvider implements AiInterpretatio
                 "model",
                 properties.getModel(),
                 "temperature",
-                0.2,
+                TEMPERATURE,
                 "max_tokens",
-                1200,
+                DASHBOARD_MAX_OUTPUT_TOKENS,
                 "messages",
                 List.of(
                         Map.of("role", "system", "content", AiPrompts.dashboardSystemInstruction()),
@@ -113,7 +115,7 @@ public class OpenAiCompatibleAiInterpretationProvider implements AiInterpretatio
 
         return Map.of(
                 "model", properties.getModel(),
-                "temperature", 0.2,
+                "temperature", TEMPERATURE,
                 "max_tokens", AiPrompts.WEEKLY_MAX_OUTPUT_TOKENS,
                 "response_format", Map.of("type", "json_object"),
                 "messages",

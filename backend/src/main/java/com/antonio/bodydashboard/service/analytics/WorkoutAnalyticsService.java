@@ -1,5 +1,7 @@
 package com.antonio.bodydashboard.service.analytics;
 
+import static com.antonio.bodydashboard.service.Lists.nullSafe;
+
 import com.antonio.bodydashboard.entity.ExerciseSet;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
@@ -172,10 +174,6 @@ public class WorkoutAnalyticsService {
         return workouts.stream()
                 .filter(workout -> workout.getStatus() == status)
                 .count();
-    }
-
-    private <T> List<T> nullSafe(List<T> values) {
-        return values == null ? List.of() : values;
     }
 
     private record SetWithContext(Workout workout, WorkoutExercise exercise, ExerciseSet set) {}
