@@ -1,11 +1,17 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;

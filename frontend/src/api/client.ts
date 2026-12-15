@@ -15,7 +15,11 @@ import type {
   WorkoutStatus,
 } from './contracts'
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+const configuredApiBase: unknown = import.meta.env.VITE_API_BASE_URL
+const apiBase = (typeof configuredApiBase === 'string' && configuredApiBase ? configuredApiBase : '/api').replace(
+  /\/$/,
+  '',
+)
 
 export class ApiError extends Error {
   constructor(
@@ -48,13 +52,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    const payload: { message?: unknown; fieldErrors?: Record<string, unknown> } | null = response.headers
-      .get('content-type')
-      ?.includes('json')
+    const raw: unknown = response.headers.get('content-type')?.includes('json')
       ? await response.json().catch(() => null)
       : null
+    const payload = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null
+    const fields = payload?.fieldErrors
     const fieldErrors = Object.fromEntries(
-      Object.entries(payload?.fieldErrors ?? {}).filter(
+      Object.entries(fields && typeof fields === 'object' ? fields : {}).filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string',
       ),
     )

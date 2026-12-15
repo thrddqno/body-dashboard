@@ -6,11 +6,11 @@ import { guideModel } from './model'
 import { SessionGuide } from './SessionGuide'
 import { registerGuideFonts } from './guideFonts'
 
-const bundledImages = import.meta.glob('/public/exercises/photos/*.jpg', {
+const bundledImages = import.meta.glob<string>('/public/exercises/photos/*.jpg', {
   eager: true,
   query: '?inline',
   import: 'default',
-}) as Record<string, string>
+})
 const assets = {
   regularFont,
   boldFont,

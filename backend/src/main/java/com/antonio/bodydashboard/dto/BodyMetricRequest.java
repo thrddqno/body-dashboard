@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import org.springframework.ai.mcp.annotation.McpToolParam;
 
 public record BodyMetricRequest(
         @NotNull(message = "date is required") LocalDate date,
@@ -23,7 +24,7 @@ public record BodyMetricRequest(
                 integer = 4,
                 fraction = 2,
                 message = "waistCm must have at most 4 integer digits and 2 fractional digits")
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
+        @McpToolParam(required = false)
         BigDecimal waistCm,
 
         @DecimalMin(value = "0.0", inclusive = false, message = "bodyFatPercentage must be greater than 0")
@@ -32,5 +33,5 @@ public record BodyMetricRequest(
                 integer = 3,
                 fraction = 2,
                 message = "bodyFatPercentage must have at most 3 integer digits and 2 fractional digits")
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
+        @McpToolParam(required = false)
         BigDecimal bodyFatPercentage) {}

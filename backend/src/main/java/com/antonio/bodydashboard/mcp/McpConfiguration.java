@@ -1,5 +1,7 @@
 package com.antonio.bodydashboard.mcp;
 
+import com.antonio.bodydashboard.service.BodyMetricService;
+import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.TrainingPlanService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
@@ -45,8 +47,8 @@ public class McpConfiguration {
     @Bean
     RecordMcpTools recordMcpTools(
             WorkoutService workouts,
-            com.antonio.bodydashboard.service.DailyLogService dailyLogs,
-            com.antonio.bodydashboard.service.BodyMetricService metrics,
+            DailyLogService dailyLogs,
+            BodyMetricService metrics,
             jakarta.validation.Validator validator) {
         return new RecordMcpTools(workouts, dailyLogs, metrics, validator);
     }

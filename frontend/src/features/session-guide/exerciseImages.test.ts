@@ -43,7 +43,7 @@ const databaseNames = [
 ]
 
 it.each(databaseNames)('bundles a distinct start/end reference for %s', (name) => {
-  const illustration = exerciseImages[normalizeExercise(name)]
+  const illustration = exerciseImages[normalizeExercise(name)]!
   expect(illustration).toBeDefined()
   expect(illustration.start).not.toBe(illustration.end)
   for (const image of [illustration.start, illustration.end]) {
@@ -52,7 +52,7 @@ it.each(databaseNames)('bundles a distinct start/end reference for %s', (name) =
 })
 
 it('keeps equipment and grip variants separate and discloses the supported stance approximation', () => {
-  const imageFor = (name: string) => exerciseImages[normalizeExercise(name)]
+  const imageFor = (name: string) => exerciseImages[normalizeExercise(name)]!
   expect(imageFor('Incline DB Press')).toEqual(imageFor('Incline Dumbbell Press'))
   expect(imageFor('Cable Rows (Wide)').start).not.toBe(imageFor('Cable Rows (Seated)').start)
   expect(imageFor('Incline Dumbbell Press (Machine)').start).not.toBe(imageFor('Incline DB Press').start)

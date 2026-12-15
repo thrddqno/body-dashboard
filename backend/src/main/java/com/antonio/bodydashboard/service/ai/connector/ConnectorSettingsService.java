@@ -1,13 +1,21 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.*;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.CONFIGURATION;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.INVALID_SETTINGS;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Stored;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.View;
 
 import com.antonio.bodydashboard.config.AiInterpretationProperties;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -38,8 +46,9 @@ public class ConnectorSettingsService {
     public synchronized Stored snapshot() {
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
             try {
-                if (Files.isSymbolicLink(file) || !Files.isRegularFile(file) || Files.size(file) > 32768)
+                if (Files.isSymbolicLink(file) || !Files.isRegularFile(file) || Files.size(file) > 32768) {
                     throw new IOException();
+                }
                 Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
                 Stored stored = mapper.readValue(Files.readString(file), Stored.class);
                 validate(stored);
@@ -62,9 +71,12 @@ public class ConnectorSettingsService {
     }
 
     public synchronized Stored draft(Update update) {
-        if (update == null || update.config() == null) throw new ConnectorException(INVALID_SETTINGS);
-        if (update.clearApiKey() && update.apiKey() != null && !update.apiKey().isBlank())
+        if (update == null || update.config() == null) {
+            throw new ConnectorException(INVALID_SETTINGS);
+        }
+        if (update.clearApiKey() && update.apiKey() != null && !update.apiKey().isBlank()) {
             throw new InvalidRequestException("Enter a replacement API key or remove it, not both.");
+        }
         String key = update.clearApiKey()
                 ? ""
                 : update.apiKey() == null || update.apiKey().isBlank()
@@ -80,11 +92,15 @@ public class ConnectorSettingsService {
         Path temporary = null;
         try {
             Path directory = file.getParent();
-            if (Files.isSymbolicLink(directory)) throw new IOException();
+            if (Files.isSymbolicLink(directory)) {
+                throw new IOException();
+            }
             Files.createDirectories(
                     directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
-            if (Files.isSymbolicLink(file)) throw new IOException();
+            if (Files.isSymbolicLink(file)) {
+                throw new IOException();
+            }
             temporary = Files.createTempFile(
                     directory,
                     ".ai-connectors-",
@@ -96,11 +112,12 @@ public class ConnectorSettingsService {
         } catch (Exception exception) {
             throw new ConnectorException(CONFIGURATION);
         } finally {
-            if (temporary != null)
+            if (temporary != null) {
                 try {
                     Files.deleteIfExists(temporary);
                 } catch (IOException ignored) {
                 }
+            }
         }
     }
 
@@ -109,19 +126,24 @@ public class ConnectorSettingsService {
                 || stored.config() == null
                 || stored.apiKey() == null
                 || stored.apiKey().length() > 4096
-                || stored.apiKey().chars().anyMatch(Character::isISOControl))
+                || stored.apiKey().chars().anyMatch(Character::isISOControl)) {
             throw new ConnectorException(INVALID_SETTINGS);
+        }
         var config = stored.config();
         if (config.provider() == null
                 || config.cliTimeoutSeconds() < 30
                 || config.cliTimeoutSeconds() > 300
                 || config.apiTimeoutSeconds() < 1
-                || config.apiTimeoutSeconds() > 300) throw new ConnectorException(INVALID_SETTINGS);
+                || config.apiTimeoutSeconds() > 300) {
+            throw new ConnectorException(INVALID_SETTINGS);
+        }
         for (String model : new String[] {config.claudeModel(), config.codexModel(), config.apiModel()}) {
             if (model == null
                     || model.length() > 150
                     || model.trim().startsWith("-")
-                    || model.chars().anyMatch(Character::isISOControl)) throw new ConnectorException(INVALID_SETTINGS);
+                    || model.chars().anyMatch(Character::isISOControl)) {
+                throw new ConnectorException(INVALID_SETTINGS);
+            }
         }
         try {
             URI uri = URI.create(config.apiBaseUrl());
@@ -130,12 +152,15 @@ public class ConnectorSettingsService {
                     || uri.getHost() == null
                     || uri.getUserInfo() != null
                     || uri.getFragment() != null
-                    || uri.getQuery() != null) throw new IllegalArgumentException();
+                    || uri.getQuery() != null) {
+                throw new IllegalArgumentException();
+            }
         } catch (Exception exception) {
             throw new ConnectorException(INVALID_SETTINGS);
         }
         if (config.provider() == Provider.OPENAI_COMPATIBLE
-                && (config.apiModel().isBlank() || stored.apiKey().isBlank()))
+                && (config.apiModel().isBlank() || stored.apiKey().isBlank())) {
             throw new InvalidRequestException("The API connector requires a model and an API key.");
+        }
     }
 }

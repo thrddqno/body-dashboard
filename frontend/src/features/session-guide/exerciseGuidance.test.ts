@@ -63,7 +63,7 @@ it('includes added guidance in the export model while preserving program prescri
       { name: 'Cable Rows (Wide)', sets: 3, reps: '8-12', rir: '2', rest: '90s', notes: null, setPrescription: null },
     ],
   } as TrainingPlan
-  const exercise = guideModel(plan).exercises[0]
+  const exercise = guideModel(plan).exercises[0]!
   expect(exercise.guidance?.steps[0]).toContain('elbows flared')
   expect(exercise.sets).toBe('3 sets')
   expect(exercise.plan).toEqual(['Reps: 8-12', 'RIR: 2', 'Rest: 90s'])

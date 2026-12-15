@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class TrainingPlanControllerTests {
+class TrainingPlanControllerTest {
 
     @Autowired
     private MockMvc mockMvc;

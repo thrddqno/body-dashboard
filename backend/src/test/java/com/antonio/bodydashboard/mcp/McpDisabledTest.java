@@ -11,7 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(properties = "spring.ai.mcp.server.enabled=false")
 @ActiveProfiles("test")
-class McpDisabledTests {
+class McpDisabledTest {
 
     @Autowired
     private ApplicationContext context;

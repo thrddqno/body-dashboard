@@ -60,7 +60,7 @@ export default function TrendChart({
                 />
                 <YAxis
                   width={47}
-                  tickFormatter={(value) => formatValue(value)}
+                  tickFormatter={(value) => formatValue(Number(value))}
                   domain={target == null && unit === 'kg' ? ['auto', 'auto'] : [0, 'auto']}
                   tick={{ fill: 'var(--muted)', fontSize: 11 }}
                   axisLine={false}
@@ -69,7 +69,7 @@ export default function TrendChart({
                 />
                 <Tooltip
                   isAnimationActive={false}
-                  labelFormatter={(value) => recordDate(String(value))}
+                  labelFormatter={(value) => (typeof value === 'string' ? recordDate(value) : '')}
                   formatter={(value) => [formatValue(Number(value), unit), title]}
                   cursor={{ stroke: 'var(--control-line)' }}
                   contentStyle={{

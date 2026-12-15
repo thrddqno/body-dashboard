@@ -491,7 +491,7 @@ export function normalizeExerciseName(raw: string): string {
 function singularLastWord(name: string): string {
   const parts = name.split(' ')
   const last = parts[parts.length - 1]
-  if (last.length > 3 && last.endsWith('s') && !last.endsWith('ss')) {
+  if (last && last.length > 3 && last.endsWith('s') && !last.endsWith('ss')) {
     parts[parts.length - 1] = last.slice(0, -1)
   }
   return parts.join(' ')
@@ -515,5 +515,5 @@ const knownGuidance = new Set(Object.keys(exerciseGuidance))
 
 export function findExerciseGuidance(name: string): Guidance | null {
   const key = resolveGuidanceKey(name, knownGuidance)
-  return key ? exerciseGuidance[key] : null
+  return key ? (exerciseGuidance[key] ?? null) : null
 }

@@ -117,7 +117,7 @@ function SessionPanel({
 }: {
   day: DashboardDay
   today: string
-  plan: ReturnType<typeof useSelectedPlan>
+  plan: ReturnType<typeof useQuery<TrainingPlan | null>>
 }) {
   const { date, session, status } = day
   const rest = plan.data?.workoutType === 'REST'
@@ -184,10 +184,6 @@ function SessionPanel({
   )
 }
 
-function useSelectedPlan(day: DashboardDay) {
-  return useQuery(queries.plan(day.date, day.plannedWorkoutType ?? undefined))
-}
-
 function WeekStrip({
   days,
   today,
@@ -200,7 +196,11 @@ function WeekStrip({
   onSelect: (date: string) => void
 }) {
   return (
-    <Panel title="Training week" className="week-panel" subtitle={dateRange(days[0].date, days[days.length - 1].date)}>
+    <Panel
+      title="Training week"
+      className="week-panel"
+      subtitle={days[0] && days.at(-1) ? dateRange(days[0].date, days.at(-1)?.date ?? days[0].date) : undefined}
+    >
       <div className="week-days">
         {days.map((day) => (
           <button
@@ -356,8 +356,8 @@ function WeeklyTrends({ days, calorieTarget }: { days: DashboardDay[]; calorieTa
               ? minutesToHours(day.sleepMinutes)
               : null,
   }))
-  const from = days[0].date
-  const to = days[days.length - 1].date
+  const from = days[0]?.date ?? ''
+  const to = days.at(-1)?.date ?? ''
   return (
     <Panel title="Weekly trends" action={<Activity size={18} className="panel-icon" aria-hidden="true" />}>
       <Segments label="Trend metric" value={metric} items={trendOptions} onChange={setMetric}>
@@ -406,7 +406,8 @@ function TodayContent({ data, weekly }: { data: Dashboard; weekly: ReturnType<ty
   const mobile = useMedia(mobileMedia)
   const [selection, setSelection] = useState(today)
   const day = data.week.find((item) => item.date === selection) ?? data.week[0]
-  const plan = useSelectedPlan(day)
+  const plan = useQuery(queries.plan(day?.date ?? today, day?.plannedWorkoutType ?? undefined))
+  if (!day) return <Empty message="No training week available." />
   return (
     <div className="dashboard-layout">
       <div className="dashboard-main">

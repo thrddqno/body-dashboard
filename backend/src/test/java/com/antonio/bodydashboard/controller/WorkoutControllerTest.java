@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class WorkoutControllerTests {
+class WorkoutControllerTest {
 
     @Autowired
     private MockMvc mockMvc;

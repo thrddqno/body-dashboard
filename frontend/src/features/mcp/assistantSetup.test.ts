@@ -19,7 +19,7 @@ describe('assistant setup', () => {
   })
   it('gives Claude Desktop a stdio bridge and explains its requirements', () => {
     const setup = assistantSetup('claude-desktop', endpoint)
-    expect(JSON.parse(setup.value).mcpServers['body-dashboard']).toEqual({
+    expect((JSON.parse(setup.value) as { mcpServers: Record<string, unknown> }).mcpServers['body-dashboard']).toEqual({
       command: 'npx',
       args: ['-y', 'mcp-remote', endpoint, '--allow-http'],
     })

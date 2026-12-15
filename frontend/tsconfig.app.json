@@ -19,7 +19,8 @@
     "types": ["vite/client", "vitest/globals"],
     "paths": {
       "@/*": ["./src/*"]
-    }
+    },
+    "noUncheckedIndexedAccess": true
   },
   "include": ["src"]
 }

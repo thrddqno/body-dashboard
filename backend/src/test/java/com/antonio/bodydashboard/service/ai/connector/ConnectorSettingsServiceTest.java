@@ -1,10 +1,14 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
-import static org.assertj.core.api.Assertions.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.antonio.bodydashboard.config.AiInterpretationProperties;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

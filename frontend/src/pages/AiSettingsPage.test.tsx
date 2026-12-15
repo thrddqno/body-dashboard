@@ -62,7 +62,7 @@ it('tests an unsaved connector and only saves on explicit submit', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Test connection' }))
   expect(await screen.findByText('Connected without fitness records.')).toBeVisible()
   expect(settingsApi.test).toHaveBeenCalledWith(
-    expect.objectContaining({ config: expect.objectContaining({ provider: 'CODEX', codexModel: 'my-model' }) }),
+    expect.objectContaining({ config: { ...initial.config, provider: 'CODEX', codexModel: 'my-model' } }),
     expect.anything(),
   )
   expect(settingsApi.save).not.toHaveBeenCalled()

@@ -39,11 +39,12 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class AiAnalysisControllerTests {
+class AiAnalysisControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -115,8 +116,7 @@ class AiAnalysisControllerTests {
         mockMvc.perform(post("/api/ai-analysis/weekly").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
-                        "/api/ai-analysis/weekly/latest"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary").value("Known facts indicate a productive but incomplete week."))
                 .andExpect(jsonPath("$.generatedAt").exists());
@@ -136,8 +136,7 @@ class AiAnalysisControllerTests {
 				""");
         weeklyAiAnalysisRepository.save(legacy);
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
-                        "/api/ai-analysis/weekly/latest"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dataGaps[0].code").value("NO_BODY_WEIGHT"))
                 .andExpect(jsonPath("$.dataGaps[1].code").value("UNKNOWN"))
@@ -158,8 +157,7 @@ class AiAnalysisControllerTests {
         weeklyAiAnalysisRepository.save(stored);
         saveBodyMetric(LocalDate.of(2026, 8, 29), "111.00");
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
-                        "/api/ai-analysis/weekly/latest"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.freshness.previousWeek").value(true))
                 .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));

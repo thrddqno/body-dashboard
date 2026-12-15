@@ -49,7 +49,7 @@ it('flows long instructions and long exercise orders onto continuation pages', a
   const longPlan = {
     ...plan,
     exercises: Array.from({ length: 12 }, () => ({
-      ...plan.exercises[0],
+      ...plan.exercises[0]!,
       name: 'Unknown exercise',
       notes: 'A long instruction '.repeat(100),
     })),

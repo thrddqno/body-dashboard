@@ -11,6 +11,7 @@ import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.BodyMetric;
+import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.EnergyLevel;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
@@ -297,7 +298,7 @@ class PostgresPersistenceIT {
                 } catch (Exception exception) {
                     throw new IllegalStateException(exception);
                 }
-                var dailyLog = new com.antonio.bodydashboard.entity.DailyLog();
+                var dailyLog = new DailyLog();
                 dailyLog.setDate(date);
                 dailyLog.setSteps(steps);
                 dailyLogRepository.saveAndFlush(dailyLog);

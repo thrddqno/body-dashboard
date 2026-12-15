@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.ai.mcp.annotation.McpToolParam;
 
 public record WorkoutExerciseRequest(
         @NotBlank(message = "exerciseName is required")
@@ -15,5 +16,5 @@ public record WorkoutExerciseRequest(
         @NotNull(message = "orderIndex is required") @Positive(message = "orderIndex must be positive")
         Integer orderIndex,
 
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
+        @McpToolParam(required = false)
         List<@NotNull(message = "set must not be null") @Valid ExerciseSetRequest> sets) {}

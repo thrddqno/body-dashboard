@@ -57,16 +57,14 @@ const dashboard = {
 } as unknown as Dashboard
 
 it('renders the training week from the dashboard snapshot with a single plan request', async () => {
-  const plan = vi
-    .spyOn(api, 'plan')
-    .mockResolvedValue({
-      workoutType: 'REST',
-      title: 'Rest day',
-      exercises: [],
-      warmup: [],
-      guardrails: [],
-      optional: [],
-    } as unknown as TrainingPlan)
+  const plan = vi.spyOn(api, 'plan').mockResolvedValue({
+    workoutType: 'REST',
+    title: 'Rest day',
+    exercises: [],
+    warmup: [],
+    guardrails: [],
+    optional: [],
+  } as unknown as TrainingPlan)
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   cache.setQueryData(queries.dashboard().queryKey, dashboard)
   cache.setQueryData(queries.weekly().queryKey, {

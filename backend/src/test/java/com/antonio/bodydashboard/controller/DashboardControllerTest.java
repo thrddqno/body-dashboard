@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class DashboardControllerTests {
+class DashboardControllerTest {
 
     private static final LocalDate FIXED_TODAY = LocalDate.of(2026, 8, 30);
     private static final ZoneId TEST_ZONE = ZoneId.systemDefault();

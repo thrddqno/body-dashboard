@@ -1,10 +1,23 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.*;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.BUSY;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.DISABLED;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.INVALID_SETTINGS;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Check;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Stored;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
 
+import com.antonio.bodydashboard.config.AiInterpretationConfig;
 import com.antonio.bodydashboard.config.AiInterpretationProperties;
-import com.antonio.bodydashboard.service.ai.*;
+import com.antonio.bodydashboard.exception.AiProviderException;
+import com.antonio.bodydashboard.service.ai.AiInterpretationProvider;
+import com.antonio.bodydashboard.service.ai.AnalysisContext;
+import com.antonio.bodydashboard.service.ai.AnalysisResult;
+import com.antonio.bodydashboard.service.ai.DashboardAiInterpretation;
+import com.antonio.bodydashboard.service.ai.DashboardAnalysisContext;
+import com.antonio.bodydashboard.service.ai.NoopAiInterpretationProvider;
+import com.antonio.bodydashboard.service.ai.OpenAiCompatibleAiInterpretationProvider;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -47,12 +60,16 @@ public class RoutingAiProvider implements AiInterpretationProvider {
     public Check test(Update update) {
         Stored draft = settings.draft(update);
         return exclusive(() -> {
-            if (draft.config().provider() == Provider.NONE) return new Check("NONE", "DISABLED", DISABLED.message);
+            if (draft.config().provider() == Provider.NONE) {
+                return new Check("NONE", "DISABLED", DISABLED.message);
+            }
             try {
                 if (draft.config().provider() == Provider.OPENAI_COMPATIBLE) {
                     // Synthetic context only; no repository reads or saved analysis.
                     api(draft).interpretDashboard(new DashboardAnalysisContext(null, null, null, null, List.of()));
-                } else cli.test(draft.config());
+                } else {
+                    cli.test(draft.config());
+                }
                 return new Check(
                         draft.config().provider().name(),
                         "READY",
@@ -60,7 +77,7 @@ public class RoutingAiProvider implements AiInterpretationProvider {
             } catch (ConnectorException exception) {
                 return new Check(
                         draft.config().provider().name(), exception.code().name(), exception.getMessage());
-            } catch (com.antonio.bodydashboard.exception.AiProviderException exception) {
+            } catch (AiProviderException exception) {
                 return new Check(
                         draft.config().provider().name(),
                         exception.getReason().name(),
@@ -70,7 +87,9 @@ public class RoutingAiProvider implements AiInterpretationProvider {
     }
 
     private <T> T exclusive(Supplier<T> action) {
-        if (!generation.tryAcquire()) throw new ConnectorException(BUSY);
+        if (!generation.tryAcquire()) {
+            throw new ConnectorException(BUSY);
+        }
         try {
             return action.get();
         } finally {
@@ -91,7 +110,6 @@ public class RoutingAiProvider implements AiInterpretationProvider {
         } catch (IllegalStateException exception) {
             throw new ConnectorException(INVALID_SETTINGS);
         }
-        return com.antonio.bodydashboard.config.AiInterpretationConfig.openAiCompatibleAiInterpretationProvider(
-                properties, mapper);
+        return AiInterpretationConfig.openAiCompatibleAiInterpretationProvider(properties, mapper);
     }
 }

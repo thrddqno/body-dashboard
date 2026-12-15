@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class AnalyticsControllerTests {
+class AnalyticsControllerTest {
 
     @Autowired
     private MockMvc mockMvc;

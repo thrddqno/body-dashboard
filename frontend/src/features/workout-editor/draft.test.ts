@@ -17,11 +17,11 @@ it('seeds an empty edit with temporary planned exercises and saves only entered 
   const draft = initialExercises(plan, emptyWorkout)
   expect(draft.map((exercise) => exercise.name)).toEqual(['Incline Dumbbell Press', 'Cable Curl'])
   expect(draft.every((exercise) => exercise.seeded && exercise.sets.length === 1)).toBe(true)
-  draft[0].name = 'Renamed suggestion'
+  draft[0]!.name = 'Renamed suggestion'
   expect(workoutPayload({ ...base, exercises: draft }).body.exercises).toEqual([])
-  draft[1].sets[0].load = '15'
+  draft[1]!.sets[0]!.load = '15'
   expect(Object.keys(workoutPayload({ ...base, exercises: draft }).errors)).toHaveLength(1)
-  draft[1].sets[0].reps = '10'
+  draft[1]!.sets[0]!.reps = '10'
   const result = workoutPayload({ ...base, exercises: draft })
   expect(result.errors).toEqual({})
   expect(result.body.exercises.map((exercise) => exercise.exerciseName)).toEqual(['Cable Curl'])
@@ -42,7 +42,7 @@ it('preserves recorded exercises and sets, appending missing plan rows without n
     'Custom lift',
     'INCLINE-dumbbell press',
   ])
-  expect(result.body.exercises[1].sets[0]).toMatchObject({ weightKg: 20, reps: 8, rir: 2, warmup: false })
+  expect(result.body.exercises[1]!.sets[0]!).toMatchObject({ weightKg: 20, reps: 8, rir: 2, warmup: false })
   expect(workout.exercises).toHaveLength(2)
 })
 
@@ -58,7 +58,7 @@ it('copies load, reps, RIR and set type into a new independent row', () => {
   const exercise = { ...newExercise('Bodyweight row'), sets: [original, copied] }
   const { errors, body } = workoutPayload({ ...base, exercises: [exercise] })
   expect(errors).toEqual({})
-  expect(body.exercises[0].sets).toEqual([
+  expect(body.exercises[0]!.sets).toEqual([
     { setNumber: 1, weightKg: 0, reps: 10, rir: 0, warmup: true },
     { setNumber: 2, weightKg: 0, reps: 10, rir: 0, warmup: true },
   ])
@@ -75,8 +75,8 @@ it('logs a rest day without exercises and leaves the training draft available', 
 it('skips untouched scheduled rows and reports a partially entered set', () => {
   const blank = newExercise('Unlogged plan item', true)
   const entered = newExercise('Press', true)
-  entered.sets[0].load = '20'
+  entered.sets[0]!.load = '20'
   const { body, errors } = workoutPayload({ ...base, exercises: [blank, entered] })
   expect(body.exercises.map((exercise) => exercise.exerciseName)).toEqual(['Press'])
-  expect(errors[`reps-${entered.sets[0].key}`]).toBe('Enter a value.')
+  expect(errors[`reps-${entered.sets[0]!.key}`]).toBe('Enter a value.')
 })

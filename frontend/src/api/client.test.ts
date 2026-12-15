@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from './client'
 
 function mockedResponse(status: number, body: unknown) {
-  const fetch = vi.fn().mockImplementation(async () => Response.json(body, { status }))
+  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json(body, { status }))
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
@@ -33,9 +33,9 @@ describe('Body Dashboard API', () => {
     const fetch = mockedResponse(200, { summary: 'Saved' })
     await api.generateAnalysis()
     const [, request] = fetch.mock.lastCall!
-    expect(request.method).toBe('POST')
-    expect(request.body).toBe('{}')
-    expect(request.headers.get('Content-Type')).toBe('application/json')
+    expect(request?.method).toBe('POST')
+    expect(request?.body).toBe('{}')
+    expect(new Headers(request?.headers).get('Content-Type')).toBe('application/json')
   })
 
   it('treats 404 as absent only on lookups with an expected empty state', async () => {

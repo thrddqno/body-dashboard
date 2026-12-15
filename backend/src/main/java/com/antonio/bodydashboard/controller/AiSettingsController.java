@@ -1,13 +1,23 @@
 package com.antonio.bodydashboard.controller;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Check;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Update;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.View;
 
-import com.antonio.bodydashboard.service.ai.connector.*;
+import com.antonio.bodydashboard.service.ai.connector.CliAiProvider;
+import com.antonio.bodydashboard.service.ai.connector.ConnectorSettingsService;
+import com.antonio.bodydashboard.service.ai.connector.RoutingAiProvider;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/settings/ai")

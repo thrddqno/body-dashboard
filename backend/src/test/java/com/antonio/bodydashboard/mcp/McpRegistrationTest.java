@@ -19,7 +19,7 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest(
         properties = {"spring.ai.mcp.server.enabled=true", "spring.ai.mcp.server.annotation-scanner.enabled=true"})
 @ActiveProfiles("test")
-class McpRegistrationTests {
+class McpRegistrationTest {
 
     @Autowired
     private McpSyncServer mcpServer;

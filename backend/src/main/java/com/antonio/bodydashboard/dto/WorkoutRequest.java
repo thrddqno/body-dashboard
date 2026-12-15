@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.ai.mcp.annotation.McpToolParam;
 
 public record WorkoutRequest(
         @NotNull(message = "date is required") LocalDate date,
@@ -17,9 +18,8 @@ public record WorkoutRequest(
 
         @NotNull(message = "status is required") WorkoutStatus status,
 
-        @Size(max = 4000, message = "notes must be at most 4000 characters")
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
+        @Size(max = 4000, message = "notes must be at most 4000 characters") @McpToolParam(required = false)
         String notes,
 
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
+        @McpToolParam(required = false)
         List<@NotNull(message = "exercise must not be null") @Valid WorkoutExerciseRequest> exercises) {}

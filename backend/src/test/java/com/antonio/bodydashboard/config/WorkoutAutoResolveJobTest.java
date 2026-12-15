@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.config;
 
+import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mock;
@@ -10,7 +11,9 @@ import static org.mockito.Mockito.when;
 
 import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
 import com.antonio.bodydashboard.service.WorkoutAutoResolveService.ResolutionResult;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.scheduling.support.SimpleTriggerContext;
@@ -39,10 +43,9 @@ class WorkoutAutoResolveJobTest {
             var tasks = context.getBean(ScheduledTaskHolder.class).getScheduledTasks();
             assertThat(tasks).hasSize(1);
             var task = tasks.iterator().next().getTask();
-            var cronTask = (org.springframework.scheduling.config.CronTask) task;
+            var cronTask = (CronTask) task;
             var trigger = (CronTrigger) cronTask.getTrigger();
-            var clock =
-                    java.time.Clock.fixed(java.time.Instant.parse("2026-12-14T15:59:59Z"), java.time.ZoneOffset.UTC);
+            var clock = Clock.fixed(Instant.parse("2026-12-14T15:59:59Z"), UTC);
             assertThat(trigger.nextExecution(new SimpleTriggerContext(clock)))
                     .isEqualTo(ZonedDateTime.of(2026, 12, 15, 0, 0, 0, 0, ZoneId.of("Asia/Manila"))
                             .toInstant());

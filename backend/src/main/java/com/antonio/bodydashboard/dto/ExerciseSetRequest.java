@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
+import org.springframework.ai.mcp.annotation.McpToolParam;
 
 public record ExerciseSetRequest(
         @NotNull(message = "setNumber is required") @Positive(message = "setNumber must be positive")
@@ -25,8 +26,7 @@ public record ExerciseSetRequest(
 
         @Min(value = 0, message = "rir must be greater than or equal to 0")
         @Max(value = 10, message = "rir must be less than or equal to 10")
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
+        @McpToolParam(required = false)
         Integer rir,
 
-        @org.springframework.ai.mcp.annotation.McpToolParam(required = false)
-        Boolean warmup) {}
+        @McpToolParam(required = false) Boolean warmup) {}

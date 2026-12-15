@@ -1,16 +1,28 @@
 package com.antonio.bodydashboard.mcp;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.antonio.bodydashboard.dto.*;
+import com.antonio.bodydashboard.dto.BodyMetricRequest;
+import com.antonio.bodydashboard.dto.DailyLogRequest;
+import com.antonio.bodydashboard.dto.ExerciseSetRequest;
+import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
+import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.dto.WorkoutStatusUpdateRequest;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import io.modelcontextprotocol.server.McpSyncServer;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,8 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
         properties = {"spring.ai.mcp.server.enabled=true", "spring.ai.mcp.server.annotation-scanner.enabled=true"})
 @ActiveProfiles("test")
 @Transactional
-class RecordMcpToolsTests {
-    @org.springframework.boot.test.web.server.LocalServerPort
+class RecordMcpToolsTest {
+    @LocalServerPort
     int port;
 
     @Autowired
@@ -115,16 +127,16 @@ class RecordMcpToolsTests {
 
     @Test
     void acceptsWritesAndReportsValidationErrorsOverMcpTransport() throws Exception {
-        var client = java.net.http.HttpClient.newHttpClient();
+        var client = HttpClient.newHttpClient();
         var init = client.send(
-                java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/mcp"))
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
                         .header("Content-Type", "application/json")
                         .header("Accept", "application/json, text/event-stream")
-                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString("""
+                        .POST(BodyPublishers.ofString("""
                 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"write-test","version":"1"}}}
                 """))
                         .build(),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
+                BodyHandlers.ofString());
         assertThat(init.statusCode()).isEqualTo(200);
         String session = init.headers().firstValue("mcp-session-id").orElseThrow();
         try {
@@ -137,24 +149,24 @@ class RecordMcpToolsTests {
                 """)).contains("isError", "steps");
         } finally {
             client.send(
-                    java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/mcp"))
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
                             .header("mcp-session-id", session)
                             .DELETE()
                             .build(),
-                    java.net.http.HttpResponse.BodyHandlers.discarding());
+                    BodyHandlers.discarding());
         }
     }
 
-    private String call(java.net.http.HttpClient client, String session, String body) throws Exception {
+    private String call(HttpClient client, String session, String body) throws Exception {
         var response = client.send(
-                java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/mcp"))
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
                         .header("Content-Type", "application/json")
                         .header("Accept", "application/json, text/event-stream")
                         .header("mcp-session-id", session)
                         .header("MCP-Protocol-Version", "2025-03-26")
-                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body))
+                        .POST(BodyPublishers.ofString(body))
                         .build(),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
+                BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         return response.body();
     }

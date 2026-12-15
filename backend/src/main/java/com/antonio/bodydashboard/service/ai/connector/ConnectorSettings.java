@@ -1,7 +1,10 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public final class ConnectorSettings {
     private ConnectorSettings() {}

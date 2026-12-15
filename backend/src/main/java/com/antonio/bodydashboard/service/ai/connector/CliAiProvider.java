@@ -1,14 +1,30 @@
 package com.antonio.bodydashboard.service.ai.connector;
 
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.*;
-import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.*;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.CONFIGURATION;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.FAILED;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.INVALID_RESPONSE;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorException.Code.SIGN_IN_REQUIRED;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Check;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Options;
+import static com.antonio.bodydashboard.service.ai.connector.ConnectorSettings.Provider;
 
-import com.antonio.bodydashboard.service.ai.*;
+import com.antonio.bodydashboard.service.ai.AiPrompts;
+import com.antonio.bodydashboard.service.ai.AnalysisContext;
+import com.antonio.bodydashboard.service.ai.AnalysisResult;
+import com.antonio.bodydashboard.service.ai.DashboardAiInterpretation;
+import com.antonio.bodydashboard.service.ai.DashboardAnalysisContext;
 import java.io.IOException;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -40,10 +56,12 @@ public class CliAiProvider {
                     : List.of(claudeExecutable, "auth", "status");
             var result = runner.run(args, "", directory, Duration.ofSeconds(10));
             boolean signedIn;
-            if (provider == Provider.CODEX) signedIn = result.exitCode() == 0;
-            else
+            if (provider == Provider.CODEX) {
+                signedIn = result.exitCode() == 0;
+            } else {
                 signedIn = result.exitCode() == 0
                         && mapper.readTree(result.stdout()).path("loggedIn").asBoolean(false);
+            }
             return new Check(
                     provider.name(),
                     signedIn ? "READY" : "SIGN_IN_REQUIRED",
@@ -82,7 +100,9 @@ public class CliAiProvider {
                 "{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"ok\"]}},\"required\":[\"status\"],\"additionalProperties\":false}";
         JsonNode result = invoke(
                 config, "Connection test only. Return {\"status\":\"ok\"}. Do not use tools or access files.", schema);
-        if (!"ok".equals(result.path("status").asString())) throw new ConnectorException(INVALID_RESPONSE);
+        if (!"ok".equals(result.path("status").asString())) {
+            throw new ConnectorException(INVALID_RESPONSE);
+        }
     }
 
     private JsonNode invoke(Options config, String prompt, String schema) {
@@ -143,20 +163,31 @@ public class CliAiProvider {
             }
             String model =
                     codex ? config.codexModel().trim() : config.claudeModel().trim();
-            if (!model.isBlank()) args.addAll(List.of("--model", model));
-            if (codex) args.add("-");
+            if (!model.isBlank()) {
+                args.addAll(List.of("--model", model));
+            }
+            if (codex) {
+                args.add("-");
+            }
             var result = runner.run(args, prompt, directory, Duration.ofSeconds(config.cliTimeoutSeconds()));
-            if (result.exitCode() != 0) throw new ConnectorException(classifyFailure(result));
+            if (result.exitCode() != 0) {
+                throw new ConnectorException(classifyFailure(result));
+            }
             if (codex) {
                 if (!Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS)
-                        || Files.size(output) > CliProcessRunner.MAX_OUTPUT_BYTES)
+                        || Files.size(output) > CliProcessRunner.MAX_OUTPUT_BYTES) {
                     throw new ConnectorException(INVALID_RESPONSE);
+                }
                 return mapper.readTree(Files.readString(output));
             }
             JsonNode envelope = mapper.readTree(result.stdout());
-            if (envelope.path("is_error").asBoolean(false)) throw new ConnectorException(classifyFailure(result));
+            if (envelope.path("is_error").asBoolean(false)) {
+                throw new ConnectorException(classifyFailure(result));
+            }
             JsonNode structured = envelope.path("structured_output");
-            if (!structured.isObject()) throw new ConnectorException(INVALID_RESPONSE);
+            if (!structured.isObject()) {
+                throw new ConnectorException(INVALID_RESPONSE);
+            }
             return structured;
         } catch (ConnectorException exception) {
             throw exception;
@@ -173,7 +204,9 @@ public class CliAiProvider {
                 || combined.contains("not signed in")
                 || combined.contains("please log in")
                 || combined.contains("please run /login")
-                || combined.contains("authentication required")) return SIGN_IN_REQUIRED;
+                || combined.contains("authentication required")) {
+            return SIGN_IN_REQUIRED;
+        }
         return FAILED;
     }
 
@@ -189,13 +222,16 @@ public class CliAiProvider {
     }
 
     private String text(JsonNode node) {
-        if (!node.isString() || node.asString().isBlank() || node.asString().length() > 20000)
+        if (!node.isString() || node.asString().isBlank() || node.asString().length() > 20000) {
             throw new ConnectorException(INVALID_RESPONSE);
+        }
         return node.asString();
     }
 
     private List<String> strings(JsonNode node) {
-        if (!node.isArray() || node.size() > 50) throw new ConnectorException(INVALID_RESPONSE);
+        if (!node.isArray() || node.size() > 50) {
+            throw new ConnectorException(INVALID_RESPONSE);
+        }
         List<String> result = new ArrayList<>();
         node.forEach(value -> result.add(text(value)));
         return List.copyOf(result);
@@ -204,8 +240,9 @@ public class CliAiProvider {
     private String analysisSchema() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("summary", Map.of("type", "string"));
-        for (String field : List.of("interpretation", "strengths", "concerns", "recommendations"))
+        for (String field : List.of("interpretation", "strengths", "concerns", "recommendations")) {
             properties.put(field, Map.of("type", "array", "items", Map.of("type", "string")));
+        }
         return mapper.writeValueAsString(Map.of(
                 "type",
                 "object",
@@ -227,7 +264,9 @@ public class CliAiProvider {
 
     private void cleanup(Path directory) {
         try (var paths = Files.walk(directory)) {
-            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
         } catch (IOException ignored) {
         }
     }
