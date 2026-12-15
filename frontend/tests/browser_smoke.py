@@ -62,7 +62,7 @@ ANALYSIS = {
     "strengths": ["The previous upper-body session included working sets."],
     "concerns": [],
     "recommendations": ["Repeat the current press load for the next session."],
-    "dataGaps": [{"code": "STEPS", "message": "One day has no recorded step count."}],
+    "dataGaps": [{"code": "AVERAGE_STEPS_UNAVAILABLE", "message": "One day has no recorded step count."}],
     "freshness": {"previousWeek": False, "updatedSinceGenerated": False},
     "generatedAt": STAMP,
 }

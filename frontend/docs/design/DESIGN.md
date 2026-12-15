@@ -27,13 +27,13 @@ Always label statuses in text. The focus ring uses copper and a 3px offset. Neut
 
 Use the system sans stack for controls, tables, and body text. Georgia is reserved for page titles, the main training title and headline body values. Text inherits tabular numerals. Page titles are 40–66px on desktop, 37–49px on mobile. Panel headings use 16px, prose 15px, controls and table text 13–15px, and secondary labels 11–12px. Limit prose to 70 characters per line and allow wrapping on names and notes.
 
-Space items on a 4px base with 8px, 12px, 16px, 20px, 24px and 36px steps. Use 12px panel radii, 7px control radii and 20px desktop grid gaps. Mobile grids use 14px gaps. Layout has no decorative motion. Disable movement in overlays and notifications for reduced-motion preferences.
+Space items on a 4px base with 8px, 12px, 16px, 20px, 24px and 36px steps. Use 12px panel radii, 7px control radii and 20px desktop grid gaps. Mobile grids use 12px or 16px gaps. Layout has no decorative motion. Disable movement in overlays and notifications for reduced-motion preferences.
 
 ## Layout and navigation
 
-The desktop sidebar takes 208px at 1280px and 1440px and collapses to 72px. It keeps all five destinations visible while preserving the full vertical space for charts, tables and workout entry. Its collapsed mode makes room for wider tables. Quick actions opens from the sidebar or Ctrl/Cmd+K and takes users to destinations or today’s workout editor. Page headers start with context, followed by one title, an optional date or description and one main action. Today puts its primary action inside the date-specific training panel.
+The desktop sidebar takes 208px at 1280px and 1440px and collapses to 72px. It keeps all six destinations (Today, Workouts, Measurements, Daily log, AI analysis, Settings) visible while preserving the full vertical space for charts, tables and workout entry. Its collapsed mode makes room for wider tables. Quick actions opens from the sidebar or Ctrl/Cmd+K and takes users to destinations or today’s workout editor. Page headers start with context, followed by one title, an optional date or description and one main action. Today puts its primary action inside the date-specific training panel.
 
-The Today view uses a wide training column alongside a check-in and goals rail. Recent sessions and the latest AI observation sit side by side within the training column. Workout entry keeps the exercise list beside its set table. The daily log uses three columns for the three field groups. Measurements stack the chart and history below the three latest-value tiles.
+The Today view uses a wide training column alongside a check-in and goals rail. Recent sessions sit below the trends in the training column; Next up leads the check-in rail. Workout entry keeps the exercise list beside its set table. The daily log uses three columns for the three field groups. Measurements stack the chart and history below the three latest-value tiles.
 
 At 767px and below, the shell uses fixed bottom tabs and a small header with the theme control. Panels stack, and Today moves its daily check-in near the session. The exercise picker compacts into a labeled select, and the workout save bar sticks above the tab bar. Tables constrain overflow to their own scroll container. Dialogs restore focus to their trigger and the phone sheet sits above the tab bar.
 
@@ -122,8 +122,8 @@ resolved during pagination and hide smaller footer text in the current renderer.
 The downloaded guide now follows the supplied todays-session-upper-b-guide.pdf:
 a full copper cover band, large title, numbered order rows with right-aligned
 set prescriptions, muscle pills, set badges, paired START/END photos, and marked
-instruction lists. The export palette follows this reference independently of
-the app theme. Guidance text and photos were extracted from the user-supplied
+instruction lists. The export layout follows this reference. Its fixed light palette comes from
+`utils/palette.ts` and matches the journal light tokens, independent of the active app theme. Guidance text and photos were extracted from the user-supplied
 reference. Its photo attribution is free-exercise-db, public domain, Unlicense.
 
 Guidance entries may include image, endImage and photoLabel. The paired assets
@@ -150,8 +150,7 @@ records or planned prescriptions. New names require an explicit photo mapping.
 
 ## MCP connection page
 
-The MCP destination follows AI analysis in desktop navigation and mobile tabs.
-Its route is /integrations/mcp. The existing MCP transport is proxied at /mcp
+MCP connection setup is the second Settings tab. Its route is /settings/mcp. The existing MCP transport is proxied at /mcp
 during development and Docker hosting.
 
 The page performs a temporary SDK initialization and tools/list discovery, then
@@ -179,17 +178,16 @@ the local ignored .env for this installation. Existing read-tool and REST contra
 
 Next up replaces Latest AI observation. It leads the desktop right rail and follows
 the session on mobile. AI recommendations are numbered and separate from neutral
-recorded-gap actions. Buttons derive only from recognized backend gap messages;
+recorded-gap actions. Buttons derive only from recognized backend gap codes;
 unknown gaps stay text. Recommendations and gaps have no API relationship.
 The summary clamps to two lines. States include skeleton, no-analysis generation,
 request retry, previous-week label and confirmed record-timestamp updates with
-Regenerate. Readiness and complete snapshot freshness metadata are unavailable.
+Regenerate. Freshness comes from the backend and is recomputed when the saved analysis is read.
 
 ### Today data honesty
 
-Past planned training displays Missed, today displays Today, future plans display
-Planned, and rest displays Rest. These presentation labels never change records.
-Sleep and steps show Days logged unavailable because analytics has no sample counts.
+The backend dashboard snapshot supplies day status: Done, Missed, Today, Planned, Rest or No plan. The week strip displays those values without changing workout records.
+Sleep and steps show the backend sample counts as n/7 days logged.
 Analysis facts remain labeled as a saved snapshot, not current measurements.
 
 ### React PDF guide v2
@@ -216,8 +214,7 @@ Use one surface with a copper left border. Header and compact timestamp/freshnes
 metadata precede DO NEXT (Recorded) and AI ADVICE (AI), separated by thin dividers.
 Recorded gaps have short explicit labels and outlined links only where the existing
 backend-gap mapping supports one. Unknown gaps retain API text. No scheduled-session
-shortcut, summary or metadata paragraph is duplicated here. Missing freshness
-metadata is explained through an accessible info tooltip. No recorded gaps means
+shortcut, summary or metadata paragraph is duplicated here. Recorded gaps have an accessible tooltip explaining that they describe a saved analysis snapshot. No recorded gaps means
 only that the saved analysis lists none, not that all current records are complete.
 Rows use 12px vertical padding; groups use 16px spacing. Advice uses 13px text,
 two visible lines without ellipses, with full text available through focus/tooltip.
@@ -232,3 +229,21 @@ artifacts/next-up-compact. API fixtures never write stored records.
 ## Next up advice
 
 The Next up card keeps recorded gaps and AI advice in separate feature components. Recorded gap labels stay compact with the original fact available on focus. AI advice displays every saved recommendation in full, without a height limit or tooltip-only continuation. It shares the analysis page's restricted Markdown renderer, so emphasis and lists work without enabling embedded HTML, images, or links. The list supplies its own numbering and removes redundant generated list prefixes from display only. Saved analysis text stays unchanged.
+
+## Token conventions and responsive rules
+
+Fixed text sizes use `--fs-label-sm` (11), `--fs-label` (12), `--fs-small` (13),
+`--fs-control` (14), `--fs-body` (15), and `--fs-heading` (16). Title tokens cover
+20, 24, 36, 40, 48 and 64px; responsive display titles retain their documented clamp ranges.
+Weights use `--fw-regular` (400), `--fw-medium` (500), `--fw-semibold` (600), and
+`--fw-bold` (700). Rounded boxes use `--radius` or `--control-radius`; circular
+status dots and spinners retain 50% geometry.
+
+The main layout changes at 767px. The 768px desktop rules keep workout actions sticky.
+At 1080px the desktop dashboard tightens its columns; at 900px secondary grids stack;
+at 400px session actions stack. Mobile overrides are grouped after base styles.
+Compact buttons use `button-sm`, with the same 44px mobile minimum as other buttons.
+Interactive week days and exercise rows use `--control-line`.
+
+The PDF uses the light palette from `utils/palette.ts`: canvas for paper, ink for
+text, accent for copper headings, accent-soft for badges, and on-accent on filled bands.

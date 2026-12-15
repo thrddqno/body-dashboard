@@ -12,7 +12,7 @@ export function NextUp() {
   const generation = useGenerateAnalysis()
   const result = analysis.data
   const generate = (
-    <Button disabled={generation.isPending} onClick={generation.generate}>
+    <Button className="button-sm" disabled={generation.isPending} onClick={generation.generate}>
       {generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
     </Button>
   )
@@ -34,7 +34,7 @@ export function NextUp() {
             {result.freshness.updatedSinceGenerated && (
               <span className="next-up-update">
                 Updated since ·{' '}
-                <Button disabled={generation.isPending} onClick={generation.generate}>
+                <Button className="button-sm" disabled={generation.isPending} onClick={generation.generate}>
                   {generation.isPending ? 'Generating…' : 'Regenerate'}
                 </Button>
               </span>

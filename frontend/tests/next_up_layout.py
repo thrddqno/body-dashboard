@@ -12,9 +12,11 @@ BASE = 'http://127.0.0.1:4185'
 fixture.BASE = BASE
 out = Path(__file__).resolve().parents[2] / 'artifacts/next-up-full-advice'
 out.mkdir(parents=True, exist_ok=True)
-gaps = ['Seven-day weight change is unavailable because an exact comparison date is missing.',
-        'Average sleep is unavailable for the current seven-day recovery window.',
-        'An unfamiliar recorded gap with enough text to span more than two lines on a phone. Keep the original text available without inventing a route.']
+gaps = [
+    {"code": "SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE", "message": "Seven-day weight change is unavailable because an exact comparison date is missing."},
+    {"code": "AVERAGE_SLEEP_UNAVAILABLE", "message": "Average sleep is unavailable for the current seven-day recovery window."},
+    {"code": "UNKNOWN", "message": "An unfamiliar recorded gap with enough text to span more than two lines on a phone. Keep the original text available without inventing a route."},
+]
 server = subprocess.Popen(['npm', 'run', 'preview', '--', '--host', '127.0.0.1', '--port', '4185', '--strictPort'],
                           cwd=Path(__file__).resolve().parents[1], stdout=subprocess.DEVNULL, start_new_session=True)
 try:
@@ -35,6 +37,7 @@ try:
                         fixture.install_mock(context, mock)
                         context.route('**/api/ai-analysis/weekly/latest', lambda route: route.fulfill(json=dict(
                             fixture.ANALYSIS, generatedAt='2026-12-09T00:00:00Z', dataGaps=gaps[:count],
+                            freshness={'previousWeek': True, 'updatedSinceGenerated': True},
                             recommendations=[f'**{i + 1}. Keep the next session steady.** Prioritize a full night of sleep before increasing load. This long recommendation stays readable in full. Tail of recommendation {i + 1}.' for i in range(5)] if advice else [])))
                         page = context.new_page()
                         page.goto(BASE, wait_until='networkidle')

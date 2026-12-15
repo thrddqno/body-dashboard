@@ -75,7 +75,7 @@ export default function TrendChart({
                   contentStyle={{
                     background: 'var(--surface-raised)',
                     border: '1px solid var(--control-line)',
-                    borderRadius: 8,
+                    borderRadius: 7,
                   }}
                   labelStyle={{ color: 'var(--ink)' }}
                   itemStyle={{ color: 'var(--muted)' }}

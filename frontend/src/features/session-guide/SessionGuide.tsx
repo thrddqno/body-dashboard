@@ -1,3 +1,4 @@
+import { lightPalette } from '../../utils/palette'
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import { dateLabel, fullDate } from '../../utils/format'
 import type { guideModel } from './model'
@@ -10,13 +11,13 @@ export interface GuideAssets {
 }
 
 const colors = {
-  paper: '#f7f4ec',
-  ink: '#211f1a',
-  copper: '#ae602d',
-  muted: '#655e53',
-  line: '#d8d0c0',
-  badge: '#f4e3d3',
-  white: '#fffaf1',
+  paper: lightPalette.canvas,
+  ink: lightPalette.ink,
+  copper: lightPalette.accent,
+  muted: lightPalette.muted,
+  line: lightPalette.line,
+  badge: lightPalette.accentSoft,
+  white: lightPalette.onAccent,
 }
 const styles = StyleSheet.create({
   page: {
