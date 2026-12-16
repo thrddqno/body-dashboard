@@ -32,8 +32,8 @@ export function DashboardContent({
         <SessionPanel day={day} today={today} plan={plan} />
         {mobile && (
           <>
-            <NextUp />
             <DailyCheckIn data={data} />
+            <NextUp />
           </>
         )}
         <WeekStrip days={data.week} today={today} selection={selection} onSelect={setSelection} />
@@ -47,8 +47,8 @@ export function DashboardContent({
       <aside className="dashboard-rail" aria-label="Check-ins and goals">
         {!mobile && (
           <>
-            <NextUp />
             <DailyCheckIn data={data} />
+            <NextUp />
           </>
         )}
         <WeeklySummary weekly={weekly} />
