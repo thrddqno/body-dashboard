@@ -1773,6 +1773,99 @@ textarea.control {
   gap: 20px;
   margin-top: 20px;
 }
+.connection-panel {
+  padding: 24px;
+}
+.connection-panel > .panel-heading {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.connection-panel h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--fw-semibold);
+}
+.connection-panel p {
+  margin: 8px 0 0;
+  line-height: 1.6;
+  max-width: 65ch;
+}
+.connection-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  flex-wrap: wrap;
+}
+.connection-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: var(--control-radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.connection-status > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.connection-status > .button {
+  margin-left: 60px;
+}
+.connection-section {
+  margin-top: 24px;
+}
+.connection-section + .connection-section {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.connection-panel .settings-fields {
+  margin-top: 16px;
+  gap: 24px;
+  align-items: start;
+}
+.connection-panel .field {
+  gap: 8px;
+}
+.connection-panel .control {
+  min-height: 44px;
+  padding: 12px;
+}
+.connection-panel .settings-command {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 16px;
+  color: var(--ink);
+}
+.connection-panel .settings-command svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.connection-panel .settings-command code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .connection-panel {
+    padding: 20px;
+  }
+  .connection-status {
+    padding: 16px;
+  }
+  .connection-status > div {
+    flex-basis: calc(100% - 60px);
+  }
+  .connection-status > .button {
+    margin-left: 0;
+    width: 100%;
+  }
+}
 .settings-actions,
 .settings-section-heading {
   display: flex;

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FlaskConical, RefreshCw, Save, Unplug } from 'lucide-react'
+import { FlaskConical, KeyRound, RefreshCw, Save, Terminal, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError } from '../api/client'
@@ -101,6 +101,8 @@ function ConnectorForm({ initial }: { initial: Settings }) {
 
         {isCli && (
           <Panel
+            className="connection-panel"
+            subtitle="Use your existing CLI account for AI analysis."
             title={`${config.provider === 'CODEX' ? 'Codex' : 'Claude Code'} connection`}
             action={
               <Badge tone={check?.status === 'READY' ? 'success' : 'amber'}>
@@ -114,122 +116,155 @@ function ConnectorForm({ initial }: { initial: Settings }) {
               </Badge>
             }
           >
-            {statuses.isError ? (
-              <ErrorState error={statuses.error} retry={() => void statuses.refetch()} />
-            ) : (
-              <p className="muted">{check?.message ?? 'Checking installation and sign-in…'}</p>
-            )}
-            <p className="small">To sign in, run this command in a terminal on the backend computer:</p>
-            <pre className="settings-command">
-              <code>{config.provider === 'CODEX' ? 'codex login' : 'claude auth login'}</code>
-            </pre>
-            <Button onClick={() => void statuses.refetch()} disabled={statuses.isFetching || pending}>
-              <RefreshCw size={15} aria-hidden="true" />
-              Check sign-in
-            </Button>
-            <div className="settings-fields">
-              <Field label="Model override" hint="Leave blank to use the CLI default.">
-                {(props) => (
-                  <Input
-                    {...props}
-                    maxLength={150}
-                    value={config.provider === 'CODEX' ? config.codexModel : config.claudeModel}
-                    disabled={pending}
-                    onChange={(event) =>
-                      change(config.provider === 'CODEX' ? 'codexModel' : 'claudeModel', event.target.value)
-                    }
-                  />
+            <div className="connection-status">
+              <span className="connection-icon">
+                <Terminal size={22} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>Account access</h3>
+                {statuses.isError ? (
+                  <ErrorState error={statuses.error} retry={() => void statuses.refetch()} />
+                ) : (
+                  <p className="muted">{check?.message ?? 'Checking installation and sign-in…'}</p>
                 )}
-              </Field>
-              <Field label="Timeout (seconds)" hint="30–300 seconds.">
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="number"
-                    min={30}
-                    max={300}
-                    required
-                    value={config.cliTimeoutSeconds || ''}
-                    disabled={pending}
-                    onChange={(event) => change('cliTimeoutSeconds', Number(event.target.value))}
-                  />
-                )}
-              </Field>
+              </div>
+              <Button onClick={() => void statuses.refetch()} disabled={statuses.isFetching || pending}>
+                <RefreshCw size={15} aria-hidden="true" />
+                Check sign-in
+              </Button>
+            </div>
+            <div className="connection-section">
+              <h3>Terminal sign-in</h3>
+              <p className="muted small">Run this on the backend computer to connect or switch accounts.</p>
+              <pre className="settings-command">
+                <Terminal size={16} aria-hidden="true" />
+                <code>{config.provider === 'CODEX' ? 'codex login' : 'claude auth login'}</code>
+              </pre>
+            </div>
+            <div className="connection-section">
+              <h3>Generation preferences</h3>
+              <p className="muted small">Fine-tune the model and how long analysis can run.</p>
+              <div className="settings-fields">
+                <Field label="Model override" hint="Leave blank to use the CLI default.">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      maxLength={150}
+                      value={config.provider === 'CODEX' ? config.codexModel : config.claudeModel}
+                      disabled={pending}
+                      onChange={(event) =>
+                        change(config.provider === 'CODEX' ? 'codexModel' : 'claudeModel', event.target.value)
+                      }
+                    />
+                  )}
+                </Field>
+                <Field label="Timeout (seconds)" hint="30–300 seconds.">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="number"
+                      min={30}
+                      max={300}
+                      required
+                      value={config.cliTimeoutSeconds || ''}
+                      disabled={pending}
+                      onChange={(event) => change('cliTimeoutSeconds', Number(event.target.value))}
+                    />
+                  )}
+                </Field>
+              </div>
             </div>
           </Panel>
         )}
 
         {config.provider === 'OPENAI_COMPATIBLE' && (
-          <Panel title="API connection" subtitle="Use a service that supports OpenAI chat completions">
-            <div className="settings-fields">
-              <Field
-                label="Base URL"
-                error={fieldErrors['config.apiBaseUrl']}
-                hint="HTTPS endpoint, usually ending in /v1."
-              >
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="url"
-                    required
-                    maxLength={2048}
-                    value={config.apiBaseUrl}
-                    disabled={pending}
-                    onChange={(event) => change('apiBaseUrl', event.target.value)}
-                  />
-                )}
-              </Field>
-              <Field label="Model" error={fieldErrors['config.apiModel']}>
-                {(props) => (
-                  <Input
-                    {...props}
-                    required
-                    maxLength={150}
-                    value={config.apiModel}
-                    disabled={pending}
-                    onChange={(event) => change('apiModel', event.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                label="API key"
-                hint={
-                  clearApiKey
-                    ? 'The saved key will be removed when you save.'
-                    : saved.apiKeyConfigured
-                      ? 'A key is configured. Leave blank to keep it.'
-                      : 'Stored privately on the backend computer.'
-                }
-              >
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="password"
-                    autoComplete="new-password"
-                    maxLength={4096}
-                    value={apiKey}
-                    disabled={pending}
-                    onChange={(event) => {
-                      setApiKey(event.target.value)
-                      setClearApiKey(false)
-                    }}
-                  />
-                )}
-              </Field>
-              <Field label="Timeout (seconds)" hint="1–300 seconds.">
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="number"
-                    min={1}
-                    max={300}
-                    required
-                    value={config.apiTimeoutSeconds || ''}
-                    disabled={pending}
-                    onChange={(event) => change('apiTimeoutSeconds', Number(event.target.value))}
-                  />
-                )}
-              </Field>
+          <Panel
+            className="connection-panel"
+            title="API connection"
+            subtitle="Use a service that supports OpenAI chat completions"
+          >
+            <div className="connection-status">
+              <span className="connection-icon">
+                <KeyRound size={22} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>Provider credentials</h3>
+                <p className="muted small">
+                  Connect your endpoint and model. Your API key is stored privately on the backend.
+                </p>
+              </div>
+            </div>
+            <div className="connection-section">
+              <div className="settings-fields">
+                <Field
+                  label="Base URL"
+                  error={fieldErrors['config.apiBaseUrl']}
+                  hint="HTTPS endpoint, usually ending in /v1."
+                >
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="url"
+                      required
+                      maxLength={2048}
+                      value={config.apiBaseUrl}
+                      disabled={pending}
+                      onChange={(event) => change('apiBaseUrl', event.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label="Model" error={fieldErrors['config.apiModel']}>
+                  {(props) => (
+                    <Input
+                      {...props}
+                      required
+                      maxLength={150}
+                      value={config.apiModel}
+                      disabled={pending}
+                      onChange={(event) => change('apiModel', event.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field
+                  label="API key"
+                  hint={
+                    clearApiKey
+                      ? 'The saved key will be removed when you save.'
+                      : saved.apiKeyConfigured
+                        ? 'A key is configured. Leave blank to keep it.'
+                        : 'Stored privately on the backend computer.'
+                  }
+                >
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="password"
+                      autoComplete="new-password"
+                      maxLength={4096}
+                      value={apiKey}
+                      disabled={pending}
+                      onChange={(event) => {
+                        setApiKey(event.target.value)
+                        setClearApiKey(false)
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field label="Timeout (seconds)" hint="1–300 seconds.">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="number"
+                      min={1}
+                      max={300}
+                      required
+                      value={config.apiTimeoutSeconds || ''}
+                      disabled={pending}
+                      onChange={(event) => change('apiTimeoutSeconds', Number(event.target.value))}
+                    />
+                  )}
+                </Field>
+              </div>
             </div>
             {saved.apiKeyConfigured && (
               <label className="settings-clear-key">
@@ -252,11 +287,23 @@ function ConnectorForm({ initial }: { initial: Settings }) {
         )}
 
         {config.provider === 'NONE' && (
-          <Panel title="AI is disabled">
-            <p className="muted">
-              <Unplug size={16} aria-hidden="true" /> Your records and calculated analytics remain available. Select a
-              connector whenever you want AI analysis.
-            </p>
+          <Panel
+            className="connection-panel"
+            title="AI is disabled"
+            subtitle="Tracking and analytics are always available."
+          >
+            <div className="connection-status">
+              <span className="connection-icon">
+                <Unplug size={22} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>Continue without AI</h3>
+                <p className="muted">
+                  Your records and calculated analytics remain available. Select a connector whenever you want AI
+                  analysis.
+                </p>
+              </div>
+            </div>
             {saved.apiKeyConfigured && (
               <label className="settings-clear-key">
                 <input
