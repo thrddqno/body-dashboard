@@ -60,3 +60,17 @@ docker compose up -d --no-deps --force-recreate frontend
 ```
 
 Rollback uses the same database volume. The settings file remains private on the host for a later switch back. Do not run `docker compose down -v`.
+
+## Docker runtime budgets
+
+Compose sets a CPU and memory ceiling for each container; memory is not reserved in advance:
+
+| Service | CPUs | RAM limit | RAM + swap limit | PID limit |
+| --- | --- | --- | --- | --- |
+| Frontend | 1 | 64 MiB | 128 MiB | 64 |
+| PostgreSQL | 1 | 512 MiB | 1 GiB | 128 |
+| Docker backend fallback | 2 | 1 GiB | 2 GiB | 256 |
+
+The frontend enables Nginx's CPU-quota-aware worker tuning, producing one worker under this budget. The Docker backend defaults to a 64 MiB initial heap, 512 MiB maximum heap, and two active processors through `JAVA_TOOL_OPTIONS`; an explicit environment override takes precedence. These Docker JVM settings do not affect the host Java service used for CLI connectors. Existing Docker log rotation remains enabled.
+
+Database resource ceilings can be applied with `docker update` without restarting PostgreSQL. Applying frontend worker or JVM environment changes requires recreating the affected container with `--no-build --no-deps`, using its existing image. This avoids incorporating unrelated source edits during a runtime-only change. No cache, image, container, or volume cleanup is required.

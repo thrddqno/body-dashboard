@@ -3,7 +3,13 @@ services:
     build:
       context: ./frontend
     container_name: body-dashboard-frontend
+    environment:
+      NGINX_ENTRYPOINT_WORKER_PROCESSES_AUTOTUNE: "1"
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 64m
+    memswap_limit: 128m
+    pids_limit: 64
     depends_on:
       - backend
     ports:
@@ -14,11 +20,16 @@ services:
       context: ./backend
     container_name: body-dashboard-backend
     restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 1g
+    memswap_limit: 2g
+    pids_limit: 256
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       TZ: ${APP_TIMEZONE:-Asia/Manila}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms64m -Xmx512m -XX:ActiveProcessorCount=2 -XX:+ExitOnOutOfMemoryError}
       DB_URL: jdbc:postgresql://postgres:5432/body_dashboard
       DB_USERNAME: body_dashboard
       DB_PASSWORD: body_dashboard
@@ -43,6 +54,10 @@ services:
     image: postgres:16-alpine
     container_name: body-dashboard-postgres
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 512m
+    memswap_limit: 1g
+    pids_limit: 128
     environment:
       POSTGRES_DB: body_dashboard
       POSTGRES_USER: body_dashboard
