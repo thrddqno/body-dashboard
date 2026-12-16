@@ -31,6 +31,10 @@ services:
       AI_INTERPRETATION_BASE_URL: ${AI_INTERPRETATION_BASE_URL:-https://api.openai.com/v1}
       AI_INTERPRETATION_API_KEY: ${AI_INTERPRETATION_API_KEY:-}
       AI_INTERPRETATION_TIMEOUT: ${AI_INTERPRETATION_TIMEOUT:-30s}
+      AI_CONNECTOR_SETTINGS_FILE: /app/data/ai-connectors.json
+
+    volumes:
+      - backend-data:/app/data
 
     ports:
       - "127.0.0.1:8080:8080"
@@ -62,3 +66,4 @@ services:
 
 volumes:
   postgres-data:
+  backend-data:

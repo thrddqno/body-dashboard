@@ -12,6 +12,9 @@ WORKDIR /app
 
 COPY --from=build --chown=10001:10001 /app/target/*.jar app.jar
 
+# Writable, volume-backed directory for runtime settings (named volumes inherit this ownership).
+RUN mkdir -p /app/data && chown 10001:10001 /app/data
+
 EXPOSE 8080
 
 USER 10001:10001
