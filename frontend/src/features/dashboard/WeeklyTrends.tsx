@@ -37,6 +37,7 @@ export function WeeklyTrends({ days, calorieTarget }: { days: DashboardDay[]; ca
             from={from}
             to={to}
             target={metric === 'Calories' ? calorieTarget : undefined}
+            connectNulls
             emptyAction={
               <TextLink to={metric === 'Weight' ? '/measurements' : '/daily-log'}>
                 {metric === 'Weight' ? 'Add measurement' : 'Open daily log'}

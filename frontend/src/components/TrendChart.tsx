@@ -18,6 +18,7 @@ export default function TrendChart({
   to,
   emptyAction,
   target,
+  connectNulls = false,
 }: {
   title: string
   unit: string
@@ -26,6 +27,7 @@ export default function TrendChart({
   to?: string
   emptyAction?: ReactNode
   target?: number
+  connectNulls?: boolean
 }) {
   const id = useId()
   const recorded = points.filter((point) => point.value != null)
@@ -88,7 +90,7 @@ export default function TrendChart({
                   dataKey="value"
                   stroke="var(--accent)"
                   strokeWidth={2}
-                  connectNulls={false}
+                  connectNulls={connectNulls}
                   isAnimationActive={false}
                   dot={{ r: 3, fill: 'var(--surface)', strokeWidth: 2 }}
                   activeDot={{ r: 5 }}
