@@ -40,6 +40,8 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('./pages/DailyLogPage')).DailyLogPage }),
       },
       { path: 'analysis', lazy: async () => ({ Component: (await import('./pages/AnalysisPage')).AnalysisPage }) },
+      { path: 'progress', lazy: async () => ({ Component: (await import('./pages/ProgressPage')).ProgressPage }) },
+      { path: 'more', lazy: async () => ({ Component: (await import('./pages/MorePage')).MorePage }) },
       ...settings,
       { path: '*', element: <NotFound /> },
     ],

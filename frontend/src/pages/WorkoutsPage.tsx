@@ -2,20 +2,26 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import type { WorkoutSummary } from '../api/contracts'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Field, Input, SelectField } from '../components/ui'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
+import { DayMark } from '../features/phone/DayMark'
+import { WorkoutLogger } from '../features/workout-logger/WorkoutLogger'
 import { workoutLogUrl } from '../features/workouts/links'
+import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { legacyWorkoutTypes, workoutTypeOptions } from '../features/workouts/types'
-import { fullDate, isDate, localDate } from '../utils/format'
+import { mobileMedia, useMedia } from '../hooks/useMedia'
+import { fullDate, isDate, localDate, recordDate, workoutType } from '../utils/format'
 
 const pageSizes = [7, 15, 30].map((size) => ({ value: String(size), label: String(size) }))
 const filters = [{ value: 'all', label: 'All statuses' }, ...statusOptions]
 
 function History({ today }: { today: string }) {
+  const mobile = useMedia(mobileMedia)
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(7)
   const [status, setStatus] = useState('all')
@@ -46,7 +52,10 @@ function History({ today }: { today: string }) {
           </Button>
         }
       />
-      <Panel title="Session history" subtitle="Logged volume is unavailable from the workout API.">
+      <Panel
+        title="Session history"
+        subtitle={mobile ? undefined : 'Logged volume is unavailable from the workout API.'}
+      >
         <div className="history-filters">
           <Field label="Workout type">
             {(props) => (
@@ -87,7 +96,11 @@ function History({ today }: { today: string }) {
         ) : result.isError ? (
           <ErrorState error={result.error} retry={() => void result.refetch()} />
         ) : workouts.length ? (
-          <WorkoutTable workouts={workouts} />
+          mobile ? (
+            <WorkoutRows workouts={workouts} />
+          ) : (
+            <WorkoutTable workouts={workouts} />
+          )
         ) : (
           <Empty
             message={filtered ? 'No sessions match these filters.' : 'No workouts recorded yet.'}
@@ -152,9 +165,30 @@ function History({ today }: { today: string }) {
   )
 }
 
+function WorkoutRows({ workouts }: { workouts: WorkoutSummary[] }) {
+  return (
+    <ul className="workout-rows" aria-label="Workout history">
+      {workouts.map(({ id, date, status, workoutType: type }) => (
+        <li key={id}>
+          <Link className="phone-row" to={`/workouts/${id}`}>
+            <DayMark status={isRest(type) ? 'REST' : status === 'COMPLETED' ? 'DONE' : status} />
+            <span>
+              <strong>{workoutType(type)}</strong>
+              <span className="muted small">
+                {recordDate(date)}, {statusOptions.find((option) => option.value === status)?.label.toLowerCase()}
+              </span>
+            </span>
+            <ChevronRight size={20} className="row-end" aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function NewWorkout({ date, type }: { date: string; type?: string }) {
   const plan = useQuery(queries.plan(date, type))
-  const [, setSearch] = useSearchParams()
+  const [search, setSearch] = useSearchParams()
   return (
     <>
       <PageHeader
@@ -178,7 +212,8 @@ function NewWorkout({ date, type }: { date: string; type?: string }) {
               type="date"
               value={date}
               onChange={(event) => {
-                if (isDate(event.target.value)) setSearch({ log: event.target.value }, { replace: true })
+                if (isDate(event.target.value))
+                  setSearch({ log: event.target.value, ...(search.has('form') && { form: '' }) }, { replace: true })
               }}
             />
           )}
@@ -203,9 +238,12 @@ function NewWorkout({ date, type }: { date: string; type?: string }) {
 
 export function WorkoutsPage() {
   const [search] = useSearchParams()
+  const mobile = useMedia(mobileMedia)
   const dashboard = useQuery(queries.dashboard())
   const today = dashboard.data?.today.date ?? localDate()
   const log = search.get('log')
+  if (log && isDate(log) && mobile && !search.has('form'))
+    return <WorkoutLogger key={log} date={log} type={search.get('type') || undefined} />
   if (log && isDate(log)) return <NewWorkout date={log} type={search.get('type') || undefined} />
   return <History today={today} />
 }

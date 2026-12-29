@@ -12,7 +12,7 @@ import { isRest } from '../workouts/rest'
 import { DownloadGuide } from '../session-guide/DownloadGuide'
 
 import { statusLabels, statusTones } from './status'
-function PlanDetails({ plan }: { plan: TrainingPlan }) {
+export function PlanDetails({ plan }: { plan: TrainingPlan }) {
   const extra = [
     ['Warm-up', plan.warmup],
     ['Guardrails', plan.guardrails],

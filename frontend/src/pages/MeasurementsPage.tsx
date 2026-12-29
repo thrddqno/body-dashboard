@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Ruler, Scale, ScanLine } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Measurement, MeasurementInput } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
@@ -28,7 +29,15 @@ const ranges = [
 ]
 const weightLimits = { min: 0.01, max: 9999.99, decimals: 2 }
 
-function MeasurementForm({ today, save }: { today: string; save: ReturnType<typeof useMeasurementSave> }) {
+function MeasurementForm({
+  today,
+  save,
+  mobile,
+}: {
+  today: string
+  save: ReturnType<typeof useMeasurementSave>
+  mobile: boolean
+}) {
   const [values, setValues] = useState({ date: today, weightKg: '', waistCm: '', bodyFatPercentage: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const pending = save.isPending
@@ -77,6 +86,7 @@ function MeasurementForm({ today, save }: { today: string; save: ReturnType<type
           <Input
             {...props}
             inputMode="decimal"
+            autoFocus={mobile}
             required
             value={values.weightKg}
             disabled={pending}
@@ -156,7 +166,14 @@ export function MeasurementsPage() {
   const dashboard = useQuery(queries.dashboard())
   const [metric, setMetric] = useState<(typeof metrics)[number]>('Weight')
   const [range, setRange] = useState('30')
-  const [open, setOpen] = useState(false)
+  // Today and the log button open the form directly.
+  const [search, setSearch] = useSearchParams()
+  const [opened, setOpened] = useState(false)
+  const open = opened || search.has('new')
+  const setOpen = (next: boolean) => {
+    setOpened(next)
+    if (!next && search.has('new')) setSearch({}, { replace: true })
+  }
   const mobile = useMedia(mobileMedia)
   const today = dashboard.data?.today.date ?? localDate()
   const save = useMeasurementSave(() => setOpen(false))
@@ -189,7 +206,7 @@ export function MeasurementsPage() {
               </Button>
             }
           >
-            <MeasurementForm today={today} save={save} />
+            <MeasurementForm today={today} save={save} mobile={mobile} />
           </ModalForm>
         }
       />

@@ -237,3 +237,7 @@ Client configuration field names vary; select HTTP or Streamable HTTP rather tha
 
 Exercise guide photos use [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 under the Unlicense. See frontend/docs/licenses/free-exercise-db.txt.
+
+Phone exercise drawings: [Exercise data by RepDB (repdb.co)](https://repdb.co), cut out and
+recoloured under its free tier terms. They are not covered by this repository's license and may not be
+republished as a dataset. See frontend/docs/licenses/repdb.md.

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import type { WorkoutInput } from '../api/contracts'
 import { ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Field, Input } from '../components/ui'
-import { formatValue, minutesToHours, recordDate, timestamp, workoutType } from '../utils/format'
+import { formatValue, minutesToHours, recordDate, syncTime, timestamp, workoutType } from '../utils/format'
 import { matchSystemBars, Phone, phoneStore, syncNow, type ReminderKind } from './app'
 import type { Attention, Fields } from './store'
 import { readPairingCode } from './sync'
@@ -103,6 +103,18 @@ export function PhoneGate({ theme, children }: { theme: 'light' | 'dark'; childr
       </Panel>
     </>
   )
+}
+
+export function SyncStatus() {
+  const { data } = useQuery(phoneQuery)
+  if (!data) return null
+  const count = data.attention.length
+  if (count)
+    return (
+      <strong className="needs-attention">{count === 1 ? '1 change needs' : `${count} changes need`} attention</strong>
+    )
+  if (data.waiting) return data.waiting === 1 ? '1 change waiting to send' : `${data.waiting} changes waiting to send`
+  return data.lastSync ? `Synced ${syncTime(data.lastSync)}` : 'Not synced yet'
 }
 
 const fieldLabels: Record<string, string> = {

@@ -416,8 +416,9 @@ export class Store {
     if (method === 'GET') return this.read(root!, id, url.searchParams)
 
     if (root === 'workouts' && method === 'POST') {
-      const created = crypto.randomUUID()
-      await this.save('SAVE_WORKOUT', created, workoutFields(body as WorkoutInput), null)
+      const input = body as WorkoutInput & { clientId?: string }
+      const created = input.clientId ?? crypto.randomUUID()
+      await this.save('SAVE_WORKOUT', created, workoutFields(input), null)
       return this.workout(created)
     }
     if (root === 'workouts' && id && sub === 'status') {

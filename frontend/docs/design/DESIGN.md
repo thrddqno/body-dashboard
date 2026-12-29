@@ -35,7 +35,17 @@ The desktop sidebar takes 208px at 1280px and 1440px and collapses to 72px. It k
 
 The Today view uses a wide training column alongside a check-in and goals rail. Recent sessions sit below the trends in the training column; Next up leads the check-in rail. Workout entry keeps the exercise list beside its set table. The daily log uses three columns for the three field groups. Measurements stack the chart and history below the three latest-value tiles.
 
-At 767px and below, the shell uses fixed bottom tabs and a small header with the theme control. Panels stack, and Today moves its daily check-in near the session. The exercise picker compacts into a labeled select, and the workout save bar sticks above the tab bar. Tables constrain overflow to their own scroll container. Dialogs restore focus to their trigger and the phone sheet sits above the tab bar.
+### Phone layout
+
+At 767px and below the layout is its own design, shared by the browser and the Android app. Desktop never uses these rules.
+
+- **Navigation:** five fixed slots, Today, Workouts, Log, Progress and More. Log opens a sheet (`?add` in the address, so Back closes it) for a workout, weight or daily log. Settings, the theme and less common pages live under More. The tabs hide while logging a workout and while the keyboard is open.
+- **Today:** one hero card with the session and a single action, then what is still to log, the week, and the plan.
+- **Logging:** one exercise at a time, filled in from last time, with steppers and one Log set button. Each set is stored on the phone before "Saved on this phone" appears. Finish turns the draft into a record.
+- **Shape and type:** 24px panels, a hero with one tight corner, the `--cookie` shape for finished things, and the serif display font for titles and key numbers. Touch targets are at least 48px.
+- **Motion:** `--spring` moves shape and position only, never color or opacity, and stops with reduced motion.
+- **Exercise figures:** transparent drawings on a copper `--cookie`, on the hero and the logging screen. They are decoration, so exercises without one show nothing. They play four reps and stop. `figures.ts` maps names to files; the source and terms are in `docs/licenses/repdb.md`, and More carries the required credit.
+- **Sheets** cover the tabs and return focus to what opened them. Tables scroll inside their own container.
 
 ## Shared components and forms
 
@@ -242,7 +252,7 @@ status dots and spinners retain 50% geometry.
 The main layout changes at 767px. The 768px desktop rules keep workout actions sticky.
 At 1080px the desktop dashboard tightens its columns; at 900px secondary grids stack;
 at 400px session actions stack. Mobile overrides are grouped after base styles.
-Compact buttons use `button-sm`, with the same 44px mobile minimum as other buttons.
+Compact buttons use `button-sm`, with the same mobile minimum as other buttons.
 Interactive week days and exercise rows use `--control-line`.
 
 The PDF uses the light palette from `utils/palette.ts`: canvas for paper, ink for

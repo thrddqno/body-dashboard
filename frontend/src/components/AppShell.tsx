@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isApp } from '../api/client'
 import { destinations } from '../app/navigation'
+import { PhoneNav } from '../features/phone/PhoneNav'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { Notifications } from './Notifications'
 import { QuickActions } from './QuickActions'
@@ -13,6 +14,7 @@ import { Button, Hint } from './ui'
 const PhoneGate = isApp ? lazy(() => import('../local/PhoneSettings').then((x) => ({ default: x.PhoneGate }))) : null
 
 type Theme = 'light' | 'dark'
+export type ShellContext = { theme: Theme; toggleTheme: () => void }
 
 function readTheme(): Theme | null {
   const value = localStorage.getItem('body-dashboard-theme')
@@ -25,7 +27,9 @@ export function AppShell() {
   const systemDark = useMedia('(prefers-color-scheme: dark)')
   const theme = preference ?? (systemDark ? 'dark' : 'light')
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('body-dashboard-sidebar') === 'collapsed')
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  // Logging a workout uses the whole phone screen.
+  const logging = pathname === '/workouts' && new URLSearchParams(search).has('log')
   const lastPath = useRef(pathname)
   const main = useRef<HTMLElement>(null)
 
@@ -53,6 +57,7 @@ export function AppShell() {
     setCollapsed(!collapsed)
   }
 
+  const context: ShellContext = { theme, toggleTheme }
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   const SidebarIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const switchLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
@@ -65,7 +70,7 @@ export function AppShell() {
 
   return (
     <Tooltip.Provider delayDuration={350}>
-      <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
+      <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''} ${logging ? 'logging' : ''}`}>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
@@ -76,10 +81,9 @@ export function AppShell() {
             </span>
             <span className="brand-name">
               Body
-              <br className="desktop-break" /> Dashboard
+              <br /> Dashboard
             </span>
           </Link>
-          <div className="mobile-theme">{themeButton}</div>
         </header>
         <aside className="sidebar" aria-label="Workspace">
           <nav aria-label="Main navigation">
@@ -120,21 +124,14 @@ export function AppShell() {
           {PhoneGate ? (
             <Suspense>
               <PhoneGate theme={theme}>
-                <Outlet />
+                <Outlet context={context} />
               </PhoneGate>
             </Suspense>
           ) : (
-            <Outlet />
+            <Outlet context={context} />
           )}
         </main>
-        <nav className="mobile-nav" aria-label="Main navigation">
-          {destinations.map(({ to, label, short, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} aria-label={label}>
-              <Icon size={19} aria-hidden="true" />
-              <span>{short}</span>
-            </NavLink>
-          ))}
-        </nav>
+        {mobile && <PhoneNav />}
         <Notifications theme={theme} mobile={mobile} />
       </div>
     </Tooltip.Provider>

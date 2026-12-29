@@ -134,7 +134,8 @@ export const api = {
     ),
   workout: (id: string, signal?: AbortSignal) =>
     optional(apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
-  createWorkout: (body: WorkoutInput) => apiRequest<Workout>('/workouts', { method: 'POST', body }),
+  createWorkout: (body: WorkoutInput & { clientId?: string }) =>
+    apiRequest<Workout>('/workouts', { method: 'POST', body }),
   updateWorkout: (id: string, body: WorkoutInput, base?: Workout) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
   updateStatus: (id: string, status: WorkoutStatus) =>

@@ -1,5 +1,6 @@
 """Chromium smoke test. All /api requests are intercepted with synthetic data."""
 import os
+import re
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
@@ -216,6 +217,15 @@ ROUTES = [
 ]
 
 
+# These look different on a phone.
+PHONE_ROUTES = {
+    "/": ("Today, Thursday", "Upper B"),
+    f"/workouts?log={TODAY}": ("Incline dumbbell press", None),
+}
+PHONE_ONLY = [("/progress", "Progress", "Weight"), ("/more", "More", None),
+              (f"/workouts?log={TODAY}&form", "Log workout", "Exercises")]
+
+
 def check_width(page):
     size = page.evaluate("({ width: innerWidth, scroll: document.documentElement.scrollWidth })")
     assert size["scroll"] <= size["width"], size
@@ -230,16 +240,21 @@ def verify_matrix(browser):
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            for path, title, section in ROUTES:
+            phone = width < 768
+            for path, title, section in ROUTES + (PHONE_ONLY if phone else []):
+                if phone and path in PHONE_ROUTES:
+                    title, section = PHONE_ROUTES[path]
                 page.goto(BASE + path, wait_until="networkidle")
                 expect(page.get_by_role("heading", level=1, name=title, exact=True)).to_be_visible()
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
                 if section:
                     expect(page.get_by_role("heading", name=section, exact=True)).to_be_visible()
                 if path == "/":
-                    expect(page.get_by_role("button", name="Tue 8 Lower A Missed")).to_be_visible()
+                    day = "Tuesday, December 8, 2026, Lower A, Missed" if phone else "Tue 8 Lower A Missed"
+                    expect(page.get_by_role("button", name=day)).to_be_visible()
                     expect(page.get_by_role("link", name="Start workout")).to_be_visible()
-                    expect(page.get_by_text("Latest 72.6 kg", exact=False)).to_be_visible()
+                    latest = "72.6 kg today" if phone else "Latest 72.6 kg"
+                    expect(page.get_by_text(latest, exact=False)).to_be_visible()
                 if path == "/workouts/6":
                     expect(page.get_by_text("Completed workout details are read-only.")).to_be_visible()
                 if path == "/daily-log":
@@ -412,15 +427,37 @@ def verify_workflows(browser):
 
     mobile = browser.new_context(viewport={"width": 360, "height": 760}, is_mobile=True, has_touch=True,
                                  color_scheme="dark", reduced_motion="reduce")
-    install_mock(mobile, MockApi())
+    mock = MockApi()
+    install_mock(mobile, mock)
     page = mobile.new_page()
-    page.goto(f"{BASE}/workouts?log={TODAY}", wait_until="networkidle")
-    tabs = page.locator(".mobile-nav")
-    actions = page.locator(".workout-actions")
-    assert actions.bounding_box()["y"] + actions.bounding_box()["height"] <= tabs.bounding_box()["y"] + 1
-    assert page.get_by_label("Set 1 Load (kg)", exact=True).bounding_box()["height"] >= 44
+    page.goto(BASE, wait_until="networkidle")
+    page.get_by_role("button", name="Log", exact=True).tap()
+    chooser = page.get_by_role("dialog", name="What are you logging?")
+    expect(chooser).to_be_visible()
+    page.go_back()
+    expect(chooser).to_be_hidden()
+    page.get_by_role("button", name="Log", exact=True).tap()
+    chooser.get_by_role("link", name="Workout").tap()
+    expect(page.get_by_label("weight", exact=True)).to_have_value("22.5")
+    for name in ("More weight", "Log set 1", "0"):
+        box = page.get_by_role("button", name=name, exact=True).bounding_box()
+        assert box["width"] >= 48 and box["height"] >= 48, (name, box)
+    page.get_by_role("button", name="More weight").tap()
+    page.get_by_role("button", name="Log set 1").tap()
+    expect(page.get_by_text("Saved on this phone", exact=True)).to_be_visible()
+    page.reload(wait_until="networkidle")
+    expect(page.get_by_role("button", name="Change set 1, 25 × 10")).to_be_visible()
+    page.get_by_role("button", name="Finish").tap()
+    page.get_by_role("button", name="Save workout").tap()
+    page.wait_for_url(re.compile(r"/workouts/\d+$"))
+    expect(page.get_by_role("heading", level=1, name="Upper B")).to_be_visible()
+    [recorded] = mock.writes[-1][2]["exercises"][0]["sets"]
+    assert (recorded["weightKg"], recorded["reps"], recorded["rir"], recorded["warmup"]) == (25, 10, 2, False)
+    page.goto(BASE, wait_until="networkidle")
+    expect(page.get_by_role("link", name="Continue workout")).to_have_count(0)
+
+    page.goto(f"{BASE}/workouts?log={TODAY}&form", wait_until="networkidle")
     page.get_by_role("button", name="Rest day", exact=True).click()
-    expect(page.get_by_role("button", name="Save rest day")).to_be_visible()
     page.get_by_role("button", name="Save rest day").click()
     expect(page.get_by_role("heading", level=1, name="Rest")).to_be_visible()
     page.goto(BASE + "/measurements", wait_until="networkidle")
@@ -428,7 +465,7 @@ def verify_workflows(browser):
     add.tap()
     sheet = page.get_by_role("dialog", name="Add measurement")
     expect(sheet).to_be_visible()
-    assert sheet.bounding_box()["y"] + sheet.bounding_box()["height"] <= tabs.bounding_box()["y"] + 1
+    expect(sheet.get_by_label("Weight (kg)")).to_be_focused()
     page.keyboard.press("Escape")
     expect(sheet).to_be_hidden()
     expect(add).to_be_focused()
@@ -439,7 +476,7 @@ def verify_workflows(browser):
     expect(page.get_by_text("Measurement saved.")).to_be_visible()
     check_width(page)
     mobile.close()
-    print("Mobile workflows: sticky actions, touch targets, rest-day write, sheet Escape, focus restore and mocked save passed")
+    print("Mobile workflows: log chooser, set logging that survives a reload, touch targets, rest-day write, sheet Escape, focus restore and mocked save passed")
 
 
 if __name__ == "__main__":

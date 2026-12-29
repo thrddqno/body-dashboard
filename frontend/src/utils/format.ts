@@ -31,6 +31,12 @@ export const shortTimestamp = (value: string) =>
     minute: '2-digit',
   }).format(new Date(value))
 
+/** The time for today, or the date as well for any other day. */
+export const syncTime = (value: string) =>
+  localDate(new Date(value)) === localDate()
+    ? new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit' }).format(new Date(value))
+    : shortTimestamp(value)
+
 export function localDate(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }

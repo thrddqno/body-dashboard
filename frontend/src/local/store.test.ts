@@ -105,6 +105,14 @@ describe('records on the phone', () => {
     expect((await ops())[0]).toMatchObject({ clientId: created.id, base: null })
   })
 
+  it('saves a finished workout once, even when it is sent twice', async () => {
+    const finished = { ...session, status: 'COMPLETED', clientId: '11111111-1111-4111-8111-111111111111' }
+    await store.handle('/workouts', 'POST', finished)
+    await store.handle('/workouts', 'POST', finished)
+    expect(await store.handle('/workouts', 'GET')).toHaveLength(1)
+    expect(await ops()).toHaveLength(1)
+  })
+
   it('refuses what the backend refuses', async () => {
     await store.acknowledge(reply({ workouts: [serverWorkout({ status: 'COMPLETED' })] }))
     await expect(store.handle('/workouts/7', 'PUT', session)).rejects.toMatchObject({ status: 409 })

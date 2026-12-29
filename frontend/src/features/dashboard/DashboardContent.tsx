@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { Dashboard } from '../../api/contracts'
 import { queries } from '../../api/queries'
 import { Empty } from '../../components/shared'
-import { mobileMedia, useMedia } from '../../hooks/useMedia'
 import { NextUp } from '../next-up/NextUp'
 
 import type { WeeklyAnalytics } from '../../api/contracts'
@@ -21,7 +20,6 @@ export function DashboardContent({
   weekly: ReturnType<typeof useQuery<WeeklyAnalytics>>
 }) {
   const today = data.today.date
-  const mobile = useMedia(mobileMedia)
   const [selection, setSelection] = useState(today)
   const day = data.week.find((item) => item.date === selection) ?? data.week[0]
   const plan = useQuery(queries.plan(day?.date ?? today, day?.plannedWorkoutType ?? undefined))
@@ -30,35 +28,18 @@ export function DashboardContent({
     <div className="dashboard-layout">
       <div className="dashboard-main">
         <SessionPanel day={day} today={today} plan={plan} />
-        {mobile && (
-          <>
-            <DailyCheckIn data={data} />
-            <NextUp />
-          </>
-        )}
         <WeekStrip days={data.week} today={today} selection={selection} onSelect={setSelection} />
         <WeeklyTrends days={data.week} calorieTarget={data.body.goal.calorieTargetKcal} />
-        {!mobile && (
-          <div className="dashboard-bottom">
-            <RecentSessions date={today} />
-          </div>
-        )}
-      </div>
-      <aside className="dashboard-rail" aria-label="Check-ins and goals">
-        {!mobile && (
-          <>
-            <DailyCheckIn data={data} />
-            <NextUp />
-          </>
-        )}
-        <WeeklySummary weekly={weekly} />
-        <BodyTarget body={data.body} />
-      </aside>
-      {mobile && (
         <div className="dashboard-bottom">
           <RecentSessions date={today} />
         </div>
-      )}
+      </div>
+      <aside className="dashboard-rail" aria-label="Check-ins and goals">
+        <DailyCheckIn data={data} />
+        <NextUp />
+        <WeeklySummary weekly={weekly} />
+        <BodyTarget body={data.body} />
+      </aside>
     </div>
   )
 }
