@@ -1,12 +1,16 @@
 package com.antonio.bodydashboard;
 
 import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.PointF;
 import android.media.FaceDetector;
 import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.util.Base64;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
@@ -17,6 +21,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
@@ -116,11 +121,12 @@ public class PhotosPlugin extends Plugin {
             long hourAgo = System.currentTimeMillis() - 3_600_000;
             if (cards != null) for (File old : cards) if (old.lastModified() < hourAgo) old.delete();
             Files.createDirectories(folder.toPath());
-            File card = new File(folder, "workout-" + UUID.randomUUID() + ".jpg");
+            boolean png = isPng(call);
+            File card = new File(folder, "workout-" + UUID.randomUUID() + (png ? ".png" : ".jpg"));
             Files.write(card.toPath(), bytes(call));
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", card);
             Intent send = new Intent(Intent.ACTION_SEND)
-                .setType("image/jpeg")
+                .setType(png ? "image/png" : "image/jpeg")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             send.setClipData(ClipData.newRawUri(null, uri));
@@ -129,6 +135,42 @@ public class PhotosPlugin extends Plugin {
         } catch (IOException e) {
             call.reject("The card could not be prepared. Check that the phone has free space.", e);
         }
+    }
+
+    /** Adds the card to the gallery. An app needs no permission for its own images from Android 10. */
+    @PluginMethod
+    public void saveToGallery(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            call.reject("Saving to the gallery needs Android 10 or newer. Use Share instead.");
+            return;
+        }
+        boolean png = isPng(call);
+        ContentResolver resolver = getContext().getContentResolver();
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, "workout-" + System.currentTimeMillis() + (png ? ".png" : ".jpg"));
+        values.put(MediaStore.Images.Media.MIME_TYPE, png ? "image/png" : "image/jpeg");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Body Dashboard");
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri uri = null;
+        try {
+            uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IOException("The gallery refused the image");
+            try (OutputStream out = resolver.openOutputStream(uri)) {
+                if (out == null) throw new IOException("The gallery image could not be opened");
+                out.write(bytes(call));
+            }
+            values.clear();
+            values.put(MediaStore.Images.Media.IS_PENDING, 0);
+            resolver.update(uri, values, null, null);
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            if (uri != null) resolver.delete(uri, null, null);
+            call.reject("The card could not be saved. Check that the phone has free space.", e);
+        }
+    }
+
+    private static boolean isPng(PluginCall call) {
+        return "png".equals(call.getString("type"));
     }
 
     private File folder() {

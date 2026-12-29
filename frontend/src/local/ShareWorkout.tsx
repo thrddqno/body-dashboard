@@ -1,8 +1,9 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, ImageIcon, Share2, SwitchCamera, Trash2, Trophy, X } from 'lucide-react'
+import { Camera, Download, ImageIcon, Share2, SwitchCamera, Trash2, Trophy, X } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { ErrorState, Loading } from '../components/shared'
@@ -13,13 +14,15 @@ import {
   chooseSide,
   coverCard,
   drawCard,
+  drawSticker,
   setLabel,
   type Box,
   type Card,
   type Side,
   type Style,
 } from './card'
-import { findFaces, openPicture, photosQuery, removePhoto, savePhoto, shareCard } from './photos'
+import { muscleHeat } from './muscles'
+import { findFaces, openPicture, photosQuery, removePhoto, savePhoto, sendCard } from './photos'
 import { heaviestSet, newRecords, numberInWeek, workoutVolume } from './rules'
 
 const shortDay = (date: string) => dateLabel(date, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -27,9 +30,10 @@ const shortDay = (date: string) => dateLabel(date, { weekday: 'short', month: 's
 /** Reads the workouts the phone has, so records are right offline too. */
 function useCard(workout: Workout) {
   const all = useQuery(queries.workouts())
-  if (!all.data) return { all, card: null }
+  if (!all.data) return { all, card: null, unknown: [] }
   const exercises = [...workout.exercises].sort((a, b) => a.orderIndex - b.orderIndex)
   const names = [...new Set(exercises.map((exercise) => exercise.exerciseName))]
+  const { heat, unknown } = muscleHeat(exercises)
   const card: Card = {
     type: workout.workoutType,
     date: workout.date,
@@ -38,8 +42,9 @@ function useCard(workout: Workout) {
     best: names.flatMap((name) => heaviestSet([workout], name) ?? []),
     records: newRecords(all.data, workout),
     numberInWeek: numberInWeek(all.data, workout),
+    heat,
   }
-  return { all, card }
+  return { all, card, unknown }
 }
 
 function useSavePhoto(id: string) {
@@ -268,35 +273,57 @@ const styles: { value: Style; label: string }[] = [
   { value: 'stats', label: 'Stats' },
   { value: 'record', label: 'Record' },
   { value: 'list', label: 'List' },
+  { value: 'muscles', label: 'Muscles' },
   { value: 'plain', label: 'No photo' },
 ]
 
-function CardCanvas(props: { card: Card; look: Style; side: Side; photo: Photo; scale: number; label?: string }) {
-  const { card, look, side, photo, scale, label } = props
+function CardCanvas(props: {
+  card: Card
+  look: Style
+  side: Side
+  photo: Photo
+  scale: number
+  sticker?: boolean
+  label?: string
+}) {
+  const { card, look, side, photo, scale, sticker, label } = props
   const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => drawCard(canvas.current!, scale, look, side, card, photo))
+  useEffect(() => {
+    if (sticker) drawSticker(canvas.current!, scale, look, card)
+    else drawCard(canvas.current!, scale, look, side, card, photo)
+  })
   return <canvas ref={canvas} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />
 }
 
-function Share({ workout, card, url }: { workout: Workout; card: Card; url?: string }) {
+function Share(props: { workout: Workout; card: Card; unknown: string[]; url?: string }) {
+  const { workout, card, unknown, url } = props
   const navigate = useNavigate()
   const photo = useQuery(photoQuery(String(workout.id), url))
   const [chosen, setChosen] = useState<Style | null>(null)
   const [picked, setPicked] = useState<Side | null>(null)
+  const [cutOut, setCutOut] = useState(false)
   const share = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (action: 'share' | 'saveToGallery') => {
       const canvas = document.createElement('canvas')
-      drawCard(canvas, cardScale, look, sideOf(look), card, photo.data ?? null)
-      await shareCard(canvas)
+      if (sticker) drawSticker(canvas, cardScale, look, card)
+      else drawCard(canvas, cardScale, look, sideOf(look), card, photo.data ?? null)
+      await sendCard(action, canvas, sticker ? 'png' : 'jpeg')
+    },
+    onSuccess: (_, action) => {
+      if (action === 'saveToGallery') toast.success('Saved to your gallery.')
     },
   })
   if (photo.isPending) return <Loading label="Preparing cards" />
   if (photo.isError) return <ErrorState error={photo.error} retry={() => void photo.refetch()} />
   const { data } = photo
   const look = chosen ?? (data ? 'stats' : 'plain')
+  const sticker = cutOut && look !== 'plain'
   const sideOf = (style: Style): Side =>
     picked ?? (data ? chooseSide(style, card.best.length, data.box, data.faces) : 'bottom')
-  const available = styles.filter(({ value }) => value !== 'record' || card.records.length > 0)
+  const available = styles.filter(
+    ({ value }) =>
+      (value !== 'record' || card.records.length > 0) && (value !== 'muscles' || Object.keys(card.heat).length > 0),
+  )
   return (
     <div className="phone-page share-page">
       <header className="logger-bar">
@@ -305,13 +332,14 @@ function Share({ workout, card, url }: { workout: Workout; card: Card; url?: str
         </Button>
         <h1>Share workout</h1>
       </header>
-      <div className="card-preview">
+      <div className={sticker ? 'card-preview cut-out' : 'card-preview'}>
         <CardCanvas
           card={card}
           look={look}
           side={sideOf(look)}
           photo={data}
           scale={3}
+          sticker={sticker}
           label={`${styles.find(({ value }) => value === look)!.label} card for ${workoutType(card.type)}, ${shortDay(card.date)}`}
         />
       </div>
@@ -323,13 +351,28 @@ function Share({ workout, card, url }: { workout: Workout; card: Card; url?: str
           </button>
         ))}
       </div>
+      {sticker && <p className="muted small save-note">Save it, then add it over a photo in your story</p>}
+      {look === 'muscles' && unknown.length > 0 && (
+        <p className="muted small">Not shown, muscles unknown: {unknown.join(', ')}</p>
+      )}
       {look !== 'plain' && (
         <div className="text-side" role="group" aria-label="Text position">
           {(['top', 'bottom'] as const).map((side) => (
-            <button key={side} type="button" aria-pressed={sideOf(look) === side} onClick={() => setPicked(side)}>
-              {side === 'top' ? 'Text at top' : 'Text at bottom'}
+            <button
+              key={side}
+              type="button"
+              aria-pressed={!sticker && sideOf(look) === side}
+              onClick={() => {
+                setCutOut(false)
+                setPicked(side)
+              }}
+            >
+              {side === 'top' ? 'Top' : 'Bottom'}
             </button>
           ))}
+          <button type="button" aria-pressed={sticker} onClick={() => setCutOut(true)}>
+            No background
+          </button>
         </div>
       )}
       {share.error && (
@@ -338,13 +381,24 @@ function Share({ workout, card, url }: { workout: Workout; card: Card; url?: str
         </p>
       )}
       <div className="share-actions">
-        <Button asChild>
-          <Link to="?camera" replace>
-            <Camera size={20} aria-hidden="true" />
-            {data ? 'Change photo' : 'Add photo'}
-          </Link>
+        {!sticker && (
+          <Button asChild>
+            <Link to="?camera" replace>
+              <Camera size={20} aria-hidden="true" />
+              {data ? 'Change photo' : 'Add photo'}
+            </Link>
+          </Button>
+        )}
+        <Button disabled={share.isPending} onClick={() => share.mutate('saveToGallery')}>
+          <Download size={20} aria-hidden="true" />
+          Save to gallery
         </Button>
-        <Button variant="primary" disabled={share.isPending} onClick={() => share.mutate()}>
+        <Button
+          variant="primary"
+          className={sticker ? undefined : 'share-wide'}
+          disabled={share.isPending}
+          onClick={() => share.mutate('share')}
+        >
           <Share2 size={20} aria-hidden="true" />
           Share
         </Button>
@@ -354,7 +408,7 @@ function Share({ workout, card, url }: { workout: Workout; card: Card; url?: str
 }
 
 export default function ShareWorkout({ workout, step }: { workout: Workout; step: 'done' | 'camera' | 'share' }) {
-  const { all, card } = useCard(workout)
+  const { all, card, unknown } = useCard(workout)
   const photos = useQuery(photosQuery)
   const id = String(workout.id)
   if (step === 'camera') return <PhotoCamera id={id} />
@@ -363,7 +417,7 @@ export default function ShareWorkout({ workout, step }: { workout: Workout; step
   if (!card || !photos.data) return <Loading label="Loading workout" />
   const url = photos.data[id]
   return step === 'share' ? (
-    <Share workout={workout} card={card} url={url} />
+    <Share workout={workout} card={card} unknown={unknown} url={url} />
   ) : (
     <Done workout={workout} card={card} photo={url} />
   )

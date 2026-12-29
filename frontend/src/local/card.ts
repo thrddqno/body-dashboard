@@ -1,7 +1,8 @@
 import { dateLabel, formatValue, workoutType } from '../utils/format'
+import { back, bodyShape, front } from './muscles'
 import type { SetRecord } from './rules'
 
-export type Style = 'stats' | 'record' | 'list' | 'plain'
+export type Style = 'stats' | 'record' | 'list' | 'muscles' | 'plain'
 export type Side = 'top' | 'bottom'
 export type Box = { x: number; y: number; width: number; height: number }
 export type Card = {
@@ -13,6 +14,21 @@ export type Card = {
   best: SetRecord[]
   records: SetRecord[]
   numberInWeek: number
+  /** How much each muscle worked, from 0 to 1. */
+  heat: Record<string, number>
+}
+
+// More work is darker, so it does not rely on telling colors apart.
+const cool = [240, 190, 150]
+const hot = [176, 62, 22]
+const mix = (heat: number) => cool.map((from, i) => Math.round(from + (hot[i]! - from) * heat)).join(' ')
+
+const listed = new Intl.ListFormat('en', { type: 'conjunction' })
+/** The three hardest worked muscles, such as "Lats, biceps and triceps". */
+export function mainMuscles(heat: Record<string, number>) {
+  const names = Object.keys(heat).sort((a, b) => heat[b]! - heat[a]!)
+  const text = listed.format(names.slice(0, 3).map((name) => name.toLowerCase())).replace(', and', ' and')
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** The layout is drawn in these units and enlarged to 1080 by 1920, the size of a story. */
@@ -27,7 +43,6 @@ const paper = '#f2e0d3'
 const copper = '#8b442a'
 const gold = '#e0925f'
 const green = '#416448'
-const line = '#dfd6c9'
 const serif = 'Georgia, "Noto Serif", serif'
 const sans = 'system-ui, sans-serif'
 const shade = (opacity: number) => `rgba(15, 10, 7, ${opacity})`
@@ -52,10 +67,18 @@ export function coverCard(width: number, height: number, faces: Box[]): Box {
 const slipHeight = (exercises: number) =>
   78 + rowHeight * Math.min(exercises, listRows) + (exercises > listRows ? 14 : 0)
 
-/** Where each style puts its text, from top to bottom of the card. */
+const blockHeight = (style: Style, exercises: number) =>
+  ({ stats: 84, record: 127, muscles: 202, list: slipHeight(exercises), plain: 0 })[style]
+
+/** Where the text block starts. It stays below the date at the top, and clear of the edge at the bottom. */
+const blockTop = (style: Style, side: Side, exercises: number) => {
+  const edge = style === 'list' ? 12 : side === 'top' ? 50 : 26
+  return side === 'top' ? edge : cardSize.height - edge - blockHeight(style, exercises)
+}
+
 function textArea(style: Style, side: Side, exercises: number): [number, number] {
-  const height = style === 'list' ? slipHeight(exercises) + 12 : style === 'record' ? 235 : side === 'top' ? 178 : 145
-  return side === 'top' ? [0, height] : [cardSize.height - height, cardSize.height]
+  const top = blockTop(style, side, exercises)
+  return side === 'top' ? [0, top + blockHeight(style, exercises)] : [top, cardSize.height]
 }
 
 /** The side where the text covers less of the faces, or the bottom when it makes no difference. */
@@ -83,6 +106,8 @@ export function drawCard(
   side: Side,
   card: Card,
   photo: { image: CanvasImageSource; box: Box } | null,
+  /** Leaves out the photo, shading and date, to place over another picture. */
+  sticker = false,
 ) {
   canvas.width = cardSize.width * scale
   canvas.height = cardSize.height * scale
@@ -137,31 +162,20 @@ export function drawCard(
     font(13)
     text(dateLabel(card.date, { weekday: 'short', month: 'short', day: 'numeric' }), width - 20, 33, dateColor, 'right')
   }
-  const stats = (y: number, color: string, rule: string) => {
-    ctx.fillStyle = rule
-    ctx.fillRect(20, y, width - 40, 1)
+  const middle = width / 2
+  const stats = (y: number, color: string, quiet: string) => {
     const { length } = card.records
     const items = [
-      [formatValue(Math.round(card.volumeKg)), 'kg lifted'],
-      [String(card.sets), card.sets === 1 ? 'set' : 'sets'],
-      length
-        ? [String(length), length === 1 ? 'record' : 'records']
-        : [String(card.best.length), card.best.length === 1 ? 'exercise' : 'exercises'],
+      ['Volume', `${formatValue(Math.round(card.volumeKg))} kg`],
+      ['Sets', String(card.sets)],
+      length ? ['Records', String(length)] : ['Exercises', String(card.best.length)],
     ] as const
-    const widths = items.map(([value, label]) => {
-      font(25, serif)
-      const wide = ctx.measureText(value).width
-      font(12)
-      return Math.max(wide, ctx.measureText(label).width)
-    })
-    const gap = (width - 40 - widths.reduce((sum, item) => sum + item, 0)) / 2
-    let x = 20
-    items.forEach(([value, label], index) => {
-      font(25, serif)
-      text(value, x, y + 35, color)
-      font(12)
-      text(label, x, y + 55, color)
-      x += widths[index]! + gap
+    items.forEach(([label, value], index) => {
+      const x = middle + (index - 1) * 78
+      font(11)
+      text(label, x, y, quiet, 'center')
+      font(19, serif)
+      text(value, x, y + 21, color, 'center')
     })
   }
 
@@ -169,17 +183,18 @@ export function drawCard(
     ctx.fillStyle = paper
     ctx.fillRect(0, 0, width, height)
     header(copper, muted)
-    rounded(20, 124, 92, 92, 32, green)
-    icon(check, 43, 147, 46, cream)
-    title(workoutType(card.type), 20, 275, 46, width - 40, ink)
+    rounded(middle - 46, 124, 92, 92, 32, green)
+    icon(check, middle - 23, 147, 46, cream)
+    title(workoutType(card.type), middle, 268, 46, width - 40, ink, 'center')
     font(14)
     const place = weekLabels[card.numberInWeek - 1]
-    text(place ? `${place} workout this week` : `${card.numberInWeek} workouts this week`, 20, 298, muted)
-    stats(401, ink, line)
+    text(place ? `${place} workout this week` : `${card.numberInWeek} workouts this week`, middle, 292, muted, 'center')
+    stats(400, ink, muted)
     return
   }
 
-  if (photo) ctx.drawImage(photo.image, photo.box.x, photo.box.y, photo.box.width, photo.box.height)
+  if (sticker) ctx.clearRect(0, 0, width, height)
+  else if (photo) ctx.drawImage(photo.image, photo.box.x, photo.box.y, photo.box.width, photo.box.height)
   else {
     const gradient = ctx.createLinearGradient(0, 0, width / 2, height)
     gradient.addColorStop(0, '#a9683f')
@@ -191,10 +206,10 @@ export function drawCard(
 
   if (style === 'list') {
     const tall = slipHeight(card.best.length)
-    const top = side === 'top' ? 12 : height - 12 - tall
+    const top = blockTop(style, side, card.best.length)
     ctx.save()
     // Separates it from a bright sky. Shadows ignore the drawing scale.
-    ctx.shadowColor = shade(0.35)
+    ctx.shadowColor = shade(sticker ? 0 : 0.35)
     ctx.shadowBlur = 16 * scale
     rounded(12, top, width - 24, tall, 18, '#fcf9f3')
     ctx.restore()
@@ -225,54 +240,91 @@ export function drawCard(
     return
   }
 
-  if (side === 'top')
-    fade(0, 265, [
-      [0, 0.82],
-      [0.65, 0.62],
-      [1, 0],
-    ])
-  else {
-    // Keeps the logo and date readable on a bright photo.
-    fade(0, 80, [
-      [0, 0.45],
-      [1, 0],
-    ])
-    fade(style === 'record' ? 190 : 255, height, [
-      [0, 0],
-      [0.45, 0.68],
-      [1, 0.9],
-    ])
+  const lift = sticker ? 18 : 0
+  const top = blockTop(style, side, card.best.length) - lift
+  // The photo stays bright: a light shade behind the text, and a shadow on the text itself.
+  if (!sticker) {
+    if (side === 'top')
+      fade(0, top + blockHeight(style, card.best.length) + 50, [
+        [0, 0.55],
+        [0.6, 0.4],
+        [1, 0],
+      ])
+    else {
+      fade(0, 70, [
+        [0, 0.4],
+        [1, 0],
+      ])
+      fade(top - 60, height, [
+        [0, 0],
+        [0.4, 0.4],
+        [1, 0.6],
+      ])
+    }
   }
-  header(cream)
+  ctx.shadowColor = shade(0.7)
+  ctx.shadowBlur = 5 * scale
+  if (sticker) logo(middle - 11, height - 20, cream)
+  else header(cream)
+  const quiet = 'rgba(255, 249, 238, 0.85)'
 
   if (style === 'stats') {
-    const move = side === 'top' ? -286 : 0
-    title(workoutType(card.type), 20, 378 + move, 46, width - 40, cream)
-    stats(401 + move, cream, 'rgba(255, 249, 238, 0.4)')
+    title(workoutType(card.type), middle, top + 32, 38, width - 40, cream, 'center')
+    stats(top + 58, cream, quiet)
+    return
+  }
+  if (style === 'muscles') {
+    title(workoutType(card.type), middle, top + 26, 30, width - 40, cream, 'center')
+    font(12)
+    text(shorten(mainMuscles(card.heat), width - 40), middle, top + 45, quiet, 'center')
+    const size = 0.5
+    const figure = (muscles: typeof front, x: number) => {
+      // Both halves in one path, so no seam shows down the middle.
+      const whole = (paths: string[]) => {
+        const half = new Path2D(paths.join(''))
+        const both = new Path2D(half)
+        both.addPath(half, new DOMMatrix([-1, 0, 0, 1, 100, 0]))
+        return both
+      }
+      ctx.save()
+      ctx.translate(x, top + 54)
+      ctx.scale(size, size)
+      ctx.fillStyle = '#f7efe4'
+      ctx.fill(whole(bodyShape))
+      ctx.shadowColor = 'transparent'
+      for (const [name, paths] of Object.entries(muscles)) {
+        const heat = card.heat[name] ?? 0
+        ctx.fillStyle = heat ? `rgb(${mix(heat)})` : '#ddd0c1'
+        ctx.fill(whole(paths))
+      }
+      ctx.restore()
+    }
+    figure(front, middle - 36 - 50 * size)
+    figure(back, middle + 36 - 50 * size)
+    stats(top + 178, cream, quiet)
     return
   }
   const record = card.records[0]
   if (!record) return
-  const top = side === 'top' ? 46 : 258
-  const middle = width / 2
-  rounded(middle - 28, top, 56, 56, 20, gold)
-  icon(trophy, middle - 13, top + 15, 26, '#1a1511')
-  font(14)
-  text('New record', middle, top + 78, cream, 'center')
-  const heavy = record.weightKg > 0
-  title(
-    heavy ? `${formatValue(record.weightKg)} kg` : setLabel(record),
-    middle,
-    top + 126,
-    52,
-    width - 40,
-    cream,
-    'center',
-  )
-  if (heavy) {
-    font(22, serif)
-    text(`× ${setLabel({ weightKg: 0, reps: record.reps })}`, middle, top + 154, cream, 'center')
-  }
-  font(14)
-  text(shorten(record.name, width - 40), middle, top + 180, cream, 'center')
+  rounded(middle - 21, top, 42, 42, 15, gold)
+  ctx.save()
+  ctx.shadowColor = 'transparent'
+  icon(trophy, middle - 10, top + 11, 20, '#1a1511')
+  ctx.restore()
+  title(setLabel(record), middle, top + 82, 42, width - 40, cream, 'center')
+  font(15)
+  text(shorten(record.name, width - 40), middle, top + 107, cream, 'center')
+  font(11)
+  text('New record', middle, top + 124, quiet, 'center')
+}
+
+/** Only the text area of a card, on a transparent background. */
+export function drawSticker(canvas: HTMLCanvasElement, scale: number, style: Style, card: Card) {
+  const whole = document.createElement('canvas')
+  drawCard(whole, scale, style, 'bottom', card, null, true)
+  // Leaves room above the text for its shadow.
+  const from = (blockTop(style, 'bottom', card.best.length) - (style === 'list' ? 12 : 30)) * scale
+  canvas.width = whole.width
+  canvas.height = whole.height - from
+  canvas.getContext('2d')!.drawImage(whole, 0, -from)
 }

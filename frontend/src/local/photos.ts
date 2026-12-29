@@ -2,12 +2,14 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { queryOptions } from '@tanstack/react-query'
 import type { Box } from './card'
 
+type SharedImage = { data: string; type: 'jpeg' | 'png' }
 const Photos = registerPlugin<{
   list(): Promise<{ photos: { id: string; path: string; modified: number }[] }>
   save(photo: { id: string; data: string }): Promise<void>
   remove(photo: { id: string }): Promise<void>
   faces(photo: { id: string }): Promise<{ faces: Box[] }>
-  share(card: { data: string }): Promise<void>
+  share(card: SharedImage): Promise<void>
+  saveToGallery(card: SharedImage): Promise<void>
 }>('Photos')
 
 /** Workout IDs with a photo, and where to load it. A workout created here keeps its ID after syncing. */
@@ -38,14 +40,14 @@ export async function savePhoto(id: string, { source, width, height }: Picture) 
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
   canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height)
-  await Photos.save({ id, data: await base64(await toJpeg(canvas)) })
+  await Photos.save({ id, data: await base64(await toBlob(canvas)) })
 }
 
-const toJpeg = (canvas: HTMLCanvasElement) =>
+const toBlob = (canvas: HTMLCanvasElement, type: SharedImage['type'] = 'jpeg') =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('The image could not be prepared.'))),
-      'image/jpeg',
+      `image/${type}`,
       0.9,
     ),
   )
@@ -60,4 +62,8 @@ const base64 = (blob: Blob) =>
 
 export const removePhoto = (id: string) => Photos.remove({ id })
 export const findFaces = async (id: string) => (await Photos.faces({ id })).faces
-export const shareCard = async (canvas: HTMLCanvasElement) => Photos.share({ data: await base64(await toJpeg(canvas)) })
+export const sendCard = async (
+  action: 'share' | 'saveToGallery',
+  canvas: HTMLCanvasElement,
+  type: SharedImage['type'],
+) => Photos[action]({ data: await base64(await toBlob(canvas, type)), type })

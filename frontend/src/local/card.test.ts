@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { cardSize, chooseSide, coverCard } from './card'
+import { exerciseGuidance } from '../features/session-guide/exerciseGuidance'
+import { cardSize, chooseSide, coverCard, mainMuscles } from './card'
+import { back, front, muscleHeat } from './muscles'
 
 const face = (x: number, y: number) => ({ x, y, width: 0.2, height: 0.15 })
 const portrait = (faces: ReturnType<typeof face>[]) => ({ box: coverCard(1080, 1920, faces), faces })
@@ -43,5 +45,35 @@ describe('photo crop', () => {
     const box = coverCard(4000, 3000, [at])
     expect(box.x + at.x * box.width).toBeGreaterThanOrEqual(0)
     expect(box.x + (at.x + at.width) * box.width).toBeLessThanOrEqual(cardSize.width)
+  })
+})
+
+describe('muscle heatmap', () => {
+  const exercise = (exerciseName: string, working: number, warmups = 0) => ({
+    exerciseName,
+    sets: Array.from({ length: working + warmups }, (_, i) => ({
+      setNumber: i + 1,
+      weightKg: 20,
+      reps: 10,
+      rir: 1,
+      warmup: i >= working,
+    })),
+  })
+
+  it('counts the main muscle fully, the others half, and leaves warm-ups out', () => {
+    const { heat } = muscleHeat([exercise('Lat Pulldown', 4, 2), exercise('Hammer Curl', 1)])
+    expect(heat).toEqual({ Lats: 1, Biceps: 0.75, Forearms: 0.125 })
+  })
+  it('names the hardest worked muscles', () => {
+    expect(mainMuscles({ Forearms: 0.1, Lats: 1, Triceps: 0.5, Biceps: 0.8 })).toBe('Lats, biceps and triceps')
+    expect(mainMuscles({ Quads: 1 })).toBe('Quads')
+  })
+  it('reports exercises the guide does not know', () => {
+    expect(muscleHeat([exercise('Zercher Carry', 3)])).toEqual({ heat: {}, unknown: ['Zercher Carry'] })
+  })
+  it('can draw every muscle named in the guide', () => {
+    for (const name of Object.keys(exerciseGuidance))
+      for (const muscle of Object.keys(muscleHeat([exercise(name, 1)]).heat))
+        expect({ ...front, ...back }, `${name}: ${muscle}`).toHaveProperty([muscle])
   })
 })

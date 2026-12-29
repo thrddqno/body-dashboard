@@ -3064,13 +3064,21 @@ textarea.control {
 .card-preview canvas {
   width: auto;
   max-width: 100%;
-  height: clamp(280px, calc(100dvh - 400px), 520px);
+  height: clamp(280px, calc(100dvh - 466px), 520px);
   border-radius: 26px;
+}
+.cut-out canvas {
+  width: min(100%, 340px);
+  height: auto;
+  background: repeating-conic-gradient(#6f6a65 0% 25%, #807b76 0% 50%) 0 0 / 24px 24px;
+}
+.share-actions .share-wide {
+  grid-column: 1 / -1;
 }
 .card-styles {
   display: flex;
   justify-content: center;
-  gap: 14px;
+  gap: 8px;
 }
 .card-styles button {
   display: grid;
