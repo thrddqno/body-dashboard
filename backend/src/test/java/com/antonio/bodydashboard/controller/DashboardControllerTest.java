@@ -63,8 +63,8 @@ class DashboardControllerTest {
         LocalDate today = FIXED_TODAY;
         LocalDate yesterday = today.minusDays(1);
         saveDailyLog(today, 420, 5200, EnergyLevel.AVERAGE);
-        saveBodyMetric(yesterday, "112.00");
-        saveBodyMetric(today, "111.75");
+        saveBodyMetric(yesterday, "90.25");
+        saveBodyMetric(today, "90.00");
         Workout workout = saveWorkout(today, "Strength", WorkoutStatus.COMPLETED);
 
         mockMvc.perform(get("/api/dashboard"))
@@ -73,15 +73,15 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.today.dailyLog.sleepMinutes").value(420))
                 .andExpect(jsonPath("$.today.dailyLog.steps").value(5200))
                 .andExpect(jsonPath("$.today.dailyLog.energy").value("AVERAGE"))
-                .andExpect(jsonPath("$.body.currentWeightKg").value(111.75))
-                .andExpect(jsonPath("$.body.activeTargetKg").value(104.0))
-                .andExpect(jsonPath("$.body.weightRemainingKg").value(7.75))
-                .andExpect(jsonPath("$.body.goal.stage1TargetKg").value(104.0))
-                .andExpect(jsonPath("$.body.goal.stage2MinKg").value(100.0))
-                .andExpect(jsonPath("$.body.goal.stage2MaxKg").value(101.0))
-                .andExpect(jsonPath("$.body.goal.calorieTargetKcal").value(2500))
-                .andExpect(jsonPath("$.body.goal.estimatedMaintenanceMinKcal").value(3000))
-                .andExpect(jsonPath("$.body.goal.estimatedMaintenanceMaxKcal").value(3300))
+                .andExpect(jsonPath("$.body.currentWeightKg").value(90.00))
+                .andExpect(jsonPath("$.body.activeTargetKg").value(82))
+                .andExpect(jsonPath("$.body.weightRemainingKg").value(8.00))
+                .andExpect(jsonPath("$.body.goal.stage1TargetKg").value(82))
+                .andExpect(jsonPath("$.body.goal.stage2MinKg").value(78))
+                .andExpect(jsonPath("$.body.goal.stage2MaxKg").value(79))
+                .andExpect(jsonPath("$.body.goal.calorieTargetKcal").value(2200))
+                .andExpect(jsonPath("$.body.goal.estimatedMaintenanceMinKcal").value(2600))
+                .andExpect(jsonPath("$.body.goal.estimatedMaintenanceMaxKcal").value(2800))
                 .andExpect(jsonPath("$.body.recentMetrics", hasSize(2)))
                 .andExpect(jsonPath("$.body.recentMetrics[0].date").value(today.toString()))
                 .andExpect(jsonPath("$.training.latestWorkout.id").value(workout.getId()))
@@ -108,7 +108,7 @@ class DashboardControllerTest {
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.body.currentWeightKg").doesNotExist())
-                .andExpect(jsonPath("$.body.activeTargetKg").value(104.0))
+                .andExpect(jsonPath("$.body.activeTargetKg").value(82))
                 .andExpect(jsonPath("$.body.weightRemainingKg").doesNotExist())
                 .andExpect(jsonPath("$.body.recentMetrics", hasSize(0)));
     }
@@ -157,7 +157,7 @@ class DashboardControllerTest {
         LocalDate monday = LocalDate.of(2026, 8, 24);
         Workout completed = saveWorkout(monday, "UPPER_A", WorkoutStatus.COMPLETED);
         saveDailyLog(monday, 450, 8000, EnergyLevel.HIGH);
-        saveBodyMetric(monday, "112.40");
+        saveBodyMetric(monday, "90.40");
 
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(status().isOk())
@@ -168,7 +168,7 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.week[0].session.id").value(completed.getId()))
                 .andExpect(jsonPath("$.week[0].sleepMinutes").value(450))
                 .andExpect(jsonPath("$.week[0].steps").value(8000))
-                .andExpect(jsonPath("$.week[0].weightKg").value(112.40))
+                .andExpect(jsonPath("$.week[0].weightKg").value(90.40))
                 .andExpect(jsonPath("$.week[1].status").value("MISSED"))
                 .andExpect(jsonPath("$.week[1].plannedWorkoutType").value("LOWER_A"))
                 .andExpect(jsonPath("$.week[1].session").doesNotExist())

@@ -21,7 +21,7 @@ docker compose -f docker-compose.yml -f docker-compose.host.yml up -d --build --
 
 The frontend remains at `http://localhost:5173`. Its host-network override listens only on `127.0.0.1:5173` and proxies API/MCP requests to `127.0.0.1:8080`. The service uses the existing local PostgreSQL settings on port `5433`.
 
-The service template assumes `~/Projects/body-dashboard`. Adjust its working directory if installed elsewhere. Environment overrides belong in `~/.local/share/body-dashboard/backend.env` with permissions `0600`. Useful settings are `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `AI_CONNECTOR_SETTINGS_FILE`, `CODEX_EXECUTABLE`, and `CLAUDE_EXECUTABLE`. Set executable values to trusted paths, never shell commands. The default service PATH includes Omarchy's active-account CLI wrappers.
+The service template assumes `~/Projects/body-dashboard`. Adjust its working directory if installed elsewhere. Environment overrides belong in `~/.local/share/body-dashboard/backend.env` with permissions `0600`. The `GOAL_*` values listed in `.env.example` are required there; the backend will not start without them. Other useful settings are `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `AI_CONNECTOR_SETTINGS_FILE`, `CODEX_EXECUTABLE`, and `CLAUDE_EXECUTABLE`. Set executable values to trusted paths, never shell commands. The default service PATH includes Omarchy's active-account CLI wrappers.
 
 Sign in as the same user in a terminal:
 

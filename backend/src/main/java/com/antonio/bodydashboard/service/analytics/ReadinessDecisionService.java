@@ -119,19 +119,19 @@ public class ReadinessDecisionService {
         if (isOnTargetWeightLoss(weeklyChangeKg)) {
             factors.add("Weekly weight change was " + signedChange(rounded) + "kg, on track toward the " + target
                     + "kg target.");
-        } else if (weeklyLossKg.compareTo(FitnessGoals.MIN_WEIGHT_LOSS_KG_PER_WEEK) < 0) {
+        } else if (weeklyLossKg.compareTo(fitnessGoals.minWeightLossKgPerWeek()) < 0) {
             factors.add("Weekly weight change was " + signedChange(rounded) + "kg, below the "
-                    + FitnessGoals.MIN_WEIGHT_LOSS_KG_PER_WEEK + "kg weekly loss pace.");
+                    + fitnessGoals.minWeightLossKgPerWeek() + "kg weekly loss pace.");
         } else {
             factors.add("Weekly weight change was " + signedChange(rounded) + "kg, above the "
-                    + FitnessGoals.MAX_WEIGHT_LOSS_KG_PER_WEEK + "kg weekly loss pace.");
+                    + fitnessGoals.maxWeightLossKgPerWeek() + "kg weekly loss pace.");
         }
     }
 
     private boolean isOnTargetWeightLoss(BigDecimal weeklyChangeKg) {
         BigDecimal weeklyLossKg = weeklyChangeKg.negate();
-        return weeklyLossKg.compareTo(FitnessGoals.MIN_WEIGHT_LOSS_KG_PER_WEEK) >= 0
-                && weeklyLossKg.compareTo(FitnessGoals.MAX_WEIGHT_LOSS_KG_PER_WEEK) <= 0;
+        return weeklyLossKg.compareTo(fitnessGoals.minWeightLossKgPerWeek()) >= 0
+                && weeklyLossKg.compareTo(fitnessGoals.maxWeightLossKgPerWeek()) <= 0;
     }
 
     private String signedChange(BigDecimal weeklyChangeKg) {

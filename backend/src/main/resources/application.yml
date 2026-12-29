@@ -44,6 +44,18 @@ server:
 body-dashboard:
   # Calendar zone for "today", week boundaries, and the midnight auto-resolve job.
   time-zone: ${APP_TIMEZONE:Asia/Manila}
+  # Personal goals. Private: set them in the environment, never here. Startup fails when one is missing.
+  goals:
+    baseline-date: ${GOAL_BASELINE_DATE:}
+    baseline-weight-kg: ${GOAL_BASELINE_WEIGHT_KG:}
+    stage1-target-kg: ${GOAL_STAGE1_TARGET_KG:}
+    stage2-min-kg: ${GOAL_STAGE2_MIN_KG:}
+    stage2-max-kg: ${GOAL_STAGE2_MAX_KG:}
+    calorie-target-kcal: ${GOAL_CALORIE_TARGET_KCAL:}
+    estimated-maintenance-min-kcal: ${GOAL_MAINTENANCE_MIN_KCAL:}
+    estimated-maintenance-max-kcal: ${GOAL_MAINTENANCE_MAX_KCAL:}
+    min-weight-loss-kg-per-week: ${GOAL_MIN_WEIGHT_LOSS_KG_PER_WEEK:}
+    max-weight-loss-kg-per-week: ${GOAL_MAX_WEIGHT_LOSS_KG_PER_WEEK:}
   ai:
     connectors:
       settings-file: ${AI_CONNECTOR_SETTINGS_FILE:}

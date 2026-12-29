@@ -1,0 +1,13 @@
+# Made-up goals for every test, including the PostgreSQL ones that do not use the test profile.
+body-dashboard:
+  goals:
+    baseline-date: "2026-01-05"
+    baseline-weight-kg: 90
+    stage1-target-kg: 82
+    stage2-min-kg: 78
+    stage2-max-kg: 79
+    calorie-target-kcal: 2200
+    estimated-maintenance-min-kcal: 2600
+    estimated-maintenance-max-kcal: 2800
+    min-weight-loss-kg-per-week: 0.4
+    max-weight-loss-kg-per-week: 0.9

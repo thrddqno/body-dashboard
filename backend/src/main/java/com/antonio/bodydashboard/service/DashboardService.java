@@ -193,16 +193,16 @@ public class DashboardService {
 
     private DashboardResponse.Goal toGoal(FitnessGoals goals) {
         return new DashboardResponse.Goal(
-                FitnessGoals.BASELINE_DATE,
-                FitnessGoals.BASELINE_WEIGHT_KG,
+                goals.baselineDate(),
+                goals.baselineWeightKg(),
                 goals.activeTargetKg(),
                 goals.stage2MinKg(),
                 goals.stage2MaxKg(),
-                FitnessGoals.CALORIE_TARGET_KCAL,
-                FitnessGoals.ESTIMATED_MAINTENANCE_MIN_KCAL,
-                FitnessGoals.ESTIMATED_MAINTENANCE_MAX_KCAL,
-                FitnessGoals.MIN_WEIGHT_LOSS_KG_PER_WEEK,
-                FitnessGoals.MAX_WEIGHT_LOSS_KG_PER_WEEK);
+                goals.calorieTargetKcal(),
+                goals.estimatedMaintenanceMinKcal(),
+                goals.estimatedMaintenanceMaxKcal(),
+                goals.minWeightLossKgPerWeek(),
+                goals.maxWeightLossKgPerWeek());
     }
 
     private WorkoutSummaryResponse toWorkoutSummaryResponse(Workout workout) {
