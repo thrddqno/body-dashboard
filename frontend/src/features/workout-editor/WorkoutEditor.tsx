@@ -37,6 +37,7 @@ export function WorkoutEditor({
   typeOverride?: string
   onCancel?: () => void
 }) {
+  const [started] = useState(workout)
   const [workoutDate, setWorkoutDate] = useState(date)
   const [type, setType] = useState(workout?.workoutType ?? typeOverride ?? plan?.workoutType ?? '')
   const previousType = useRef(isRest(type) ? '' : type)
@@ -52,7 +53,8 @@ export function WorkoutEditor({
   const exercise = exercises.find((item) => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
   const saved = useSave({
-    save: (body: WorkoutInput) => (workout ? api.updateWorkout(String(workout.id), body) : api.createWorkout(body)),
+    save: (body: WorkoutInput) =>
+      workout ? api.updateWorkout(String(workout.id), body, started) : api.createWorkout(body),
     success: (result) => (isRest(result.workoutType) ? 'Rest day saved.' : 'Workout saved.'),
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)

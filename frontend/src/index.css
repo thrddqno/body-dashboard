@@ -1911,8 +1911,9 @@ textarea.control {
     position: static;
     justify-content: space-between;
     width: 100%;
-    height: 58px;
-    padding: 0 16px;
+    /* Zero in a browser; the height of the status bar in the phone app. */
+    height: calc(58px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) 16px 0;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -2124,4 +2125,10 @@ textarea.control {
   .settings-actions .button {
     min-height: 44px;
   }
+}
+
+.attention-item + .attention-item {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }

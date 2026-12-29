@@ -40,7 +40,11 @@ export function Notifications({ theme, mobile }: { theme: 'light' | 'dark'; mobi
         closeButton
         position={mobile ? 'top-center' : 'bottom-right'}
         visibleToasts={2}
-        mobileOffset={12}
+        mobileOffset={{
+          top: 'calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))',
+          left: 12,
+          right: 12,
+        }}
         toastOptions={{ className: 'app-toast' }}
       />
     </div>

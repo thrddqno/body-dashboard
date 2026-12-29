@@ -35,7 +35,7 @@ function initialValues(log: DailyLog | null) {
 function useDailySave(date: string) {
   const cache = useQueryClient()
   return useSave({
-    save: (body: DailyLogInput) => api.saveDailyLog(date, body),
+    save: ({ body, base }: { body: DailyLogInput; base: DailyLogInput | null }) => api.saveDailyLog(date, body, base),
     success: 'Daily log saved.',
     onCommitted: (result) => {
       cache.setQueryData(queries.dailyLog(date).queryKey, result)
@@ -50,6 +50,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
   const [sleepEnd, setSleepEnd] = useState('')
   const timedMinutes = sleepMinutes(sleepStart, sleepEnd)
   const [values, setValues] = useState(() => initialValues(log))
+  const base = useRef<DailyLogInput | null>(log)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const form = useRef<HTMLFormElement>(null)
   const pending = save.isPending
@@ -82,7 +83,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
       return
     }
     const hours = numberFrom(values.sleepHours)
-    save.submit({
+    const body: DailyLogInput = {
       sleepMinutes: sleepMode === 'times' ? timedMinutes : hours == null ? null : hoursToMinutes(hours),
       steps: numberFrom(values.steps),
       energy: values.energy === 'none' ? null : (values.energy as Energy),
@@ -90,7 +91,8 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
       estimatedProteinGrams: numberFrom(values.estimatedProteinGrams),
       painNotes: values.painNotes.trim() || null,
       recoveryNotes: values.recoveryNotes.trim() || null,
-    })
+    }
+    save.submit({ body, base: base.current }, () => (base.current = body))
   }
 
   return (

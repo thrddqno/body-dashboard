@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
+import { isApp } from '../api/client'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Badge, Button } from '../components/ui'
@@ -25,10 +26,12 @@ export function AnalysisPage() {
         title="AI analysis"
         description={result && <time dateTime={result.generatedAt}>Generated {timestamp(result.generatedAt)}</time>}
         action={
-          <Button variant="primary" onClick={generation.generate} disabled={generation.isPending}>
-            <Sparkles size={16} aria-hidden="true" />
-            {generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
-          </Button>
+          !isApp && (
+            <Button variant="primary" onClick={generation.generate} disabled={generation.isPending}>
+              <Sparkles size={16} aria-hidden="true" />
+              {generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
+            </Button>
+          )
         }
       />
       {analysis.isPending ? (

@@ -1,12 +1,16 @@
 import { Activity, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import { Tooltip } from 'radix-ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { isApp } from '../api/client'
 import { destinations } from '../app/navigation'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { Notifications } from './Notifications'
 import { QuickActions } from './QuickActions'
 import { Button, Hint } from './ui'
+
+/** In the phone app, asks to pair before showing any screen. */
+const PhoneGate = isApp ? lazy(() => import('../local/PhoneSettings').then((x) => ({ default: x.PhoneGate }))) : null
 
 type Theme = 'light' | 'dark'
 
@@ -113,7 +117,15 @@ export function AppShell() {
           </div>
         </aside>
         <main ref={main} id="main-content" className="main-content" tabIndex={-1}>
-          <Outlet />
+          {PhoneGate ? (
+            <Suspense>
+              <PhoneGate theme={theme}>
+                <Outlet />
+              </PhoneGate>
+            </Suspense>
+          ) : (
+            <Outlet />
+          )}
         </main>
         <nav className="mobile-nav" aria-label="Main navigation">
           {destinations.map(({ to, label, short, icon: Icon }) => (

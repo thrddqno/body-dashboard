@@ -48,7 +48,11 @@ it('switches suggestions to the selected type and omits untouched suggestions on
   expect(getPlan).toHaveBeenCalledTimes(2)
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   await waitFor(() =>
-    expect(save).toHaveBeenCalledWith('1', expect.objectContaining({ exercises: [], workoutType: 'LOWER_A' })),
+    expect(save).toHaveBeenCalledWith(
+      '1',
+      expect.objectContaining({ exercises: [], workoutType: 'LOWER_A' }),
+      expect.objectContaining({ id: 1 }),
+    ),
   )
 })
 it('allows editing without suggestions when the plan fails to load', async () => {

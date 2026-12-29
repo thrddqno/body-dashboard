@@ -1,11 +1,13 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
-import { api, ApiError } from './client'
-import type { DateRange } from './contracts'
+import { api, ApiError, isApp } from './client'
+import type { DateRange, WorkoutId } from './contracts'
 
 export const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
+        // The phone app reads its own database, so being offline must not pause it.
+        networkMode: isApp ? 'always' : 'online',
         staleTime: 30_000,
         retry: (count, error) => count < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
         retryDelay: 400,
@@ -24,7 +26,7 @@ export const queryKeys = {
   plan: (date: string, type?: string) => ['plan', date, type] as const,
   workoutList: (range?: DateRange) => ['workouts', 'list', range] as const,
   workoutPage: (page: number, size: number) => ['workouts', 'page', page, size] as const,
-  lastExercise: (name: string, before: string, excludeId?: number) =>
+  lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId] as const,
   workout: (id: string) => ['workouts', 'detail', id] as const,
   measurementList: (range?: DateRange) => ['measurements', range] as const,
@@ -54,7 +56,7 @@ export const queries = {
       queryKey: queryKeys.workoutPage(page, size),
       queryFn: ({ signal }) => api.workoutPage(page, size, signal),
     }),
-  lastExercise: (name: string, before: string, excludeId?: number) =>
+  lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     queryOptions({
       queryKey: queryKeys.lastExercise(name, before, excludeId),
       queryFn: ({ signal }) => api.lastExercise(name.trim(), before, excludeId, signal),

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarRange } from 'lucide-react'
 import { Empty, ErrorState, Loading, Panel, TextLink } from '../../components/shared'
-import { dateRange, formatChange, formatValue } from '../../utils/format'
+import { dateRange, formatChange, formatValue, shortTimestamp } from '../../utils/format'
 
 import type { WeeklyAnalytics } from '../../api/contracts'
 function withDaysLogged(value: string, daysLogged: number) {
@@ -25,7 +25,11 @@ export function WeeklySummary({ weekly }: { weekly: ReturnType<typeof useQuery<W
   return (
     <Panel
       title="Weekly summary"
-      subtitle={data && dateRange(data.period.start, data.period.end)}
+      subtitle={
+        data &&
+        dateRange(data.period.start, data.period.end) +
+          (data.syncedAt ? ` · Last synced ${shortTimestamp(data.syncedAt)}` : '')
+      }
       action={<CalendarRange size={18} className="panel-icon" aria-hidden="true" />}
     >
       {weekly.isError ? (

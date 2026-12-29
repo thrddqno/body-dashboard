@@ -10,10 +10,14 @@ import type {
   TrainingPlan,
   WeeklyAnalytics,
   Workout,
+  WorkoutId,
   WorkoutInput,
   WorkoutPage,
   WorkoutStatus,
 } from './contracts'
+
+/** True in the Android app, which answers requests from the phone's own database. */
+export const isApp = import.meta.env.MODE === 'app'
 
 const configuredApiBase: unknown = import.meta.env.VITE_API_BASE_URL
 const apiBase = (typeof configuredApiBase === 'string' && configuredApiBase ? configuredApiBase : '/api').replace(
@@ -32,9 +36,20 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = { signal?: AbortSignal; method?: 'POST' | 'PUT' | 'PATCH'; body?: unknown }
+type RequestOptions = {
+  signal?: AbortSignal
+  method?: 'POST' | 'PUT' | 'PATCH'
+  body?: unknown
+  /** What the form started from. Only the phone app uses it, to tell edits from fields that were left alone. */
+  base?: unknown
+}
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (isApp) {
+    const { phoneRequest } = await import('../local/app')
+    return (await phoneRequest(path, options.method ?? 'GET', options.body, options.base)) as T
+  }
+
   const headers = new Headers({ Accept: 'application/json' })
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
 
@@ -110,7 +125,7 @@ export const api = {
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
   workoutPage: (page: number, size: number, signal?: AbortSignal) =>
     apiRequest<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
-  lastExercise: (name: string, before: string, excludeId?: number, signal?: AbortSignal) =>
+  lastExercise: (name: string, before: string, excludeId?: WorkoutId, signal?: AbortSignal) =>
     optional(
       apiRequest<LastExercise>(
         `/workouts/last-exercise${query({ name, before, ...(excludeId == null ? {} : { excludeId: String(excludeId) }) })}`,
@@ -120,8 +135,8 @@ export const api = {
   workout: (id: string, signal?: AbortSignal) =>
     optional(apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { signal })),
   createWorkout: (body: WorkoutInput) => apiRequest<Workout>('/workouts', { method: 'POST', body }),
-  updateWorkout: (id: string, body: WorkoutInput) =>
-    apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+  updateWorkout: (id: string, body: WorkoutInput, base?: Workout) =>
+    apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
   updateStatus: (id: string, status: WorkoutStatus) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   measurements: (range?: DateRange, signal?: AbortSignal) =>
@@ -131,8 +146,8 @@ export const api = {
     apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
   dailyLog: (date: string, signal?: AbortSignal) =>
     optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
-  saveDailyLog: (date: string, body: DailyLogInput) =>
-    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body }),
+  saveDailyLog: (date: string, body: DailyLogInput, base?: DailyLogInput | null) =>
+    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body, base }),
   latestAnalysis: (signal?: AbortSignal) => optional(apiRequest<Analysis>('/ai-analysis/weekly/latest', { signal })),
   generateAnalysis: () => apiRequest<Analysis>('/ai-analysis/weekly', { method: 'POST', body: {} }),
 }

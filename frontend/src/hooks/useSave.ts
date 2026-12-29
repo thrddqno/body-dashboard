@@ -15,6 +15,7 @@ export function useSave<T, R>({
 }) {
   const failureToast = useRef<string | number | undefined>(undefined)
   const inFlight = useRef(false)
+  const lastSubmit = useRef<(() => void) | undefined>(undefined)
 
   useEffect(
     () => () => {
@@ -25,19 +26,22 @@ export function useSave<T, R>({
 
   const mutation = useMutation({ mutationFn: (payload: T) => save(payload), onSuccess: onCommitted })
 
-  function submit(payload: T) {
+  /** @param saved called once this payload is stored, also when that took a retry */
+  function submit(payload: T, saved?: () => void) {
     if (inFlight.current) return
     inFlight.current = true
+    lastSubmit.current = () => submit(payload, saved)
     if (failureToast.current !== undefined) toast.dismiss(failureToast.current)
     void mutation
       .mutateAsync(payload, {
         onSuccess: (result) => {
           toast.success(typeof success === 'function' ? success(result) : success)
+          saved?.()
           onSaved?.(result)
         },
         onError: (error) => {
           failureToast.current = toast.error(error.message, {
-            action: { label: 'Retry', onClick: () => submit(payload) },
+            action: { label: 'Retry', onClick: () => submit(payload, saved) },
           })
         },
       })
@@ -57,7 +61,7 @@ export function useSave<T, R>({
     clear,
     submit,
     retry: () => {
-      if (mutation.isError) submit(mutation.variables)
+      if (mutation.isError) lastSubmit.current?.()
     },
   }
 }

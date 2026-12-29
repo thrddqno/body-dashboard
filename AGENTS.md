@@ -78,6 +78,14 @@ Do not independently redesign existing components.
 
 ---
 
+#### Android App
+
+`npm run build:app` packages the same screens with Capacitor into `frontend/android/`. In that build (`isApp`),
+`apiRequest` is answered from SQLite by `frontend/src/local/`, and only `POST /api/sync` reaches the server.
+Build the APK with `./gradlew assembleDebug` in `frontend/android/`.
+
+---
+
 ### Backend
 
 Use:
@@ -327,6 +335,13 @@ Examples:
 Do not use an LLM to calculate values that can be reliably calculated in code.
 
 Analytics logic should be testable without an AI provider.
+
+### Phone app exception
+
+The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
+status, completed and missed counts, latest weight and distance to target, the last time an exercise was done, and
+which plan applies to a date. Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
+Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 
 ---
 

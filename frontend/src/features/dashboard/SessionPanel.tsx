@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Dumbbell } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { isApp } from '../../api/client'
 import type { DashboardDay, TrainingPlan } from '../../api/contracts'
 import { Empty, ErrorState, Loading, TextLink } from '../../components/shared'
 import { Badge, Button, Disclosure } from '../../components/ui'
@@ -144,7 +145,7 @@ export function SessionPanel({
       {action && (
         <div className="session-action">
           {action}
-          {status !== 'DONE' && !plan.isError && plan.data && <DownloadGuide plan={plan.data} />}
+          {!isApp && status !== 'DONE' && !plan.isError && plan.data && <DownloadGuide plan={plan.data} />}
         </div>
       )}
     </section>

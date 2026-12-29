@@ -24,8 +24,11 @@ export interface WorkoutInput {
   exercises: ExerciseInput[]
 }
 
+/** A UUID for workouts created in the phone app. */
+export type WorkoutId = number | string
+
 export interface LastExercise {
-  workoutId: number
+  workoutId: WorkoutId
   date: string
   sets: WorkoutExercise['sets']
 }
@@ -36,7 +39,7 @@ export interface WorkoutExercise extends Omit<ExerciseInput, 'sets'> {
 }
 
 export interface WorkoutSummary extends Omit<WorkoutInput, 'exercises'> {
-  id: number
+  id: WorkoutId
   createdAt: string
   updatedAt: string
 }
@@ -153,6 +156,8 @@ export interface Dashboard {
 }
 
 export interface WeeklyAnalytics {
+  /** Set by the phone app, which shows these figures as of its last sync. */
+  syncedAt?: string
   period: { start: string; end: string }
   body: { latestWeightKg: number | null; weightChangeKg: number | null }
   recovery: {

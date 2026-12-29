@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, isApp } from '../api/client'
 import type { Workout, WorkoutStatus } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
 import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from '../components/shared'
@@ -164,7 +164,9 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
 
 export function WorkoutDetailPage() {
   const { id = '' } = useParams()
-  const valid = /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n
+  const valid =
+    (/^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n) ||
+    (isApp && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))
   const workout = useQuery({ ...queries.workout(id), enabled: valid })
   if (!valid || workout.data === null)
     return <NotFound title="Workout not found" message="This workout record could not be found." />
