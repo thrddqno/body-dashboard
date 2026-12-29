@@ -1,20 +1,44 @@
-import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from '@capacitor/core'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { localDate, shiftDate } from '../utils/format'
 import { openPhoneDb } from './db'
+import { days, weekOf } from './rules'
 import { Store } from './store'
-import { syncOnce, type Server } from './sync'
+import { applySavedReply, batchSize, syncOnce, type Server } from './sync'
 
-/** Native, because only native code can require the paired certificate. See SyncClient.java. */
-const SyncHttp = registerPlugin<{
+export type ReminderKind = 'WORKOUT' | 'LOG'
+type Reminder = { on: boolean; time: string }
+
+/**
+ * Native code: only it can require the paired certificate (SyncClient.java) and run while the app is closed
+ * (Background.java, Reminders.java).
+ */
+export const Phone = registerPlugin<{
   post(request: Server & { body: string }): Promise<{ status: number; body: string }>
+  handOver(work: {
+    request?: string
+    records: { days: { date: string; status: string }[]; dailyLogs: { date: string }[] }
+  }): Promise<void>
+  takeBack(): Promise<{ sent: string[] }>
+  savedReply(): Promise<{ number?: number; body?: string }>
+  dropReply(reply: { number: number }): Promise<void>
+  getReminders(): Promise<{ allowed: boolean } & Record<ReminderKind, Reminder>>
+  setReminder(reminder: Reminder & { kind: ReminderKind }): Promise<void>
+  allowReminders(): Promise<{ allowed: boolean }>
+  addListener(event: 'open', listener: (event: { path: string }) => void): Promise<PluginListenerHandle>
 }>('SyncHttp')
 
 let opened: Promise<Store> | undefined
 export function phoneStore() {
   opened ??= openPhoneDb().then((db) => {
     const store = new Store(db)
-    store.onChange = () => void quietSync()
+    store.takeBack = async () => (await Phone.takeBack()).sent
+    store.onChange = async () => {
+      // Awaited, so a change is with the background worker even if the app is closed right after saving.
+      await handOver(store)
+      void quietSync()
+    }
     return store
   })
   // Lets Retry try again instead of repeating the first failure.
@@ -22,6 +46,38 @@ export function phoneStore() {
     opened = undefined
   })
   return opened
+}
+
+/** Leaves waiting changes with the worker, which sends them and fetches new records while the app is closed. */
+async function handOver(store: Store) {
+  try {
+    const { url, token, certificate } = await store.meta()
+    await store.handOver(batchSize, async (ops, state) => {
+      const today = localDate()
+      const { start } = weekOf(today)
+      await Phone.handOver({
+        request: url
+          ? JSON.stringify({ url, token, certificate, ids: ops.map((op) => op.id), body: JSON.stringify({ ops }) })
+          : undefined,
+        records: {
+          days: days(state, start, shiftDate(today, 14), today).map(({ date, status }) => ({ date, status })),
+          dailyLogs: state.dailyLogs.filter((log) => log.date >= start).map(({ date }) => ({ date })),
+        },
+      })
+    })
+  } catch (error) {
+    // The change itself is saved. Only sending it while the app is closed is affected.
+    console.error('Could not prepare background sync', error)
+  }
+}
+
+/** Takes in what the worker fetched while the app was closed. This works offline too. */
+async function applyBackgroundReply(store: Store) {
+  const { number, body } = await Phone.savedReply()
+  if (number === undefined || !body) return 0
+  const refused = await applySavedReply(store, body)
+  await Phone.dropReply({ number })
+  return refused
 }
 
 export async function phoneRequest(path: string, method: string, body?: unknown, base?: unknown) {
@@ -32,6 +88,8 @@ let client: QueryClient | undefined
 let running: Promise<void> | undefined
 let again = false
 
+const warnRefused = () => toast.warning('A change needs your attention. See Settings.', { duration: 10_000 })
+
 /** Resolves once synced; rejects with the reason when the server cannot be used. */
 export function syncNow(): Promise<void> {
   if (running) {
@@ -41,12 +99,16 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     const store = await phoneStore()
     try {
+      const missed = await applyBackgroundReply(store)
+      if (missed) warnRefused()
+      // Show those records now: the sync below can take a while to fail when away from home.
+      await client?.invalidateQueries()
       do {
         again = false
-        const refused = await syncOnce(store, (server, body) => SyncHttp.post({ ...server, body }))
-        if (refused) toast.warning('A change needs your attention. See Settings.', { duration: 10_000 })
+        if (await syncOnce(store, (server, body) => Phone.post({ ...server, body }))) warnRefused()
       } while (again)
     } finally {
+      await handOver(store)
       await client?.invalidateQueries()
     }
   })().finally(() => {
@@ -67,9 +129,10 @@ const quietSync = () => syncNow().catch(() => {})
 export const matchSystemBars = (theme: 'light' | 'dark') =>
   SystemBars.setStyle({ style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
 
-export function startPhoneApp(queryClient: QueryClient) {
+export function startPhoneApp(queryClient: QueryClient, navigate: (path: string) => void) {
   client = queryClient
   if (!Capacitor.isNativePlatform()) return
+  void Phone.addListener('open', ({ path }) => navigate(path))
   void quietSync()
   window.addEventListener('online', () => void quietSync())
   document.addEventListener('visibilitychange', () => {

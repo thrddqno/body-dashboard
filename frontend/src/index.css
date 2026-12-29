@@ -2132,3 +2132,24 @@ textarea.control {
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
+
+.reminder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.reminder-row label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.reminder-row input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+.reminder-row .control {
+  width: auto;
+}

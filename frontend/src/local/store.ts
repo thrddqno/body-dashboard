@@ -44,7 +44,7 @@ export type Reply = {
 /** A change the server refused, or fields where it kept a newer edit. */
 export type Attention = { op: Op; status: 'SUPERSEDED' | 'REJECTED'; fields: string[]; message: string }
 type OutboxRow = { seq: number; op: Op; sent: boolean }
-type State = Records & {
+export type State = Records & {
   goal?: Dashboard['body']['goal']
   weekly?: WeeklyAnalytics
   analysis?: Analysis
@@ -157,8 +157,13 @@ function overlay(state: State, op: Op) {
 
 export class Store {
   private queue: Promise<unknown> = Promise.resolve()
-  /** Called after each saved change. */
-  onChange: () => void = () => {}
+  /** Awaited after each saved change. */
+  onChange: () => Promise<void> = () => Promise.resolve()
+  /**
+   * Takes back what was handed to the background worker, and returns the changes it may have sent. Called before a
+   * waiting change is edited: the server would ignore an edit sent under an ID it has already seen.
+   */
+  takeBack: () => Promise<string[]> = () => Promise.resolve([])
   constructor(private db: Db) {}
 
   /** Runs changes one at a time, so none works from stale records. */
@@ -216,23 +221,63 @@ export class Store {
     }))
   }
 
+  private async markSentByWorker() {
+    const sent = await this.takeBack()
+    const rows = (await this.outbox()).filter((row) => !row.sent && sent.includes(row.op.id))
+    await this.db.write(
+      rows.map((row) => ({ statement: 'UPDATE outbox SET sent = 1 WHERE seq = ?', values: [row.seq] })),
+    )
+    return sent
+  }
+
+  private async firstWaiting(): Promise<OutboxRow[]> {
+    const first: OutboxRow[] = []
+    for (const row of await this.outbox()) if (!first.some((earlier) => sameRecord(earlier.op, row.op))) first.push(row)
+    return first
+  }
+
+  /** Leaves the waiting changes, and what the reminders need to know, with the background worker. */
+  handOver(limit: number, give: (ops: Op[], state: State) => Promise<void>): Promise<void> {
+    return this.exclusive(async () => {
+      await this.markSentByWorker()
+      const ops = (await this.firstWaiting()).slice(0, limit).map((row) => row.op)
+      await give(ops, await this.current())
+    })
+  }
+
   /**
    * The oldest waiting change of each record. A later change to the same record waits for its answer, because what it
    * is compared with depends on that answer. They count as sent from here on: even without a reply, the server may
    * have them.
    */
-  takeWaiting(limit: number): Promise<Op[]> {
+  takeWaiting(limit: number): Promise<{ ops: Op[]; newlySent: string[] }> {
     return this.exclusive(async () => {
-      const first: OutboxRow[] = []
-      for (const row of await this.outbox())
-        if (!first.some((earlier) => sameRecord(earlier.op, row.op))) first.push(row)
-      const taken = first.slice(0, limit)
+      const taken = (await this.firstWaiting()).slice(0, limit)
+      const fresh = taken.filter((row) => !row.sent)
       await this.db.write(
-        taken
-          .filter((row) => !row.sent)
-          .map((row) => ({ statement: 'UPDATE outbox SET sent = 1 WHERE seq = ?', values: [row.seq] })),
+        fresh.map((row) => ({ statement: 'UPDATE outbox SET sent = 1 WHERE seq = ?', values: [row.seq] })),
       )
-      return taken.map((row) => row.op)
+      return { ops: taken.map((row) => row.op), newlySent: fresh.map((row) => row.op.id) }
+    })
+  }
+
+  /** Undoes takeWaiting when no connection was made, so later edits still join the same change. */
+  notSent(ids: string[]): Promise<void> {
+    return this.exclusive(async () => {
+      const sent = await this.markSentByWorker()
+      const rows = await this.outbox()
+      await this.db.write(
+        rows
+          .filter((row) => ids.includes(row.op.id) && !sent.includes(row.op.id))
+          .flatMap((row) => {
+            const later = rows.find((item) => item.seq > row.seq && sameRecord(item.op, row.op))
+            const op = later ? { ...row.op, body: later.op.body, occurredAt: later.op.occurredAt } : row.op
+            return [
+              { statement: 'UPDATE outbox SET op = ?, sent = 0 WHERE seq = ?', values: [JSON.stringify(op), row.seq] },
+              ...(later ? [{ statement: 'DELETE FROM outbox WHERE seq = ?', values: [later.seq] }] : []),
+            ]
+          }),
+      )
     })
   }
 
@@ -288,7 +333,7 @@ export class Store {
           put('goal', '', reply.goal),
           put('weekly', '', reply.weekly),
           ...(reply.analysis ? [put('analysis', '', reply.analysis)] : []),
-          ...this.metaStatements({ generatedAt: reply.generatedAt, lastSync: new Date().toISOString() }),
+          ...this.metaStatements({ generatedAt: reply.generatedAt, lastSync: reply.generatedAt }),
         )
       await this.db.write(statements)
       return left > 0
@@ -307,6 +352,7 @@ export class Store {
   /** "Use mine" saves the phone's values again as a new edit; "Discard" drops them. */
   async resolve(item: Attention, useMine: boolean) {
     await this.exclusive(async () => {
+      await this.markSentByWorker()
       const done = { statement: 'DELETE FROM attention WHERE id = ?', values: [item.op.id] }
       const mine = Object.fromEntries(item.fields.map((field) => [field, item.op.body[field]]))
       let target = targetOf(item.op)
@@ -316,7 +362,7 @@ export class Store {
       const change = useMine ? await this.change(item.op.type, target, exists ? mine : item.op.body) : []
       await this.db.write([...change, done])
     })
-    this.onChange()
+    await this.onChange()
   }
 
   /** Adds the new values to the record's waiting change, or queues a new one if that may have been sent. */
@@ -354,12 +400,13 @@ export class Store {
     allowed: (current: Fields | null) => void = () => {},
   ) {
     await this.exclusive(async () => {
+      await this.markSentByWorker()
       const current = fieldsOf(await this.current(), type, target)
       allowed(current)
       const from = started ?? current
       await this.db.write(await this.change(type, target, current && from ? changed(from, input) : input))
     })
-    this.onChange()
+    await this.onChange()
   }
 
   /** Answers the same paths as the backend's /api. */

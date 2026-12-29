@@ -1,11 +1,14 @@
-import type { Op, Reply, Store } from './store'
+import type { Reply, Store } from './store'
 
 export type Server = { url: string; token: string; certificate: string }
 /** Resolves with the server's answer; rejects when it cannot be reached or its certificate is not the paired one. */
 export type Send = (server: Server, body: string) => Promise<{ status: number; body: string }>
 
+/** Set on errors from before anything was sent, such as no connection or the wrong certificate. */
+export const notSentCode = 'NOT_SENT'
+
 // shortcut: well under the server's 500 changes and 4 MB per request; send by size if workouts ever get that large.
-const batchSize = 100
+export const batchSize = 100
 
 /** Reads the code printed by deploy/pair-phone.sh. */
 export function readPairingCode(code: string): Server {
@@ -40,6 +43,15 @@ function readReply(body: string): Reply | null {
   }
 }
 
+/** Applies a reply the background worker received while the app was closed. Returns how many changes were refused. */
+export async function applySavedReply(store: Store, body: string): Promise<number> {
+  const reply = readReply(body)
+  if (!reply) return 0
+  const waiting = new Set((await store.outbox()).map((row) => row.op.id))
+  await store.acknowledge(reply)
+  return reply.results.filter((result) => result.status !== 'APPLIED' && waiting.has(result.id)).length
+}
+
 /** Sends waiting changes and takes the server's records. Returns how many need attention, or null when not paired. */
 export async function syncOnce(store: Store, send: Send): Promise<number | null> {
   const { url, token, certificate } = await store.meta()
@@ -47,8 +59,13 @@ export async function syncOnce(store: Store, send: Send): Promise<number | null>
   let refused = 0
   let waiting = true
   while (waiting) {
-    const ops: Op[] = await store.takeWaiting(batchSize)
-    const { status, body } = await send({ url, token, certificate }, JSON.stringify({ ops }))
+    const { ops, newlySent } = await store.takeWaiting(batchSize)
+    const { status, body } = await send({ url, token, certificate }, JSON.stringify({ ops })).catch(
+      async (error: unknown) => {
+        if ((error as { code?: string }).code === notSentCode) await store.notSent(newlySent)
+        throw error
+      },
+    )
     if (status === 401) throw new Error('The server did not accept this phone. Pair it again.')
     if (status === 404) throw new Error('Sync is turned off on the server.')
     const reply = status === 200 ? readReply(body) : null

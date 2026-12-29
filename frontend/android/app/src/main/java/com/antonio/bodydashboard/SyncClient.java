@@ -12,6 +12,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.function.BooleanSupplier;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -22,12 +23,24 @@ final class SyncClient {
 
     record Reply(int status, String body) {}
 
+    /** No connection was made, or not to the paired server, so the changes cannot have arrived. */
+    static final class NotSentException extends IOException {
+        NotSentException(IOException cause) {
+            super(cause);
+        }
+    }
+
     private SyncClient() {}
 
     // The certificate is checked byte for byte, which is stricter than the name check it replaces. The server has no
     // public name, and its address can change.
+    /**
+     * @param maySend asked once connected, right before anything is sent
+     * @return null when maySend refused
+     */
     @SuppressLint("BadHostnameVerifier")
-    static Reply post(String url, String token, String certificate, String body) throws IOException, GeneralSecurityException {
+    static Reply post(String url, String token, String certificate, String body, BooleanSupplier maySend)
+        throws IOException, GeneralSecurityException {
         SSLContext tls = SSLContext.getInstance("TLS");
         tls.init(null, new TrustManager[] { new PairedCertificate(certificate) }, null);
         // The cast refuses anything but HTTPS before the token is used.
@@ -42,6 +55,12 @@ final class SyncClient {
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("Authorization", "Bearer " + token);
             connection.setDoOutput(true);
+            try {
+                connection.connect();
+            } catch (IOException e) {
+                throw new NotSentException(e);
+            }
+            if (!maySend.getAsBoolean()) return null;
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(body.getBytes(StandardCharsets.UTF_8));
             }

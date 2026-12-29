@@ -4,9 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import type { WorkoutInput } from '../api/contracts'
 import { ErrorState, Loading, PageHeader, Panel } from '../components/shared'
-import { Button, Field } from '../components/ui'
+import { Button, Field, Input } from '../components/ui'
 import { formatValue, minutesToHours, recordDate, timestamp, workoutType } from '../utils/format'
-import { matchSystemBars, phoneStore, syncNow } from './app'
+import { matchSystemBars, Phone, phoneStore, syncNow, type ReminderKind } from './app'
 import type { Attention, Fields } from './store'
 import { readPairingCode } from './sync'
 
@@ -44,6 +44,8 @@ function PairingForm({ sync }: { sync: ReturnType<typeof useSync> }) {
     onSuccess: () => {
       setCode('')
       toast.success('Phone paired and synced.')
+      // Reminders are on by default, and this is the first moment they make sense.
+      void Phone.allowReminders()
     },
   })
   return (
@@ -196,6 +198,70 @@ function AttentionItem({ item }: { item: Attention & { current: Fields | null } 
   )
 }
 
+const remindersQuery = queryOptions({ queryKey: ['phone', 'reminders'], queryFn: () => Phone.getReminders() })
+const reminderLabels: Record<ReminderKind, string> = {
+  WORKOUT: 'Planned workout not logged',
+  LOG: 'Daily log missing',
+}
+
+function ReminderSettings() {
+  const cache = useQueryClient()
+  const reminders = useQuery(remindersQuery)
+  const refresh = () => cache.invalidateQueries({ queryKey: remindersQuery.queryKey })
+  const change = useMutation({
+    mutationFn: (reminder: Parameters<typeof Phone.setReminder>[0]) => Phone.setReminder(reminder),
+    onSettled: refresh,
+  })
+  const allow = useMutation({
+    mutationFn: async () => {
+      if (!(await Phone.allowReminders()).allowed)
+        throw new Error('Notifications are blocked. Allow them for Body Dashboard in Android settings.')
+    },
+    onSettled: refresh,
+  })
+  if (reminders.isPending) return <Loading compact label="Loading reminders" />
+  if (reminders.isError) return <ErrorState error={reminders.error} retry={() => void reminders.refetch()} />
+  const { data } = reminders
+  const error = change.error ?? allow.error
+  return (
+    <div className="form-stack">
+      {!data.allowed && (
+        <>
+          <p>Android is not showing notifications from this app.</p>
+          <Button variant="primary" disabled={allow.isPending} onClick={() => allow.mutate()}>
+            Allow notifications
+          </Button>
+        </>
+      )}
+      {(['WORKOUT', 'LOG'] as const).map((kind) => (
+        <div key={kind} className="reminder-row">
+          <label>
+            <input
+              type="checkbox"
+              checked={data[kind].on}
+              disabled={change.isPending}
+              onChange={(event) => change.mutate({ kind, on: event.target.checked, time: data[kind].time })}
+            />
+            {reminderLabels[kind]}
+          </label>
+          <Input
+            type="time"
+            aria-label={`${reminderLabels[kind]}: time`}
+            value={data[kind].time}
+            disabled={!data[kind].on || change.isPending}
+            onChange={(event) => event.target.value && change.mutate({ kind, on: true, time: event.target.value })}
+          />
+        </div>
+      ))}
+      {error && (
+        <p role="alert" className="field-error">
+          {error.message}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function PhoneSettings() {
   const phone = useQuery(phoneQuery)
   const sync = useSync()
@@ -229,6 +295,9 @@ export function PhoneSettings() {
               {sync.isPending ? 'Syncing…' : 'Sync now'}
             </Button>
           </div>
+        </Panel>
+        <Panel title="Reminders" subtitle="Once a day, and only when something is still missing">
+          <ReminderSettings />
         </Panel>
         <Panel title="Pair again" subtitle="Only needed after a new token, certificate or PC address">
           <PairingForm sync={sync} />

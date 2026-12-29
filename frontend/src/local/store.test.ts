@@ -4,7 +4,7 @@ import type { DailyLog, Dashboard, Measurement, Workout, WorkoutInput } from '..
 import { localDate } from '../utils/format'
 import { schema, type Db } from './db'
 import { Store, type Op, type Reply } from './store'
-import { readPairingCode, syncOnce } from './sync'
+import { applySavedReply, notSentCode, readPairingCode, syncOnce } from './sync'
 
 function memoryDb(): Db {
   const { DatabaseSync: Sqlite } = process.getBuiltinModule('node:sqlite')
@@ -87,7 +87,7 @@ const answer = (op: Op, status: 'APPLIED' | 'SUPERSEDED' | 'REJECTED' = 'APPLIED
 })
 const get = <T>(path: string) => store.handle(path, 'GET') as Promise<T>
 const ops = async () => (await store.outbox()).map((row) => row.op)
-const take = async () => (await store.takeWaiting(100))[0]!
+const take = async () => (await store.takeWaiting(100)).ops[0]!
 const saveLog = (log: Partial<DailyLog>, base?: unknown) =>
   store.handle(`/daily-logs/${day}`, 'PUT', { ...blankLog, ...log }, base) as Promise<DailyLog>
 
@@ -262,6 +262,19 @@ describe('syncOnce', () => {
     expect(await ops()).toEqual([])
   })
 
+  it('joins later edits to a change that never left the phone', async () => {
+    await store.setMeta(server)
+    await saveLog({ steps: 5000 })
+    const offline = async () => {
+      // Edited while the phone was still trying to connect.
+      await saveLog({ steps: 6000 })
+      throw Object.assign(new Error('offline'), { code: notSentCode })
+    }
+    await expect(syncOnce(store, offline)).rejects.toThrow('offline')
+    await saveLog({ steps: 7000 })
+    expect(await store.outbox()).toMatchObject([{ sent: false, op: { base: null, body: { steps: 7000 } } }])
+  })
+
   it('keeps changes when the answer is not from this server', async () => {
     await store.setMeta(server)
     await saveLog({ steps: 5000 })
@@ -274,6 +287,45 @@ describe('syncOnce', () => {
       ),
     ).rejects.toThrow('did not answer every change')
     expect(await ops()).toHaveLength(1)
+  })
+})
+
+describe('background worker', () => {
+  it('does not change what the worker may already have sent', async () => {
+    let handed: Op[] = []
+    await saveLog({ steps: 5000 })
+    await store.handOver(100, async (given) => void (handed = given))
+    expect((await store.outbox())[0]!.sent).toBe(false)
+    // Edited before the worker ran: still one change.
+    await saveLog({ steps: 6000 })
+    expect(await ops()).toMatchObject([{ id: handed[0]!.id, body: { steps: 6000 } }])
+    // Edited after it ran: a second change, compared with the first.
+    store.takeBack = async () => [handed[0]!.id]
+    await saveLog({ steps: 7000 })
+    expect(await ops()).toMatchObject([
+      { id: handed[0]!.id, body: { steps: 6000 } },
+      { base: { steps: 6000 }, body: { steps: 7000 } },
+    ])
+  })
+
+  it('does not treat a change as unsent when the worker sent it meanwhile', async () => {
+    await saveLog({ steps: 5000 })
+    const { newlySent } = await store.takeWaiting(100)
+    store.takeBack = async () => newlySent
+    await store.notSent(newlySent)
+    expect((await store.outbox())[0]!.sent).toBe(true)
+  })
+
+  it('applies a reply received while the app was closed', async () => {
+    await saveLog({ steps: 1 })
+    const op = await take()
+    const saved = reply({ results: [answer(op, 'SUPERSEDED', ['steps'])], dailyLogs: [serverLog({ steps: 9 })] })
+    expect(await applySavedReply(store, JSON.stringify(saved))).toBe(1)
+    expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(9)
+    // Reading it again, as after a crash, changes nothing.
+    expect(await applySavedReply(store, JSON.stringify(saved))).toBe(0)
+    expect(await store.attention()).toHaveLength(1)
+    expect(await applySavedReply(store, 'cut off')).toBe(0)
   })
 })
 

@@ -11,5 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SyncHttpPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        SyncWorker.schedule(this);
+        Reminders.scheduleAll(this);
     }
 }

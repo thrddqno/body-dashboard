@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Body Dashboard</string>
+    <string name="reminders">Daily reminders</string>
+    <string name="reminder_workout">Today’s workout is not logged yet</string>
+    <string name="reminder_log">Today’s daily log is missing</string>
+    <string name="reminder_text">Tap to open it</string>
 </resources>

@@ -8,7 +8,8 @@ import { makeQueryClient } from './api/queries'
 import './index.css'
 
 const queryClient = makeQueryClient()
-if (isApp) void import('./local/app').then((phone) => phone.startPhoneApp(queryClient))
+if (isApp)
+  void import('./local/app').then((phone) => phone.startPhoneApp(queryClient, (path) => void router.navigate(path)))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
