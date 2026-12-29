@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
+import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
@@ -13,6 +14,7 @@ import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
+import com.antonio.bodydashboard.service.RoutineService;
 import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import java.math.BigDecimal;
@@ -22,6 +24,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -66,6 +69,9 @@ abstract class SyncScenarios {
     BodyMetricService metrics;
 
     @Autowired
+    RoutineService routines;
+
+    @Autowired
     WorkoutAutoResolveService autoResolve;
 
     @Autowired
@@ -83,6 +89,11 @@ abstract class SyncScenarios {
         dailyLogRepository.deleteAll();
         metricRepository.deleteAll();
         jdbc.update("delete from applied_sync_ops");
+        jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
+        jdbc.update("delete from routines where id not in"
+                + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
+        jdbc.update("update routines set archived = false, edited_at = null");
+        jdbc.update("update schedule_changes set edited_at = null");
     }
 
     @Test
@@ -104,7 +115,8 @@ abstract class SyncScenarios {
         JsonNode reply = sync();
 
         assertThat(reply.path("dailyLogs")).hasSize(1);
-        assertThat(reply.path("plans").size()).isPositive();
+        assertThat(reply.path("routines")).hasSize(5);
+        assertThat(reply.path("schedule")).hasSize(7);
         assertThat(reply.path("goal").path("stage1TargetKg").asInt()).isEqualTo(82);
         assertThat(reply.path("days").size()).isBetween(15, 21);
         assertThat(reply.path("weekly").isObject()).isTrue();
@@ -379,6 +391,138 @@ abstract class SyncScenarios {
         op.put("body", body);
         op.put("base", base);
         return op;
+    }
+
+    @Test
+    void aNewRoutineAndItsDayArriveTogetherAndOnlyOnce() throws Exception {
+        UUID id = UUID.randomUUID();
+        var routine = routine(id, routineBody("Push day", false, "Bench Press"), null, Instant.now());
+        var schedule = op("SAVE_SCHEDULE", day("MONDAY", id), day("MONDAY", UPPER_A), Instant.now());
+
+        for (JsonNode reply : List.of(sync(routine, schedule), sync(routine, schedule))) {
+            assertThat(reply.path("results"))
+                    .allSatisfy(result ->
+                            assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+            assertThat(reply.path("routines")).hasSize(6);
+            assertThat(reply.path("schedule")).hasSize(8);
+        }
+        assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, id);
+    }
+
+    @Test
+    void scheduleChangesToDifferentDaysAreBothKeptAndTheSameDayGoesToTheNewer() throws Exception {
+        routines.saveSchedule(Map.of(DayOfWeek.WEDNESDAY, UPPER_A));
+        Map<String, Object> base = days("WEDNESDAY", null, "THURSDAY", null);
+        var older = op(
+                "SAVE_SCHEDULE",
+                days("WEDNESDAY", LOWER_A, "THURSDAY", LOWER_A),
+                base,
+                Instant.now().minusSeconds(3600));
+
+        JsonNode result = sync(older).path("results").get(0);
+
+        assertThat(result.path("status").asString()).isEqualTo("SUPERSEDED");
+        assertThat(result.path("fields")).hasSize(1);
+        assertThat(result.path("fields").get(0).asString()).isEqualTo("WEDNESDAY");
+        assertThat(routines.getSchedule())
+                .containsEntry(DayOfWeek.WEDNESDAY, UPPER_A)
+                .containsEntry(DayOfWeek.THURSDAY, LOWER_A);
+
+        // Made later, so it wins, although the server changed the day as well.
+        assertThat(status(sync(op("SAVE_SCHEDULE", day("WEDNESDAY", LOWER_A), day("WEDNESDAY", null), Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(routines.getSchedule()).containsEntry(DayOfWeek.WEDNESDAY, LOWER_A);
+    }
+
+    @Test
+    void anOfflineScheduleChangeStillAppliesAfterTheServerChangedTheDayAndBack() throws Exception {
+        routines.saveSchedule(Map.of(DayOfWeek.MONDAY, LOWER_A));
+        routines.saveSchedule(Map.of(DayOfWeek.MONDAY, UPPER_A));
+
+        sync(op(
+                "SAVE_SCHEDULE",
+                day("MONDAY", LOWER_A),
+                day("MONDAY", UPPER_A),
+                Instant.now().minusSeconds(3 * 86_400)));
+
+        assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, LOWER_A);
+    }
+
+    @Test
+    void routineEditsToDifferentFieldsAreBothKept() throws Exception {
+        var base = routineBody("UPPER_A", false, "Row");
+        routines.save(UPPER_A, mapper.convertValue(base, RoutineRequest.class));
+        routines.save(UPPER_A, mapper.convertValue(routineBody("UPPER_A", false, "Row", "Curl"), RoutineRequest.class));
+
+        assertThat(status(sync(routine(
+                        UPPER_A,
+                        routineBody("Heavy", false, "Row"),
+                        base,
+                        Instant.now().minusSeconds(3600)))))
+                .isEqualTo("APPLIED");
+
+        var saved = routines.getAll().stream()
+                .filter(routine -> routine.id().equals(UPPER_A))
+                .findFirst()
+                .orElseThrow();
+        assertThat(saved.name()).isEqualTo("Heavy");
+        assertThat(saved.exercises()).hasSize(2);
+        jdbc.update("update routines set name = 'UPPER_A' where id = ?", UPPER_A);
+    }
+
+    @Test
+    void refusesRoutineChangesItCannotStoreAndSaysWhy() throws Exception {
+        assertThat(message(sync(routine(UUID.randomUUID(), routineBody("lower a", false), null, Instant.now()))))
+                .contains("already have a routine");
+        assertThat(message(sync(
+                        op("SAVE_SCHEDULE", day("MONDAY", UUID.randomUUID()), day("MONDAY", UPPER_A), Instant.now()))))
+                .contains("Monday no longer exists");
+        assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, UPPER_A);
+
+        // Deleted on the PC, edited on the phone: the edit must not vanish without a word.
+        var base = routineBody("UPPER_A", false, "Row");
+        routines.save(UPPER_A, mapper.convertValue(routineBody("UPPER_A", true, "Row"), RoutineRequest.class));
+        assertThat(message(sync(routine(UPPER_A, routineBody("UPPER_A", false, "Curl"), base, Instant.now()))))
+                .contains("deleted");
+        assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, null);
+    }
+
+    static final UUID UPPER_A = UUID.fromString("00000000-0000-4000-8000-000000000001");
+    static final UUID LOWER_A = UUID.fromString("00000000-0000-4000-8000-000000000002");
+
+    static Map<String, Object> routine(UUID id, Map<String, Object> body, Map<String, Object> base, Instant at) {
+        var op = op("SAVE_ROUTINE", body, base, at);
+        op.put("clientId", id);
+        return op;
+    }
+
+    static Map<String, Object> routineBody(String name, boolean archived, String... exercises) {
+        return Map.of(
+                "name",
+                name,
+                "archived",
+                archived,
+                "exercises",
+                java.util.Arrays.stream(exercises)
+                        .map(exercise -> Map.of("name", exercise, "sets", 3, "reps", "8-12"))
+                        .toList());
+    }
+
+    static Map<String, Object> day(String day, UUID routine) {
+        return days(day, routine);
+    }
+
+    private static Map<String, Object> days(Object... pairs) {
+        Map<String, Object> days = new HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            days.put((String) pairs[i], pairs[i + 1]);
+        }
+        return days;
+    }
+
+    private static String message(JsonNode reply) {
+        assertThat(status(reply)).isEqualTo("REJECTED");
+        return reply.path("results").get(0).path("message").asString();
     }
 
     static Map<String, Object> log(Map<String, Object> body, Map<String, Object> base, Instant at) {

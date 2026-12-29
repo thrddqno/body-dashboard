@@ -34,7 +34,7 @@ export function readPairingCode(code: string): Server {
 function readReply(body: string): Reply | null {
   try {
     const reply = JSON.parse(body) as Reply
-    const lists = [reply.results, reply.workouts, reply.dailyLogs, reply.bodyMetrics, reply.plans]
+    const lists = [reply.results, reply.workouts, reply.dailyLogs, reply.bodyMetrics, reply.routines, reply.schedule]
     return lists.every(Array.isArray) && reply.goal && reply.weekly && reply.workoutClientIds && reply.generatedAt
       ? reply
       : null

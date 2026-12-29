@@ -7,6 +7,10 @@ import type {
   LastExercise,
   Measurement,
   MeasurementInput,
+  Routine,
+  RoutineInput,
+  Schedule,
+  TrainingDays,
   TrainingPlan,
   WeeklyAnalytics,
   Workout,
@@ -121,6 +125,13 @@ export const api = {
         { signal },
       ),
     ),
+  trainingDays: (range: DateRange, signal?: AbortSignal) =>
+    apiRequest<TrainingDays>(`/analytics/training-days${dateQuery(range)}`, { signal }),
+  routines: (signal?: AbortSignal) => apiRequest<Routine[]>('/routines', { signal }),
+  saveRoutine: (id: string, body: RoutineInput, base?: RoutineInput) =>
+    apiRequest<Routine>(`/routines/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
+  schedule: (signal?: AbortSignal) => apiRequest<Schedule>('/schedule', { signal }),
+  saveSchedule: (body: Schedule) => apiRequest<Schedule>('/schedule', { method: 'PUT', body }),
   workouts: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
   workoutPage: (page: number, size: number, signal?: AbortSignal) =>

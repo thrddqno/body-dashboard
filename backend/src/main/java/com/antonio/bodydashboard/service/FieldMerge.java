@@ -18,6 +18,11 @@ final class FieldMerge {
     }
 
     <T> T pick(String field, T base, T server, T phone) {
+        return pick(field, base, server, phone, phoneIsNewer);
+    }
+
+    /** For fields that keep their own edit time. */
+    <T> T pick(String field, T base, T server, T phone, boolean phoneIsNewer) {
         if (Objects.equals(phone, base) || Objects.equals(phone, server)) {
             return server;
         }

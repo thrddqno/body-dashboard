@@ -12,7 +12,7 @@ public record TrainingPlanResponse(
         String title,
         String subtitle,
         List<String> warmup,
-        List<Exercise> exercises,
+        List<PlanExercise> exercises,
         List<String> guardrails,
         List<String> optional) {
 
@@ -22,9 +22,6 @@ public record TrainingPlanResponse(
         guardrails = copy(guardrails);
         optional = copy(optional);
     }
-
-    public record Exercise(
-            String name, Integer sets, String setPrescription, String reps, String rir, String rest, String notes) {}
 
     private static <T> List<T> copy(List<T> values) {
         return values == null ? List.of() : List.copyOf(values);

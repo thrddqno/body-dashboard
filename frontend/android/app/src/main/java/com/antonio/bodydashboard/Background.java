@@ -147,7 +147,7 @@ final class Background {
                 new JSONObject()
                     .put("status", day.getString("status"))
                     .put("type", type)
-                    .put("exercises", exercises(records.getJSONArray("plans"), date, type))
+                    .put("exercises", exercises(records.getJSONArray("routines"), type))
                     .put("weighed", !day.isNull("weightKg"))
                     .put("logged", logged.contains(date))
             );
@@ -155,12 +155,11 @@ final class Background {
         return result.toString();
     }
 
-    private static int exercises(JSONArray plans, String date, String type) throws JSONException {
-        String weekday = LocalDate.parse(date).getDayOfWeek().name();
-        for (int i = 0; i < plans.length(); i++) {
-            JSONObject plan = plans.getJSONObject(i);
-            if (weekday.equals(plan.optString("dayOfWeek")) && type.equals(plan.getString("workoutType")))
-                return plan.getJSONArray("exercises").length();
+    private static int exercises(JSONArray routines, String type) throws JSONException {
+        for (int i = 0; i < routines.length(); i++) {
+            JSONObject routine = routines.getJSONObject(i);
+            if (!routine.optBoolean("archived") && type.equals(routine.getString("name")))
+                return routine.getJSONArray("exercises").length();
         }
         return 0;
     }

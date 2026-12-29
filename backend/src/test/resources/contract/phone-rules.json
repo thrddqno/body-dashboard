@@ -1,49 +1,125 @@
 {
   "description": "Fake data. Run by PhoneRulesContractTest (Java) and rules.test.ts (phone), so both versions of these rules must agree.",
   "activeTargetKg": 82,
-  "plans": [
+  "routines": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "UPPER_A",
+      "title": "Monday upper",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "LOWER_A",
+      "title": "Tuesday lower",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "UPPER_B",
+      "title": "Friday upper",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "LOWER_B",
+      "title": "Saturday lower",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "FULLBODY",
+      "title": "Unscheduled full body",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Push day",
+      "title": "Push day",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Old arms",
+      "title": "Old arms",
+      "archived": true
+    }
+  ],
+  "schedule": [
     {
       "dayOfWeek": "MONDAY",
-      "workoutType": "UPPER_A",
-      "title": "Monday upper"
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000001"
     },
     {
       "dayOfWeek": "TUESDAY",
-      "workoutType": "LOWER_A",
-      "title": "Tuesday lower"
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000002"
     },
     {
       "dayOfWeek": "WEDNESDAY",
-      "workoutType": "REST",
-      "title": "Wednesday rest"
+      "startsOn": "1970-01-01",
+      "routineId": null
     },
     {
       "dayOfWeek": "THURSDAY",
-      "workoutType": "REST",
-      "title": "Thursday rest"
+      "startsOn": "1970-01-01",
+      "routineId": null
     },
     {
       "dayOfWeek": "FRIDAY",
-      "workoutType": "UPPER_B",
-      "title": "Friday upper"
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000003"
     },
     {
       "dayOfWeek": "SATURDAY",
-      "workoutType": "LOWER_B",
-      "title": "Saturday lower"
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000004"
     },
     {
-      "dayOfWeek": null,
-      "workoutType": "FULLBODY",
-      "title": "Unscheduled full body"
+      "dayOfWeek": "WEDNESDAY",
+      "startsOn": "2026-02-04",
+      "routineId": "00000000-0000-4000-8000-000000000007"
     },
     {
-      "dayOfWeek": null,
-      "workoutType": "UPPER_B",
-      "title": "Unscheduled upper"
+      "dayOfWeek": "WEDNESDAY",
+      "startsOn": "2026-02-11",
+      "routineId": "00000000-0000-4000-8000-000000000006"
+    },
+    {
+      "dayOfWeek": "MONDAY",
+      "startsOn": "2026-02-11",
+      "routineId": null
+    },
+    {
+      "dayOfWeek": "MONDAY",
+      "startsOn": "2026-02-12",
+      "routineId": "00000000-0000-4000-8000-000000000006"
     }
   ],
   "workouts": [
+    {
+      "key": "leapDay",
+      "date": "2024-02-29",
+      "workoutType": "Leap",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Leap press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 50,
+              "reps": 8,
+              "rir": 2,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
     {
       "key": "oldBench",
       "date": "2025-12-22",
@@ -756,6 +832,56 @@
       "date": "2026-01-05",
       "workoutType": "SWIMMING",
       "title": null
+    },
+    {
+      "date": "2026-01-07",
+      "workoutType": null,
+      "title": "Rest"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "rest",
+      "title": "Rest"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "upper b",
+      "title": "Friday upper"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "push-day",
+      "title": "Push day"
+    },
+    {
+      "date": "2026-01-28",
+      "workoutType": null,
+      "title": "Rest"
+    },
+    {
+      "date": "2026-02-04",
+      "workoutType": null,
+      "title": "Old arms"
+    },
+    {
+      "date": "2026-02-11",
+      "workoutType": null,
+      "title": "Push day"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "Old arms",
+      "title": null
+    },
+    {
+      "date": "2026-02-09",
+      "workoutType": null,
+      "title": "Monday upper"
+    },
+    {
+      "date": "2026-02-16",
+      "workoutType": null,
+      "title": "Push day"
     }
   ],
   "volumes": {
@@ -767,8 +893,62 @@
     "nextWeek": 480
   },
   "heaviestSets": [
-    { "name": "Bench Press", "weightKg": 60, "reps": 8, "workout": "nextWeek" },
-    { "name": "Rope Pressdown", "weightKg": 20, "reps": 12, "workout": "monday" },
-    { "name": "Squat", "weightKg": 80, "reps": 5, "workout": "sundayBefore" }
+    {
+      "name": "Bench Press",
+      "weightKg": 60,
+      "reps": 8,
+      "workout": "nextWeek"
+    },
+    {
+      "name": "Rope Pressdown",
+      "weightKg": 20,
+      "reps": 12,
+      "workout": "monday"
+    },
+    {
+      "name": "Squat",
+      "weightKg": 80,
+      "reps": 5,
+      "workout": "sundayBefore"
+    }
+  ],
+  "trainingDays": [
+    {
+      "from": "2025-12-31",
+      "to": "2026-01-11",
+      "days": [
+        {
+          "date": "2026-01-04",
+          "sets": 1,
+          "volumeKg": 400
+        },
+        {
+          "date": "2026-01-05",
+          "sets": 3,
+          "volumeKg": 1027.5
+        },
+        {
+          "date": "2026-01-08",
+          "sets": 2,
+          "volumeKg": 785
+        }
+      ]
+    },
+    {
+      "from": "2024-01-01",
+      "to": "2024-12-31",
+      "days": [
+        {
+          "date": "2024-02-29",
+          "sets": 1,
+          "volumeKg": 400
+        }
+      ]
+    },
+    {
+      "from": "2023-01-01",
+      "to": "2023-12-31",
+      "days": []
+    }
   ]
 }

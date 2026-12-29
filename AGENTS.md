@@ -353,7 +353,8 @@ Analytics logic should be testable without an AI provider.
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
 status, completed and missed counts, latest weight and distance to target, the last time an exercise was done,
-which plan applies to a date, a workout's volume and each exercise's heaviest set. Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
+which routine applies to a date, a workout's volume, each exercise's heaviest set, and sets and volume per training day.
+Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 
 ---

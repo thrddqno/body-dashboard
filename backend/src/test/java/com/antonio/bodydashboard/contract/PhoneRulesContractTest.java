@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -113,6 +114,19 @@ class PhoneRulesContractTest {
                     .as("plan for %s", expected)
                     .isEqualTo(text(expected.get("title")));
         }
+        for (JsonNode expected : contract.get("trainingDays")) {
+            ArrayNode days = mapper.createArrayNode();
+            var actual = workoutAnalytics.trainingDays(
+                    LocalDate.parse(text(expected.get("from"))), LocalDate.parse(text(expected.get("to"))));
+            for (var day : actual.days()) {
+                days.addObject()
+                        .put("date", day.date().toString())
+                        .put("sets", day.sets())
+                        .set("volumeKg", plain(day.volumeKg()));
+            }
+            assertThat(days).as("training days from %s", expected.get("from")).isEqualTo(expected.get("days"));
+            assertThat(actual.firstDate()).isEqualTo(LocalDate.of(2024, 2, 29));
+        }
         var training = workoutAnalytics.summarizeWeek(LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 31));
         ObjectNode volumes = mapper.createObjectNode();
         training.workoutVolumes()
@@ -138,13 +152,23 @@ class PhoneRulesContractTest {
         workoutRepository.deleteAll();
         dailyLogRepository.deleteAll();
         metricRepository.deleteAll();
-        jdbc.update("delete from training_plans");
-        for (JsonNode plan : contract.get("plans")) {
+        jdbc.update("delete from schedule_changes");
+        jdbc.update("delete from routines");
+        for (JsonNode routine : contract.get("routines")) {
             jdbc.update(
-                    "insert into training_plans (day_of_week, workout_type, content_json) values (?, ?, ?)",
-                    text(plan.get("dayOfWeek")),
-                    text(plan.get("workoutType")),
-                    mapper.writeValueAsString(Map.of("title", plan.get("title").asString(), "exercises", List.of())));
+                    "insert into routines (id, name, content_json, archived) values (?, ?, ?, ?)",
+                    UUID.fromString(text(routine.get("id"))),
+                    text(routine.get("name")),
+                    mapper.writeValueAsString(Map.of("title", text(routine.get("title")), "exercises", List.of())),
+                    routine.get("archived").asBoolean());
+        }
+        for (JsonNode change : contract.get("schedule")) {
+            String routine = text(change.get("routineId"));
+            jdbc.update(
+                    "insert into schedule_changes (day_of_week, starts_on, routine_id) values (?, ?, ?)",
+                    text(change.get("dayOfWeek")),
+                    LocalDate.parse(text(change.get("startsOn"))),
+                    routine == null ? null : UUID.fromString(routine));
         }
         for (JsonNode workout : contract.get("workouts")) {
             ObjectNode body = ((ObjectNode) workout.deepCopy()).without("key");

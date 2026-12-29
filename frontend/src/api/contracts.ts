@@ -79,6 +79,39 @@ export interface TrainingPlan {
   optional: string[]
 }
 
+export interface RoutineInput {
+  /** Saved as the workout type of a session. UPPER_A and "Upper A" are the same name. */
+  name: string
+  exercises: PlanExercise[]
+  /** Deleted. Kept because past days may still point to it. */
+  archived: boolean
+}
+
+export interface Routine extends RoutineInput {
+  id: string
+  title: string
+  subtitle: string | null
+  warmup: string[]
+  guardrails: string[]
+  optional: string[]
+}
+
+export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+/** Routine IDs by weekday. Null means rest. */
+export type Schedule = Partial<Record<Weekday, string | null>>
+
+export interface TrainingDay {
+  date: string
+  sets: number
+  volumeKg: number
+}
+export interface TrainingDays {
+  /** The first completed training ever. */
+  firstDate: string | null
+  /** Oldest first. */
+  days: TrainingDay[]
+}
+
 export interface MeasurementInput {
   date: string
   weightKg: number

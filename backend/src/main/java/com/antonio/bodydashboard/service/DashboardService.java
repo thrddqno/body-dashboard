@@ -18,7 +18,6 @@ import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -110,12 +109,12 @@ public class DashboardService {
                 bodyMetricRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
                         .filter(metric -> metric.getWeightKg() != null)
                         .collect(Collectors.toMap(BodyMetric::getDate, BodyMetric::getWeightKg));
-        Map<DayOfWeek, String> schedule = trainingPlanService.scheduledWorkoutTypes();
+        Map<LocalDate, String> schedule = trainingPlanService.scheduledWorkoutTypes(start, end);
 
         List<DashboardResponse.Day> days = new ArrayList<>();
         for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
             List<Workout> records = workoutsByDate.getOrDefault(date, List.of());
-            String scheduledType = schedule.get(date.getDayOfWeek());
+            String scheduledType = schedule.get(date);
             Optional<Workout> plannedTraining = firstTraining(records, WorkoutStatus.PLANNED);
             Workout session = firstTraining(records, WorkoutStatus.COMPLETED)
                     .or(() -> firstTraining(records, WorkoutStatus.MISSED))

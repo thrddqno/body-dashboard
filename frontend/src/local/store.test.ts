@@ -1,6 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DailyLog, Dashboard, Measurement, Workout, WorkoutInput } from '../api/contracts'
+import type {
+  DailyLog,
+  Dashboard,
+  Measurement,
+  Routine,
+  Schedule,
+  TrainingPlan,
+  Workout,
+  WorkoutInput,
+} from '../api/contracts'
 import { localDate } from '../utils/format'
 import { schema, type Db } from './db'
 import { Store, type Op, type Reply } from './store'
@@ -57,6 +66,19 @@ const serverLog = (over: Partial<DailyLog> = {}) => ({
 })
 const blankLog = { ...serverLog(), id: undefined, date: undefined }
 
+const routine = (id: string, name: string, over: Partial<Routine> = {}): Routine => ({
+  id,
+  name,
+  title: name,
+  subtitle: null,
+  warmup: [],
+  exercises: [],
+  guardrails: ['Keep 1-3 reps in reserve.'],
+  optional: [],
+  archived: false,
+  ...over,
+})
+
 let store: Store
 let clock: number
 beforeEach(() => {
@@ -72,7 +94,8 @@ function reply(over: Partial<Reply> = {}): Reply {
     workoutClientIds: {},
     dailyLogs: [],
     bodyMetrics: [],
-    plans: [],
+    routines: [routine('r1', 'UPPER_A'), routine('r2', 'LOWER_A')],
+    schedule: [{ dayOfWeek: 'MONDAY', startsOn: '1970-01-01', routineId: 'r1' }],
     goal: { stage1TargetKg: 82 } as Dashboard['body']['goal'],
     weekly: { period: { start: day, end: day } } as Reply['weekly'],
     analysis: null,
@@ -90,6 +113,57 @@ const ops = async () => (await store.outbox()).map((row) => row.op)
 const take = async () => (await store.takeWaiting(100)).ops[0]!
 const saveLog = (log: Partial<DailyLog>, base?: unknown) =>
   store.handle(`/daily-logs/${day}`, 'PUT', { ...blankLog, ...log }, base) as Promise<DailyLog>
+
+describe('routines on the phone', () => {
+  const id = '22222222-2222-4222-8222-222222222222'
+  const push = { name: 'Push day', exercises: [], archived: false }
+  const monday = '/training-plans/2030-01-07'
+  beforeEach(() => store.acknowledge(reply()))
+
+  it('makes a routine and puts it on a day offline, and sends the routine first', async () => {
+    await store.handle('/schedule', 'PUT', { MONDAY: 'r2' })
+    await store.handle(`/routines/${id}`, 'PUT', push)
+    await store.handle('/schedule', 'PUT', { MONDAY: id })
+    expect(await get<TrainingPlan>(monday)).toMatchObject({ workoutType: 'Push day', title: 'Push day' })
+    expect(await get<TrainingPlan>(`/training-plans/${day}`)).toMatchObject({ workoutType: 'UPPER_A' })
+
+    const { ops } = await store.takeWaiting(100)
+    expect(ops.map((op) => op.type)).toEqual(['SAVE_ROUTINE', 'SAVE_SCHEDULE'])
+    expect(ops[0]).toMatchObject({ clientId: id, base: null })
+    expect(ops[1]).toMatchObject({ body: { MONDAY: id, FRIDAY: null }, base: { MONDAY: 'r1' } })
+  })
+  it('keeps the guidance and the title until the name changes', async () => {
+    await store.handle('/routines/r1', 'PUT', { name: 'UPPER_A', exercises: [], archived: false })
+    expect(await ops()).toEqual([])
+    const saved = await store.handle('/routines/r1', 'PUT', { ...push, name: 'Heavy' })
+    expect(saved).toMatchObject({ title: 'Heavy', guardrails: ['Keep 1-3 reps in reserve.'] })
+  })
+  it('turns the days of a deleted routine into rest and frees its name', async () => {
+    await store.handle('/routines/r1', 'PUT', { name: 'UPPER_A', exercises: [], archived: true })
+    expect((await get<Schedule>('/schedule')).MONDAY).toBeNull()
+    expect(await get<TrainingPlan>(monday)).toMatchObject({ type: 'rest' })
+    await store.handle(`/routines/${id}`, 'PUT', { ...push, name: 'upper a' })
+  })
+  it('refuses taken and reserved names', async () => {
+    for (const name of ['lower a', 'Rest', ' '])
+      await expect(store.handle(`/routines/${id}`, 'PUT', { ...push, name })).rejects.toMatchObject({ status: 400 })
+  })
+  it('shows a day the server kept, and brings back a deleted routine with Use mine', async () => {
+    await store.handle('/schedule', 'PUT', { MONDAY: 'r2' })
+    await store.acknowledge(reply({ results: [answer(await take(), 'SUPERSEDED', ['MONDAY'])] }))
+    const [lost] = await store.attention()
+    expect(lost).toMatchObject({ fields: ['MONDAY'], current: { MONDAY: 'r1' } })
+    await store.resolve(lost!, true)
+    expect((await get<Schedule>('/schedule')).MONDAY).toBe('r2')
+    await store.acknowledge(reply({ results: [answer(await take())] }))
+
+    await store.handle('/routines/r1', 'PUT', { ...push, name: 'Heavy' })
+    const routines = [routine('r1', 'UPPER_A', { archived: true })]
+    await store.acknowledge(reply({ results: [answer(await take(), 'REJECTED')], routines }))
+    await store.resolve((await store.attention())[0]!, true)
+    expect(await get<Routine[]>('/routines')).toMatchObject([{ name: 'Heavy', archived: false }])
+  })
+})
 
 describe('records on the phone', () => {
   it('answers the screens offline and queues every change', async () => {

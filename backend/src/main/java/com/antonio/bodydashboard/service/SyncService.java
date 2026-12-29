@@ -5,6 +5,8 @@ import static com.antonio.bodydashboard.service.Lists.nullSafe;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
+import com.antonio.bodydashboard.dto.PlanExercise;
+import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.SyncRequest;
 import com.antonio.bodydashboard.dto.SyncResponse;
 import com.antonio.bodydashboard.dto.SyncResponse.Result;
@@ -14,11 +16,16 @@ import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.ExerciseSet;
+import com.antonio.bodydashboard.entity.Routine;
+import com.antonio.bodydashboard.entity.ScheduleChange;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
+import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.RoutineRepository;
+import com.antonio.bodydashboard.repository.ScheduleChangeRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
@@ -26,15 +33,18 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +53,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /** Applies changes made offline on the phone, then returns everything the phone shows offline. */
@@ -56,7 +67,9 @@ public class SyncService {
     private final WorkoutService workoutService;
     private final DailyLogService dailyLogService;
     private final BodyMetricService bodyMetricService;
-    private final TrainingPlanService trainingPlanService;
+    private final RoutineRepository routineRepository;
+    private final ScheduleChangeRepository scheduleRepository;
+    private final RoutineService routineService;
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
@@ -74,7 +87,9 @@ public class SyncService {
             WorkoutService workoutService,
             DailyLogService dailyLogService,
             BodyMetricService bodyMetricService,
-            TrainingPlanService trainingPlanService,
+            RoutineRepository routineRepository,
+            ScheduleChangeRepository scheduleRepository,
+            RoutineService routineService,
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
@@ -89,7 +104,9 @@ public class SyncService {
         this.workoutService = workoutService;
         this.dailyLogService = dailyLogService;
         this.bodyMetricService = bodyMetricService;
-        this.trainingPlanService = trainingPlanService;
+        this.routineRepository = routineRepository;
+        this.scheduleRepository = scheduleRepository;
+        this.routineService = routineService;
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
@@ -118,7 +135,8 @@ public class SyncService {
                             .collect(Collectors.toMap(Workout::getId, Workout::getClientId)),
                     dailyLogService.getAll(),
                     bodyMetricService.getAll(),
-                    trainingPlanService.getAll(),
+                    routineService.getAll(),
+                    routineService.getScheduleChanges(),
                     dashboardService.getGoal(),
                     dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
                     weeklyAnalyticsService.getCurrentWeekSummary(),
@@ -134,7 +152,7 @@ public class SyncService {
                 // The website may have created the same day's record meanwhile; the second attempt merges into it.
                 return applyOnce(op);
             }
-        } catch (WorkoutNotFoundException | IllegalArgumentException exception) {
+        } catch (WorkoutNotFoundException | InvalidRequestException | IllegalArgumentException exception) {
             return rejected(op, exception.getMessage());
         } catch (DataIntegrityViolationException | JacksonException exception) {
             return rejected(op, "Contains a value the server cannot store");
@@ -160,6 +178,8 @@ public class SyncService {
                         case SAVE_WORKOUT -> saveWorkout(op);
                         case SAVE_DAILY_LOG -> saveDailyLog(op);
                         case SAVE_BODY_METRIC -> saveBodyMetric(op);
+                        case SAVE_ROUTINE -> saveRoutine(op);
+                        case SAVE_SCHEDULE -> saveSchedule(op);
                     };
             List<String> kept = outcome.merge().keptFromServer();
             Result result = kept.isEmpty()
@@ -342,6 +362,56 @@ public class SyncService {
         return new Outcome(merge, server);
     }
 
+    private Outcome saveRoutine(SyncRequest.Op op) {
+        if (op.clientId() == null) {
+            throw new IllegalArgumentException("A routine ID is required");
+        }
+        RoutineRequest phone = canonical(body(op, RoutineRequest.class));
+        RoutineRequest base = canonical(base(op, RoutineRequest.class));
+        Routine routine = routineRepository.findLockedById(op.clientId()).orElseGet(() -> new Routine(op.clientId()));
+        boolean isNew = routine.getName() == null;
+        RoutineRequest server = isNew ? base : canonical(routineService.toRequest(routine));
+        if (server.archived() && !base.archived() && !phone.archived()) {
+            throw new IllegalArgumentException("This routine was deleted on the server");
+        }
+
+        FieldMerge merge = new FieldMerge(isNewer(op, routine.getEditedAt(), null));
+        RoutineRequest merged = new RoutineRequest(
+                merge.pick("name", base.name(), server.name(), phone.name()),
+                merge.pick("exercises", base.exercises(), server.exercises(), phone.exercises()),
+                merge.pick("archived", base.archived(), server.archived(), phone.archived()));
+        if (isNew || !merged.equals(server)) {
+            routineService.replaceDetails(routine, merged, latest(op, routine.getEditedAt()), madeOn(op));
+        }
+        return new Outcome(merge, server);
+    }
+
+    /** Each weekday is a field with its own edit time. */
+    private Outcome saveSchedule(SyncRequest.Op op) {
+        Map<DayOfWeek, UUID> phone = week(op.body());
+        Map<DayOfWeek, UUID> base = week(op.base());
+        List<ScheduleChange> changes = scheduleRepository.findAllLocked();
+        Map<DayOfWeek, UUID> server = new EnumMap<>(DayOfWeek.class);
+        FieldMerge merge = new FieldMerge(true);
+        phone.forEach((day, routine) -> {
+            Optional<ScheduleChange> latest = RoutineService.latest(changes, day);
+            UUID stored = latest.map(ScheduleChange::getRoutineId).orElse(null);
+            Instant editedAt = latest.map(ScheduleChange::getEditedAt).orElse(null);
+            server.put(day, stored);
+            UUID merged = merge.pick(day.name(), base.get(day), stored, routine, isNewer(op, editedAt, null));
+            routineService.setDay(changes, day, merged, latest(op, editedAt), madeOn(op));
+        });
+        return new Outcome(merge, server);
+    }
+
+    private Map<DayOfWeek, UUID> week(Map<String, Object> days) {
+        return objectMapper.convertValue(days == null ? Map.of() : days, new TypeReference<>() {});
+    }
+
+    private LocalDate madeOn(SyncRequest.Op op) {
+        return LocalDate.ofInstant(occurredAt(op), clock.getZone());
+    }
+
     /** A phone clock running ahead must not beat edits that have not happened yet. */
     private Instant occurredAt(SyncRequest.Op op) {
         Instant now = clock.instant();
@@ -422,6 +492,22 @@ public class SyncService {
                 canonical(request.weightKg()),
                 canonical(request.waistCm()),
                 canonical(request.bodyFatPercentage()));
+    }
+
+    private static RoutineRequest canonical(RoutineRequest request) {
+        return new RoutineRequest(
+                request.name() == null ? null : request.name().strip(),
+                nullSafe(request.exercises()).stream()
+                        .map(exercise -> new PlanExercise(
+                                exercise.name().strip(),
+                                exercise.sets(),
+                                blankToNull(exercise.setPrescription()),
+                                blankToNull(exercise.reps()),
+                                blankToNull(exercise.rir()),
+                                blankToNull(exercise.rest()),
+                                blankToNull(exercise.notes())))
+                        .toList(),
+                request.archived());
     }
 
     private static BigDecimal canonical(BigDecimal value) {

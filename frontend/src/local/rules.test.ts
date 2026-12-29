@@ -8,9 +8,9 @@ import {
   newRecords,
   numberInWeek,
   planFor,
+  trainingDays,
   workoutVolume,
   type Records,
-  type StoredPlan,
 } from './rules'
 
 const records = {
@@ -22,7 +22,8 @@ const records = {
   })) as unknown as Workout[],
   dailyLogs: contract.dailyLogs.map((log) => ({ ...log, createdAt: '' })),
   bodyMetrics: contract.bodyMetrics.map((metric) => ({ ...metric, createdAt: '' })),
-  plans: contract.plans,
+  routines: contract.routines,
+  schedule: contract.schedule,
 } as unknown as Records
 const goal = { stage1TargetKg: contract.activeTargetKg } as Dashboard['body']['goal']
 const key = (workout: WorkoutSummary | null) => workout?.id ?? null
@@ -47,8 +48,11 @@ describe('rules shared with the backend', () => {
     expect(actual?.sets.map((set) => set.weightKg) ?? []).toEqual(expected.weights)
   })
   it.each(contract.planLookups)('plan for $date and $workoutType', (expected) => {
-    const plan = planFor(contract.plans as unknown as StoredPlan[], expected.date, expected.workoutType)
+    const plan = planFor(records, expected.date, expected.workoutType)
     expect(plan?.title ?? null).toBe(expected.title)
+  })
+  it.each(contract.trainingDays)('training days from $from', ({ from, to, days }) => {
+    expect(trainingDays(records.workouts, from, to)).toEqual({ firstDate: '2024-02-29', days })
   })
   it.each(Object.entries(contract.volumes))('volume of %s', (id, expected) => {
     expect(workoutVolume(byKey(id))).toBe(expected)

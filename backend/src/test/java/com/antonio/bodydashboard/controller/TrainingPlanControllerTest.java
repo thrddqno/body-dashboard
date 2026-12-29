@@ -74,7 +74,7 @@ class TrainingPlanControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dayOfWeek").value("TUESDAY"))
                 .andExpect(jsonPath("$.workoutType").value("REST"))
-                .andExpect(jsonPath("$.subtitle").value("Onsite workday"));
+                .andExpect(jsonPath("$.subtitle").value("Recovery day"));
     }
 
     @Test

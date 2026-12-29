@@ -8,7 +8,10 @@ import type {
   DashboardDay,
   LastExercise,
   Measurement,
+  Routine,
+  TrainingDays,
   TrainingPlan,
+  Weekday,
   Workout,
   WorkoutInput,
   WorkoutStatus,
@@ -17,17 +20,17 @@ import type {
 import { isRest } from '../features/workouts/rest'
 import { shiftDate } from '../utils/format'
 
-/** A plan as synced: no date, and dayOfWeek is null when it is not scheduled. */
-export type StoredPlan = Omit<TrainingPlan, 'date' | 'dayOfWeek'> & { date: null; dayOfWeek: string | null }
+/** What a weekday holds from a date until the next change. No routine means rest. */
+export type ScheduleChange = { dayOfWeek: Weekday; startsOn: string; routineId: string | null }
+export type Plans = { routines: Routine[]; schedule: ScheduleChange[] }
 
-export type Records = {
+export type Records = Plans & {
   workouts: Workout[]
   dailyLogs: DailyLog[]
   bodyMetrics: Measurement[]
-  plans: StoredPlan[]
 }
 
-const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+export const weekdays: Weekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
 const dayOfWeek = (date: string) => weekdays[weekdayIndex(date)]!
 
@@ -65,7 +68,7 @@ export function days(records: Records, start: string, end: string, today: string
   const result: DashboardDay[] = []
   for (let date = start; date <= end; date = shiftDate(date, 1)) {
     const onDay = records.workouts.filter((item) => item.date === date).sort(byDate)
-    const scheduled = records.plans.find((plan) => plan.dayOfWeek === dayOfWeek(date))?.workoutType ?? null
+    const scheduled = scheduledOn(records, date)?.workoutType ?? null
     const training = (status: WorkoutStatus) =>
       onDay.find((item) => !isRest(item.workoutType) && item.status === status)
     const planned = training('PLANNED')
@@ -177,15 +180,81 @@ export function numberInWeek(workouts: Workout[], workout: Workout) {
   return training(workouts).filter((item) => item.date >= start && byDate(item, workout) <= 0).length
 }
 
-const retiredTypes = new Set(['PUSH', 'PULL', 'LEGS', 'UPPER', 'LOWER'])
+/** WorkoutAnalyticsService.trainingDays. Every logged set counts, as in the volume. */
+export function trainingDays(workouts: Workout[], from: string, to: string): TrainingDays {
+  const all = training(workouts).sort(byDate)
+  const days: TrainingDays['days'] = []
+  for (const workout of all) {
+    if (workout.date < from || workout.date > to) continue
+    if (days.at(-1)?.date !== workout.date) days.push({ date: workout.date, sets: 0, volumeKg: 0 })
+    const day = days.at(-1)!
+    day.sets += workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0)
+    day.volumeKg = Math.round((day.volumeKg + workoutVolume(workout)) * 100) / 100
+  }
+  return { firstDate: all[0]?.date ?? null, days }
+}
+
+/** RoutineService.nameKey: UPPER_A, "Upper A" and "upper-a" are the same routine. */
+export const nameKey = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
+
+/** RoutineService.current: the last change for the weekday that started on or before the date. */
+export const currentChange = (schedule: ScheduleChange[], day: Weekday, date: string) =>
+  schedule
+    .filter((change) => change.dayOfWeek === day && change.startsOn <= date)
+    .sort((a, b) => compare(a.startsOn, b.startsOn))
+    .at(-1)
+
+/** RoutineService.setDay: starts today, so days that have passed keep what was planned for them. */
+export function setDay(schedule: ScheduleChange[], day: Weekday, routineId: string | null, today: string) {
+  const latest = currentChange(schedule, day, '9999-12-31')
+  if (latest && latest.routineId === routineId) return
+  if (latest && latest.startsOn >= today) latest.routineId = routineId
+  else schedule.push({ dayOfWeek: day, startsOn: today, routineId })
+}
+
+function toPlan(date: string, routine?: Routine): TrainingPlan {
+  const { title, subtitle, warmup, exercises, guardrails, optional } = routine ?? {
+    title: 'Rest',
+    subtitle: 'Recovery day',
+    warmup: [],
+    exercises: [],
+    guardrails: ['This is an intentional rest day.'],
+    optional: [],
+  }
+  return {
+    date,
+    dayOfWeek: dayOfWeek(date),
+    workoutType: routine?.name ?? 'REST',
+    type: routine ? 'workout' : 'rest',
+    title,
+    subtitle,
+    warmup,
+    exercises,
+    guardrails,
+    optional,
+  }
+}
+
+function scheduledOn({ routines, schedule }: Plans, date: string): TrainingPlan | null {
+  const change = currentChange(schedule, dayOfWeek(date), date)
+  return change
+    ? toPlan(
+        date,
+        routines.find((routine) => routine.id === change.routineId),
+      )
+    : null
+}
+
+const retiredTypes = new Set(['push', 'pull', 'legs', 'upper', 'lower'])
 
 /** TrainingPlanService.getForDate */
-export function planFor(plans: StoredPlan[], date: string, workoutType?: string | null): TrainingPlan | null {
-  const scheduled = plans.find((plan) => plan.dayOfWeek === dayOfWeek(date))
-  const dated = (plan?: StoredPlan) => (plan ? { ...plan, date, dayOfWeek: dayOfWeek(date) } : null)
-  const type = workoutType?.trim().toUpperCase()
-  if (!type || scheduled?.workoutType === type) return dated(scheduled)
-  const order = (plan: StoredPlan) => (plan.dayOfWeek ? weekdays.indexOf(plan.dayOfWeek) : weekdays.length)
-  const [match] = plans.filter((plan) => plan.workoutType === type).sort((a, b) => order(a) - order(b))
-  return dated(match ?? (retiredTypes.has(type) ? scheduled : undefined))
+export function planFor(plans: Plans, date: string, workoutType?: string | null): TrainingPlan | null {
+  const scheduled = scheduledOn(plans, date)
+  if (!workoutType?.trim()) return scheduled
+  const wanted = nameKey(workoutType)
+  if (scheduled && nameKey(scheduled.workoutType) === wanted) return scheduled
+  if (wanted === 'rest') return toPlan(date)
+  const match = plans.routines.find((routine) => !routine.archived && nameKey(routine.name) === wanted)
+  if (match) return toPlan(date, match)
+  return retiredTypes.has(wanted) ? scheduled : null
 }

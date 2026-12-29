@@ -33,6 +33,9 @@ export const queryKeys = {
   dailyLogRange: (range: DateRange) => ['daily-logs', 'range', range] as const,
   dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
   generateAnalysis: ['analysis', 'generate'] as const,
+  trainingDays: (range: DateRange) => ['workouts', 'training-days', range] as const,
+  routines: ['routines'] as const,
+  schedule: ['schedule'] as const,
   settings: ['settings', 'ai'] as const,
   connectorStatus: ['settings', 'ai', 'status'] as const,
 }
@@ -46,6 +49,13 @@ export const queries = {
       queryFn: ({ signal }) => api.plan(date, type, signal),
       retry: false,
     }),
+  trainingDays: (range: DateRange) =>
+    queryOptions({
+      queryKey: queryKeys.trainingDays(range),
+      queryFn: ({ signal }) => api.trainingDays(range, signal),
+    }),
+  routines: () => queryOptions({ queryKey: queryKeys.routines, queryFn: ({ signal }) => api.routines(signal) }),
+  schedule: () => queryOptions({ queryKey: queryKeys.schedule, queryFn: ({ signal }) => api.schedule(signal) }),
   workouts: (range?: DateRange) =>
     queryOptions({
       queryKey: queryKeys.workoutList(range),
@@ -86,6 +96,12 @@ export const queries = {
       queryKey: queryKeys.analysis,
       queryFn: ({ signal }) => api.latestAnalysis(signal),
     }),
+}
+
+/** Refresh everything that shows a routine or the week. */
+export function invalidatePlans(cache: QueryClient) {
+  for (const queryKey of [queryKeys.routines, queryKeys.schedule, ['plan'], queryKeys.dashboard])
+    void cache.invalidateQueries({ queryKey })
 }
 
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */

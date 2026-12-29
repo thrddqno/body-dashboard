@@ -6,6 +6,11 @@ import type {
   Dashboard,
   Measurement,
   MeasurementInput,
+  PlanExercise,
+  Routine,
+  RoutineInput,
+  Schedule,
+  Weekday,
   WeeklyAnalytics,
   Workout,
   WorkoutInput,
@@ -14,9 +19,21 @@ import type {
 } from '../api/contracts'
 import { localDate } from '../utils/format'
 import type { Db, Statement } from './db'
-import { byDate, dashboard, lastExercise, planFor, type Records, type StoredPlan } from './rules'
+import {
+  byDate,
+  currentChange,
+  dashboard,
+  lastExercise,
+  nameKey,
+  planFor,
+  setDay,
+  trainingDays,
+  weekdays,
+  type Records,
+  type ScheduleChange,
+} from './rules'
 
-export type OpType = 'SAVE_WORKOUT' | 'SAVE_DAILY_LOG' | 'SAVE_BODY_METRIC'
+export type OpType = 'SAVE_WORKOUT' | 'SAVE_DAILY_LOG' | 'SAVE_BODY_METRIC' | 'SAVE_ROUTINE' | 'SAVE_SCHEDULE'
 export type Fields = Record<string, unknown>
 /** One change, in the shape POST /api/sync takes. */
 export type Op = {
@@ -36,7 +53,8 @@ export type Reply = {
   workoutClientIds: Record<string, string>
   dailyLogs: DailyLog[]
   bodyMetrics: Measurement[]
-  plans: StoredPlan[]
+  routines: Routine[]
+  schedule: ScheduleChange[]
   goal: Dashboard['body']['goal']
   weekly: WeeklyAnalytics
   analysis: Analysis | null
@@ -49,7 +67,7 @@ export type State = Records & {
   weekly?: WeeklyAnalytics
   analysis?: Analysis
 }
-type Kind = 'workout' | 'log' | 'metric' | 'plan' | 'goal' | 'weekly' | 'analysis'
+type Kind = 'workout' | 'log' | 'metric' | 'routine' | 'schedule' | 'goal' | 'weekly' | 'analysis'
 
 const put = (kind: Kind, id: string, data: unknown): Statement => ({
   statement: 'INSERT OR REPLACE INTO records (kind, id, data) VALUES (?, ?, ?)',
@@ -101,14 +119,31 @@ const metricFields = (metric: MeasurementInput): Fields => ({
   bodyFatPercentage: metric.bodyFatPercentage ?? null,
 })
 
+const routineFields = (routine: RoutineInput): Fields => ({
+  name: routine.name.trim(),
+  exercises: routine.exercises.map(({ name, sets, setPrescription, reps, rir, rest, notes }): PlanExercise => ({
+    name: name.trim(),
+    sets: sets ?? null,
+    setPrescription: blankToNull(setPrescription),
+    reps: blankToNull(reps),
+    rir: blankToNull(rir),
+    rest: blankToNull(rest),
+    notes: blankToNull(notes),
+  })),
+  archived: !!routine.archived,
+})
+/** Each weekday is a field, so both sides can change different days. */
+const scheduleFields = (schedule: ScheduleChange[]): Fields =>
+  Object.fromEntries(weekdays.map((day) => [day, currentChange(schedule, day, '9999-12-31')?.routineId ?? null]))
+
 /** The fields that differ, with their new values. */
 export function changed(from: Fields | null, to: Fields): Fields {
   return Object.fromEntries(Object.entries(to).filter(([key, value]) => !same(from?.[key], value)))
 }
 
-/** The record a change belongs to: a workout ID, or the day of a log or measurement. */
+/** The record a change belongs to: a workout or routine ID, or the day of a log or measurement. There is one schedule. */
 export const targetOf = (op: Op) =>
-  String(op.type === 'SAVE_WORKOUT' ? (op.clientId ?? op.workoutId) : (op.date ?? op.body.date))
+  op.type === 'SAVE_SCHEDULE' ? 'week' : String(op.clientId ?? op.workoutId ?? op.date ?? op.body.date)
 const sameRecord = (a: Op, b: Op) => a.type === b.type && targetOf(a) === targetOf(b)
 
 /** Timestamps from the server have no zone, so ours must match to sort with them. */
@@ -126,6 +161,11 @@ function fieldsOf(state: State, type: OpType, target: string): Fields | null {
     const log = state.dailyLogs.find((item) => item.date === target)
     return log ? logFields(log) : null
   }
+  if (type === 'SAVE_ROUTINE') {
+    const routine = state.routines.find((item) => item.id === target)
+    return routine ? routineFields(routine) : null
+  }
+  if (type === 'SAVE_SCHEDULE') return scheduleFields(state.schedule)
   const metric = state.bodyMetrics.find((item) => item.date === target)
   return metric ? metricFields(metric) : null
 }
@@ -153,6 +193,13 @@ function overlay(state: State, op: Op) {
   } else if (op.type === 'SAVE_DAILY_LOG') {
     const log = upsert(state.dailyLogs, (item) => item.date === target, { id: target, date: target, ...stamps })
     log.importedFields = log.importedFields?.filter((field) => !(field in changes))
+  } else if (op.type === 'SAVE_ROUTINE') {
+    const blank = { id: target, subtitle: null, warmup: [], guardrails: [], optional: [] }
+    const routine = upsert(state.routines, (item) => item.id === target, blank)
+    if ('name' in changes) routine.title = routine.name
+  } else if (op.type === 'SAVE_SCHEDULE') {
+    for (const [day, routine] of Object.entries(changes as Schedule))
+      setDay(state.schedule, day as Weekday, routine, now.slice(0, 10))
   } else upsert(state.bodyMetrics, (item) => item.date === target, { id: target, ...stamps })
 }
 
@@ -181,7 +228,8 @@ export class Store {
       workouts: of('workout'),
       dailyLogs: of('log'),
       bodyMetrics: of('metric'),
-      plans: of('plan'),
+      routines: of('routine'),
+      schedule: of('schedule'),
       goal: of<Dashboard['body']['goal']>('goal')[0],
       weekly: of<WeeklyAnalytics>('weekly')[0],
       analysis: of<Analysis>('analysis')[0],
@@ -234,7 +282,9 @@ export class Store {
   private async firstWaiting(): Promise<OutboxRow[]> {
     const first: OutboxRow[] = []
     for (const row of await this.outbox()) if (!first.some((earlier) => sameRecord(earlier.op, row.op))) first.push(row)
-    return first
+    // The schedule goes last, because the server must know a new routine before a day can hold it.
+    const last = (row: OutboxRow) => Number(row.op.type === 'SAVE_SCHEDULE')
+    return first.sort((a, b) => last(a) - last(b))
   }
 
   /** Leaves the waiting changes, and what the reminders need to know, with the background worker. */
@@ -330,7 +380,8 @@ export class Store {
           }),
           ...reply.dailyLogs.map((item) => put('log', item.date, item)),
           ...reply.bodyMetrics.map((item) => put('metric', item.date, item)),
-          ...reply.plans.map((item, index) => put('plan', String(index), item)),
+          ...reply.routines.map((item) => put('routine', item.id, item)),
+          ...reply.schedule.map((item, index) => put('schedule', String(index), item)),
           put('goal', '', reply.goal),
           put('weekly', '', reply.weekly),
           ...(reply.analysis ? [put('analysis', '', reply.analysis)] : []),
@@ -356,6 +407,8 @@ export class Store {
       await this.markSentByWorker()
       const done = { statement: 'DELETE FROM attention WHERE id = ?', values: [item.op.id] }
       const mine = Object.fromEntries(item.fields.map((field) => [field, item.op.body[field]]))
+      // Keeping an edit to a routine that was deleted on the server brings the routine back.
+      if (item.op.type === 'SAVE_ROUTINE') mine.archived = item.op.body.archived
       let target = targetOf(item.op)
       const exists = fieldsOf(await this.current(), item.op.type, target)
       // The server no longer has the workout, so it is saved as a new one.
@@ -382,6 +435,7 @@ export class Store {
       ]
     const op: Op = { id: crypto.randomUUID(), type, occurredAt, body, base }
     if (type === 'SAVE_DAILY_LOG') op.date = target
+    if (type === 'SAVE_ROUTINE') op.clientId = target
     if (type === 'SAVE_WORKOUT') {
       if (isUuid(target)) op.clientId = target
       else op.workoutId = Number(target)
@@ -453,6 +507,27 @@ export class Store {
       })
       return (await this.state()).bodyMetrics.find((item) => item.date === date)
     }
+    if (root === 'routines' && id) {
+      const input = routineFields(body as RoutineInput)
+      const { routines, schedule } = await this.state()
+      const key = nameKey(String(input.name))
+      if (!input.archived) {
+        if (!key || key === 'rest') throw new ApiError(400, 'Choose another name for this routine')
+        if (routines.some((item) => !item.archived && item.id !== id && nameKey(item.name) === key))
+          throw new ApiError(400, 'You already have a routine with this name')
+      }
+      await this.save('SAVE_ROUTINE', id, input, base ? routineFields(base as RoutineInput) : null)
+      if (input.archived) {
+        const week = Object.entries(scheduleFields(schedule)).filter(([, routine]) => routine === id)
+        if (week.length)
+          await this.save('SAVE_SCHEDULE', 'week', Object.fromEntries(week.map(([day]) => [day, null])), null)
+      }
+      return (await this.state()).routines.find((item) => item.id === id)
+    }
+    if (root === 'schedule') {
+      await this.save('SAVE_SCHEDULE', 'week', body as Fields, null)
+      return scheduleFields((await this.state()).schedule)
+    }
     throw new ApiError(404, 'This is not available on the phone.')
   }
 
@@ -477,6 +552,7 @@ export class Store {
       if (!state.goal) throw notFound('Synced data')
       return dashboard(state, state.goal, localDate())
     }
+    if (root === 'analytics' && id === 'training-days') return trainingDays(state.workouts, from!, to!)
     if (root === 'analytics') {
       if (!state.weekly) throw notFound('Weekly summary')
       return { ...state.weekly, syncedAt: (await this.meta()).lastSync }
@@ -486,10 +562,13 @@ export class Store {
       return state.analysis
     }
     if (root === 'training-plans') {
-      const plan = planFor(state.plans, id!, query.get('workoutType'))
+      const plan = planFor(state, id!, query.get('workoutType'))
       if (!plan) throw notFound('Training plan')
       return plan
     }
+    if (root === 'routines')
+      return state.routines.sort((a, b) => (nameKey(a.name) < nameKey(b.name) ? -1 : 1)) satisfies Routine[]
+    if (root === 'schedule') return scheduleFields(state.schedule)
     if (root === 'body-metrics') return list(state.bodyMetrics)
     if (root === 'daily-logs') {
       if (!id) return list(state.dailyLogs)
