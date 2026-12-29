@@ -30,6 +30,41 @@ npm run build
 npm run lint
 ```
 
+## Android app
+
+The app works offline and syncs with your home server over Wi-Fi. To install it and get updates, add this
+repository's URL in [Obtainium](https://github.com/ImranR98/Obtainium).
+
+### Release a version
+
+Releases need a signing key, created once and used only for this app:
+
+```bash
+keytool -genkeypair -keystore ~/body-dashboard-release.jks -alias bodydashboard -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Body Dashboard"
+```
+
+Keep that file and its password somewhere safe, outside this repository. Android only installs updates signed with the
+same key, and losing it means uninstalling the app along with its photos and any records not yet synced. Add both as
+repository secrets:
+
+```bash
+base64 -w 0 ~/body-dashboard-release.jks | gh secret set ANDROID_KEYSTORE_BASE64
+```
+
+```bash
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Pushing a tag such as `v0.1.0` then builds the APK and publishes it as a GitHub release.
+
+### Build locally
+
+Requires JDK 21 and the Android SDK:
+
+```bash
+cd frontend && npm run build:app && cd android && ./gradlew assembleDebug
+```
+
 ## Backend
 
 The backend is a Java 21 Spring Boot Maven project in `backend/`.
