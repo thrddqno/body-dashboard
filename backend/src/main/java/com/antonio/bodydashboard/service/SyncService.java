@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -105,6 +106,7 @@ public class SyncService {
 
     public SyncResponse sync(SyncRequest request) {
         List<Result> results = request.ops().stream().map(this::replay).toList();
+        nullSafe(request.health()).forEach(this::importHealth);
         return snapshot.execute(status -> {
             Instant generatedAt = clock.instant();
             LocalDate today = LocalDate.now(clock);
@@ -229,8 +231,20 @@ public class SyncService {
 
         FieldMerge merge = new FieldMerge(isNewer(op, log.getEditedAt(), log.getUpdatedAt()));
         DailyLogRequest merged = new DailyLogRequest(
-                merge.pick("sleepMinutes", base.sleepMinutes(), server.sleepMinutes(), phone.sleepMinutes()),
-                merge.pick("steps", base.steps(), server.steps(), phone.steps()),
+                merge.pick(
+                        "sleepMinutes",
+                        base(
+                                base.sleepMinutes(),
+                                server.sleepMinutes(),
+                                log.getImportedSleepMinutes(),
+                                phone.sleepMinutes()),
+                        server.sleepMinutes(),
+                        phone.sleepMinutes()),
+                merge.pick(
+                        "steps",
+                        base(base.steps(), server.steps(), log.getImportedSteps(), phone.steps()),
+                        server.steps(),
+                        phone.steps()),
                 merge.pick("energy", base.energy(), server.energy(), phone.energy()),
                 merge.pick("painNotes", base.painNotes(), server.painNotes(), phone.painNotes()),
                 merge.pick("recoveryNotes", base.recoveryNotes(), server.recoveryNotes(), phone.recoveryNotes()),
@@ -252,6 +266,51 @@ public class SyncService {
             dailyLogRepository.saveAndFlush(log);
         }
         return new Outcome(merge, server);
+    }
+
+    /** Fills what nobody typed. It is not an edit, so it leaves editedAt alone. */
+    private void importHealth(SyncRequest.HealthDay day) {
+        Integer steps = within(day.steps(), 200_000);
+        Integer sleep = within(day.sleepMinutes(), 1440);
+        if (day.date() == null || (steps == null && sleep == null)) {
+            return;
+        }
+        try {
+            write.executeWithoutResult(status -> {
+                DailyLog log = dailyLogRepository.findLockedByDate(day.date()).orElseGet(DailyLog::new);
+                boolean fillSteps = canFill(steps, log.getSteps(), log.getImportedSteps());
+                boolean fillSleep = canFill(sleep, log.getSleepMinutes(), log.getImportedSleepMinutes());
+                if (!fillSteps && !fillSleep) {
+                    return;
+                }
+                log.setDate(day.date());
+                if (fillSteps) {
+                    log.setSteps(steps);
+                    log.setImportedSteps(steps);
+                }
+                if (fillSleep) {
+                    log.setSleepMinutes(sleep);
+                    log.setImportedSleepMinutes(sleep);
+                }
+                dailyLogRepository.saveAndFlush(log);
+            });
+        } catch (DataIntegrityViolationException exception) {
+            // The website created this day's log at the same moment. The next sync sends the same numbers again.
+        }
+    }
+
+    /** A bad reading is skipped, because refusing the request would also hold up the changes sent with it. */
+    private static Integer within(Integer value, int max) {
+        return value != null && value > 0 && value <= max ? value : null;
+    }
+
+    private static boolean canFill(Integer value, Integer current, Integer imported) {
+        return value != null && !value.equals(current) && (current == null || current.equals(imported));
+    }
+
+    /** An imported value is nobody's edit, so a phone edit replaces it whatever its time. */
+    private static Integer base(Integer base, Integer server, Integer imported, Integer phone) {
+        return server != null && server.equals(imported) && !Objects.equals(phone, base) ? server : base;
     }
 
     private Outcome saveBodyMetric(SyncRequest.Op op) {

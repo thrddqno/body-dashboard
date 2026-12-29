@@ -106,6 +106,8 @@ export interface DailyLog extends DailyLogInput {
   date: string
   createdAt: string
   updatedAt: string
+  /** Fields filled from Mi Fitness and not changed since. */
+  importedFields?: string[]
 }
 
 export interface DateRange {

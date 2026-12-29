@@ -26,6 +26,15 @@ import org.json.JSONObject;
 final class Background {
 
     private static final Object LOCK = new Object();
+    private static final String[] LOG_FIELDS = {
+        "sleepMinutes",
+        "steps",
+        "energy",
+        "painNotes",
+        "recoveryNotes",
+        "estimatedCalories",
+        "estimatedProteinGrams",
+    };
 
     private Background() {}
 
@@ -58,7 +67,7 @@ final class Background {
                 parts.getString("url"),
                 parts.getString("token"),
                 parts.getString("certificate"),
-                parts.getString("body"),
+                Health.attach(context, parts.getString("body")),
                 () -> markAttempted(context, request, parts.optJSONArray("ids"))
             );
             if (reply == null) return;
@@ -123,7 +132,10 @@ final class Background {
     private static String days(JSONObject records) throws JSONException {
         Set<String> logged = new HashSet<>();
         JSONArray logs = records.getJSONArray("dailyLogs");
-        for (int i = 0; i < logs.length(); i++) logged.add(logs.getJSONObject(i).getString("date"));
+        for (int i = 0; i < logs.length(); i++) {
+            JSONObject log = logs.getJSONObject(i);
+            if (!onlyImported(log)) logged.add(log.getString("date"));
+        }
         JSONObject result = new JSONObject();
         JSONArray days = records.getJSONArray("days");
         for (int i = 0; i < days.length(); i++) {
@@ -132,6 +144,16 @@ final class Background {
             result.put(date, new JSONObject().put("status", day.getString("status")).put("logged", logged.contains(date)));
         }
         return result.toString();
+    }
+
+    /** Whether Mi Fitness filled in all there is, so the day still needs the person's own log. */
+    private static boolean onlyImported(JSONObject log) {
+        JSONArray imported = log.optJSONArray("importedFields");
+        if (imported == null || imported.length() == 0) return false;
+        Set<String> fields = new HashSet<>();
+        for (int i = 0; i < imported.length(); i++) fields.add(imported.optString(i));
+        for (String field : LOG_FIELDS) if (!log.isNull(field) && !fields.contains(field)) return false;
+        return true;
     }
 
     /** Today as last known, or null when there has been no sync for two weeks. */

@@ -1,6 +1,7 @@
 package com.antonio.bodydashboard;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -21,7 +22,10 @@ import org.json.JSONObject;
 /** Lets src/local/app.ts sync through {@link SyncClient}, and work with {@link Background} and {@link Reminders}. */
 @CapacitorPlugin(
     name = "SyncHttp",
-    permissions = @Permission(alias = "notifications", strings = Manifest.permission.POST_NOTIFICATIONS)
+    permissions = {
+        @Permission(alias = "notifications", strings = Manifest.permission.POST_NOTIFICATIONS),
+        @Permission(alias = "health", strings = { Health.READ_STEPS, Health.READ_SLEEP, Health.READ_IN_BACKGROUND }),
+    }
 )
 public class SyncHttpPlugin extends Plugin {
 
@@ -44,7 +48,10 @@ public class SyncHttpPlugin extends Plugin {
     }
 
     private void open(Intent intent) {
-        String path = intent.getStringExtra(PATH);
+        // Android asks why the app reads health data. Settings explains it.
+        String path = Intent.ACTION_VIEW_PERMISSION_USAGE.equals(intent.getAction())
+            ? "/settings"
+            : intent.getStringExtra(PATH);
         // Other apps can start this activity too, so only a path inside the app is followed.
         if (path == null || !path.matches("/[a-z?/=&-]*") || path.startsWith("//")) return;
         intent.removeExtra(PATH);
@@ -60,7 +67,7 @@ public class SyncHttpPlugin extends Plugin {
                     call.getString("url"),
                     call.getString("token"),
                     call.getString("certificate"),
-                    call.getString("body"),
+                    Health.attach(getContext(), call.getString("body")),
                     () -> true
                 );
                 call.resolve(new JSObject().put("status", reply.status()).put("body", reply.body()));
@@ -129,6 +136,47 @@ public class SyncHttpPlugin extends Plugin {
     @PermissionCallback
     private void answer(PluginCall call) {
         call.resolve(new JSObject().put("allowed", Reminders.allowed(getContext())));
+    }
+
+    /** Whether steps and sleep can be read, and what Mi Fitness has written in the past week. */
+    @PluginMethod
+    public void getHealth(PluginCall call) {
+        network.execute(() -> {
+            JSObject result = new JSObject().put("supported", Health.supported()).put("connected", false);
+            if (Health.supported() && Health.connected(getContext())) {
+                result.put("connected", true).put("background", Health.granted(getContext(), Health.READ_IN_BACKGROUND));
+                try {
+                    result.put("days", Health.read(getContext()));
+                } catch (Exception e) {
+                    call.reject("Could not read Health Connect.", e);
+                    return;
+                }
+            }
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void connectHealth(PluginCall call) {
+        requestPermissionForAlias("health", call, "healthAnswered");
+    }
+
+    @PermissionCallback
+    private void healthAnswered(PluginCall call) {
+        if (Health.connected(getContext())) call.resolve();
+        // After two refusals Android stops asking, and only its own settings can allow it.
+        else call.reject("Access was not allowed. You can allow Body Dashboard in Health Connect.");
+    }
+
+    /** Opens Health Connect's start page. Its page for one app is closed to other apps. */
+    @PluginMethod
+    public void openHealth(PluginCall call) {
+        try {
+            getActivity().startActivity(new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"));
+            call.resolve();
+        } catch (ActivityNotFoundException | SecurityException e) {
+            call.reject("Open Health Connect from Android settings.", e);
+        }
     }
 
     @Override

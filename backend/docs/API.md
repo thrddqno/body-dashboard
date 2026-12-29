@@ -181,6 +181,8 @@ Each entry in `ops` has:
 - `body`: the same body as the matching REST endpoint.
 - `base`: the version the phone started from, or null for a new record.
 
+An optional `health` list carries up to 31 days read from Mi Fitness, each with `date`, `steps` and `sleepMinutes`. After the `ops`, a number fills its daily log field only if the field is empty or still holds the last imported number, so a typed value always stays. Missing, zero or impossible numbers are skipped. An import is not an edit and never beats one. Daily logs list the fields still holding an imported number in `importedFields`.
+
 The server merges field by field. A field changed on one side keeps that change. If both sides changed it, the newer edit wins. A workout's whole exercise list, with its sets, is one field. The nightly job that marks workouts as missed does not count as an edit.
 
 | Result | Meaning |

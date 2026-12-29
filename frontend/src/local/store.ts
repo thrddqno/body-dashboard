@@ -150,9 +150,10 @@ function overlay(state: State, op: Op) {
       id: exercise.orderIndex,
       sets: exercise.sets.map((set) => ({ ...set, id: set.setNumber })),
     }))
-  } else if (op.type === 'SAVE_DAILY_LOG')
-    upsert(state.dailyLogs, (item) => item.date === target, { id: target, date: target, ...stamps })
-  else upsert(state.bodyMetrics, (item) => item.date === target, { id: target, ...stamps })
+  } else if (op.type === 'SAVE_DAILY_LOG') {
+    const log = upsert(state.dailyLogs, (item) => item.date === target, { id: target, date: target, ...stamps })
+    log.importedFields = log.importedFields?.filter((field) => !(field in changes))
+  } else upsert(state.bodyMetrics, (item) => item.date === target, { id: target, ...stamps })
 }
 
 export class Store {

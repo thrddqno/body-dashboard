@@ -145,6 +145,15 @@ describe('records on the phone', () => {
     expect(saved).toMatchObject({ steps: 5000, estimatedCalories: 2100, sleepMinutes: 400 })
   })
 
+  it('stops calling a number imported once it is typed over', async () => {
+    const imported = serverLog({ steps: 5000, sleepMinutes: 400, importedFields: ['sleepMinutes', 'steps'] })
+    await store.acknowledge(reply({ dailyLogs: [imported] }))
+    expect(await saveLog({ steps: 6500, sleepMinutes: 400 }, { ...imported })).toMatchObject({
+      steps: 6500,
+      importedFields: ['sleepMinutes'],
+    })
+  })
+
   it('treats a form opened before the day had a log as blank', async () => {
     await store.acknowledge(reply({ dailyLogs: [serverLog({ estimatedCalories: 2100 })] }))
     expect(await saveLog({ sleepMinutes: 400 }, null)).toMatchObject({ estimatedCalories: 2100, sleepMinutes: 400 })

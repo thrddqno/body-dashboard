@@ -274,6 +274,62 @@ function ReminderSettings() {
   )
 }
 
+const healthQuery = queryOptions({ queryKey: ['phone', 'health'], queryFn: () => Phone.getHealth() })
+
+function HealthSettings({ sync }: { sync: ReturnType<typeof useSync> }) {
+  const cache = useQueryClient()
+  // Access is also changed on Android's own screen, so look again on return.
+  const health = useQuery({ ...healthQuery, refetchOnWindowFocus: 'always' })
+  const connect = useMutation({
+    mutationFn: () => Phone.connectHealth(),
+    onSuccess: () => sync.mutate(),
+    onSettled: () => cache.invalidateQueries({ queryKey: healthQuery.queryKey }),
+  })
+  const open = useMutation({ mutationFn: () => Phone.openHealth() })
+  if (health.isPending) return <Loading compact label="Checking access" />
+  if (health.isError) return <ErrorState error={health.error} retry={() => void health.refetch()} />
+  const { supported, connected, background, days = [] } = health.data
+  if (!supported) return <p>This needs Android 14 or newer. You can still enter sleep and steps yourself.</p>
+  const latest = days.at(-1)
+  return (
+    <div className="form-stack">
+      {connected ? (
+        <p>
+          {latest
+            ? `Latest, ${recordDate(latest.date)}: ${[
+                latest.steps && `${formatValue(latest.steps)} steps`,
+                latest.sleepMinutes && `${minutesToHours(latest.sleepMinutes, 2)} h sleep`,
+              ]
+                .filter(Boolean)
+                .join(', ')}.`
+            : 'Nothing from Mi Fitness in the past week. Turn on Health Connect in Mi Fitness, sync your band, and check that Health Connect lists Mi Fitness as a data source.'}
+        </p>
+      ) : (
+        <p>
+          Reads only your steps and sleep, and sends them only to your PC. It fills blank fields and never replaces what
+          you typed.
+        </p>
+      )}
+      {connected && !background && <p>To sync while the app is closed, also allow access in the background.</p>}
+      {(connect.error ?? open.error) && (
+        <p role="alert" className="field-error">
+          {(connect.error ?? open.error)!.message}
+        </p>
+      )}
+      {!(connected && background) && (
+        <Button variant="primary" disabled={connect.isPending} onClick={() => connect.mutate()}>
+          {connected ? 'Allow in the background' : 'Connect sleep and steps'}
+        </Button>
+      )}
+      {(connected || connect.isError) && (
+        <Button disabled={open.isPending} onClick={() => open.mutate()}>
+          Open Health Connect
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function PhoneSettings() {
   const phone = useQuery(phoneQuery)
   const sync = useSync()
@@ -307,6 +363,9 @@ export function PhoneSettings() {
               {sync.isPending ? 'Syncing…' : 'Sync now'}
             </Button>
           </div>
+        </Panel>
+        <Panel title="Sleep and steps" subtitle="From Mi Fitness, through Android's Health Connect">
+          <HealthSettings sync={sync} />
         </Panel>
         <Panel title="Reminders" subtitle="Once a day, and only when something is still missing">
           <ReminderSettings />

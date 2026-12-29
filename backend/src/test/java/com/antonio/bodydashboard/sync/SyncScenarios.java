@@ -296,6 +296,81 @@ abstract class SyncScenarios {
         assertThat(workoutRepository.count()).isZero();
     }
 
+    @Test
+    void importedHealthFillsAndRefreshesOnlyWhatNobodyTyped() throws Exception {
+        JsonNode log = importHealth(5000, 430);
+        assertThat(log.path("importedFields")).hasSize(2);
+        assertThat(jdbc.queryForObject("select edited_at from daily_logs", java.sql.Timestamp.class))
+                .isNull();
+
+        // Later the same day, and sent twice.
+        importHealth(7000, 430);
+        importHealth(7000, 430);
+        assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(7000);
+
+        dailyLogs.upsert(DAY, logRequest(430, 6500, 2100));
+        log = importHealth(9000, 440);
+        assertThat(log.path("steps").asInt()).isEqualTo(6500);
+        assertThat(log.path("sleepMinutes").asInt()).isEqualTo(440);
+        assertThat(log.path("estimatedCalories").asInt()).isEqualTo(2100);
+        assertThat(log.path("importedFields")).hasSize(1);
+
+        dailyLogs.upsert(DAY, logRequest(440, null, 2100));
+        assertThat(importHealth(9000, 440).path("steps").asInt()).isEqualTo(9000);
+        assertThat(dailyLogRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void missingOrImpossibleHealthNumbersChangeNothing() throws Exception {
+        for (Integer bad : new Integer[] {null, 0, -4, 5_000_000}) {
+            assertThat(importHealth(bad, bad).isMissingNode()).isTrue();
+        }
+        importHealth(5000, null);
+        assertThat(importHealth(null, 430).path("steps").asInt()).isEqualTo(5000);
+    }
+
+    @Test
+    void aPhoneEditBeatsAnImportThatArrivedFirst() throws Exception {
+        var typed = log(Map.of("steps", 6500, "painNotes", "Knee"), null, Instant.now());
+        var added = log(
+                Map.of("steps", 6500, "painNotes", "Knee", "sleepMinutes", 400),
+                Map.of("steps", 6500, "painNotes", "Knee"),
+                Instant.now().minusSeconds(60));
+        importHealth(5000, 430);
+
+        assertThat(status(sync(typed))).isEqualTo("APPLIED");
+        assertThat(status(sync(added))).isEqualTo("APPLIED");
+
+        var saved = dailyLogs.getByDate(DAY);
+        assertThat(saved.steps()).isEqualTo(6500);
+        assertThat(saved.sleepMinutes()).isEqualTo(400);
+        assertThat(saved.painNotes()).isEqualTo("Knee");
+        assertThat(importHealth(9000, 440).path("importedFields")).isEmpty();
+    }
+
+    @Test
+    void savingAFormOpenedBeforeAnImportKeepsTheNewerNumbers() throws Exception {
+        importHealth(5000, 430);
+        importHealth(7000, 430);
+        var form = log(
+                Map.of("steps", 5000, "sleepMinutes", 430, "energy", "HIGH"),
+                Map.of("steps", 5000, "sleepMinutes", 430),
+                Instant.now());
+        assertThat(status(sync(form))).isEqualTo("APPLIED");
+        assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(7000);
+    }
+
+    /** Returns the day's log as the phone receives it. */
+    private JsonNode importHealth(Integer steps, Integer sleepMinutes) throws Exception {
+        Map<String, Object> day = new HashMap<>();
+        day.put("date", DAY.toString());
+        day.put("steps", steps);
+        day.put("sleepMinutes", sleepMinutes);
+        var response = post("/api/sync", TOKEN, Map.of("ops", List.of(), "health", List.of(day)));
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return mapper.readTree(response.body()).path("dailyLogs").path(0);
+    }
+
     static Map<String, Object> op(String type, Map<String, Object> body, Map<String, Object> base, Instant at) {
         Map<String, Object> op = new HashMap<>();
         op.put("id", UUID.randomUUID());

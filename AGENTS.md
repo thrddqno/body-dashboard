@@ -85,7 +85,8 @@ Do not independently redesign existing components.
 Build the APK with `./gradlew assembleDebug` in `frontend/android/`.
 
 While the app is closed, `SyncWorker` syncs and `Reminders` notifies. They share `Background.java` with the app and
-must never open the app's database. A change that may have been sent must not be edited in place; see `takeBack`.
+must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync; which of them to
+keep is decided only by `SyncService`. A change that may have been sent must not be edited in place; see `takeBack`.
 
 ---
 

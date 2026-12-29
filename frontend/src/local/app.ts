@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from '@capacitor/core'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import type { DailyLog } from '../api/contracts'
 import { localDate, shiftDate } from '../utils/format'
 import { openPhoneDb } from './db'
 import { days, weekOf } from './rules'
@@ -18,7 +19,7 @@ export const Phone = registerPlugin<{
   post(request: Server & { body: string }): Promise<{ status: number; body: string }>
   handOver(work: {
     request?: string
-    records: { days: { date: string; status: string }[]; dailyLogs: { date: string }[] }
+    records: { days: { date: string; status: string }[]; dailyLogs: DailyLog[] }
   }): Promise<void>
   takeBack(): Promise<{ sent: string[] }>
   savedReply(): Promise<{ number?: number; body?: string }>
@@ -26,6 +27,14 @@ export const Phone = registerPlugin<{
   getReminders(): Promise<{ allowed: boolean } & Record<ReminderKind, Reminder>>
   setReminder(reminder: Reminder & { kind: ReminderKind }): Promise<void>
   allowReminders(): Promise<{ allowed: boolean }>
+  getHealth(): Promise<{
+    supported: boolean
+    connected: boolean
+    background?: boolean
+    days?: { date: string; steps?: number; sleepMinutes?: number }[]
+  }>
+  connectHealth(): Promise<void>
+  openHealth(): Promise<void>
   addListener(event: 'open', listener: (event: { path: string }) => void): Promise<PluginListenerHandle>
 }>('SyncHttp')
 
@@ -61,7 +70,7 @@ async function handOver(store: Store) {
           : undefined,
         records: {
           days: days(state, start, shiftDate(today, 14), today).map(({ date, status }) => ({ date, status })),
-          dailyLogs: state.dailyLogs.filter((log) => log.date >= start).map(({ date }) => ({ date })),
+          dailyLogs: state.dailyLogs.filter((log) => log.date >= start),
         },
       })
     })

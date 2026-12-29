@@ -56,6 +56,10 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
   const pending = save.isPending
   const server = save.error instanceof ApiError ? save.error.fieldErrors : {}
 
+  const start = initialValues(log)
+  const importedHint = (field: keyof DailyLogInput, name: keyof typeof values) =>
+    log?.importedFields?.includes(field) && values[name] === start[name] ? 'From Mi Fitness' : undefined
+
   function update(name: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [name]: value }))
     setErrors((current) => ({ ...current, [name]: '' }))
@@ -154,7 +158,11 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
               )}
             </>
           ) : (
-            <Field label="Sleep (hours)" error={errors.sleepHours || server.sleepMinutes}>
+            <Field
+              label="Sleep (hours)"
+              error={errors.sleepHours || server.sleepMinutes}
+              hint={importedHint('sleepMinutes', 'sleepHours')}
+            >
               {(props) => (
                 <Input
                   {...props}
@@ -165,7 +173,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
               )}
             </Field>
           )}
-          <Field label="Steps" error={errors.steps || server.steps}>
+          <Field label="Steps" error={errors.steps || server.steps} hint={importedHint('steps', 'steps')}>
             {(props) => (
               <Input
                 {...props}

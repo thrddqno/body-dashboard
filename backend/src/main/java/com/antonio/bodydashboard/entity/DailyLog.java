@@ -56,6 +56,12 @@ public class DailyLog {
     @Column(name = "edited_at")
     private Instant editedAt;
 
+    @Column(name = "imported_steps")
+    private Integer importedSteps;
+
+    @Column(name = "imported_sleep_minutes")
+    private Integer importedSleepMinutes;
+
     @PrePersist
     void prePersist() {
         LocalDateTime now = LocalDateTime.now();
@@ -166,5 +172,21 @@ public class DailyLog {
 
     public void setEditedAt(Instant editedAt) {
         this.editedAt = editedAt;
+    }
+
+    public Integer getImportedSteps() {
+        return importedSteps;
+    }
+
+    public void setImportedSteps(Integer importedSteps) {
+        this.importedSteps = importedSteps;
+    }
+
+    public Integer getImportedSleepMinutes() {
+        return importedSleepMinutes;
+    }
+
+    public void setImportedSleepMinutes(Integer importedSleepMinutes) {
+        this.importedSleepMinutes = importedSleepMinutes;
     }
 }

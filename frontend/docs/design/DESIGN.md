@@ -45,6 +45,7 @@ At 767px and below the layout is its own design, shared by the browser and the A
 - **Shape and type:** 24px panels, a hero with one tight corner, the `--cookie` shape for finished things, and the serif display font for titles and key numbers. Touch targets are at least 48px.
 - **Motion:** `--spring` moves shape and position only, never color or opacity, and stops with reduced motion.
 - **Exercise figures:** transparent drawings on a copper `--cookie`, on the hero and the logging screen. They are decoration, so exercises without one show nothing. They play four reps and stop. `figures.ts` maps names to files; the source and terms are in `docs/licenses/repdb.md`, and More carries the required credit.
+- **Imported numbers:** a daily log field filled from Mi Fitness says **From Mi Fitness** under it until the value is changed. Imported numbers alone do not stop the daily log reminder.
 - **Sheets** cover the tabs and return focus to what opened them. Tables scroll inside their own container.
 
 ## Shared components and forms

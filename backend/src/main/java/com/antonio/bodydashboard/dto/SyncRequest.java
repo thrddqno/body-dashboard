@@ -9,7 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public record SyncRequest(@NotNull @Size(max = 500) List<@NotNull @Valid Op> ops) {
+/** @param health recent days read from Mi Fitness, or null when the phone has no access to them */
+public record SyncRequest(
+        @NotNull @Size(max = 500) List<@NotNull @Valid Op> ops,
+        @Size(max = 31) List<@NotNull HealthDay> health) {
+
+    /** Either number may be missing. Sleep belongs to the day it ended. */
+    public record HealthDay(LocalDate date, Integer steps, Integer sleepMinutes) {}
 
     public enum Type {
         SAVE_WORKOUT,
