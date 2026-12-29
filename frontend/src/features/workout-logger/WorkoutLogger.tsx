@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, isApp } from '../../api/client'
 import type { Workout } from '../../api/contracts'
@@ -333,7 +333,7 @@ function Overview({
     }
     const exercises = [...draft.exercises, { name: added, plan: null, targets: [], sets: [] }]
     void change({ ...draft, exercises, current: exercises.length - 1 })
-    open(exercises.length - 1)
+    back()
   }
 
   return (
@@ -478,10 +478,17 @@ function Overview({
   )
 }
 
+const live = () => import('../../local/live')
+
 function Logger({ initial }: { initial: WorkoutDraft }) {
   const cache = useQueryClient()
   const [draft, setDraft] = useState(initial)
-  const [overview, setOverview] = useState(!initial.exercises.length)
+  const latest = useRef(draft)
+  const [search, setSearch] = useSearchParams()
+  const finishing = search.has('finish')
+  const [atEnd, setAtEnd] = useState(!initial.exercises.length)
+  // Stop on the card opens this screen at its last step, also when it is already open.
+  const overview = atEnd || finishing
   const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle')
 
   async function change(next: WorkoutDraft) {
@@ -496,10 +503,37 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
       setSaved('failed')
     }
   }
-  const open = (current: number) => {
-    setDraft((latest) => ({ ...latest, current }))
-    setOverview(false)
+  // The card follows every set, and stays after leaving only when something was logged.
+  useEffect(() => {
+    latest.current = draft
+    if (isApp) void live().then(({ showLive }) => showLive(draft))
+  }, [draft])
+  useEffect(() => {
+    if (!isApp) return
+    void live().then(({ overLock }) => overLock(true))
+    return () => {
+      void live().then(({ overLock, hideLive }) => {
+        void overLock(false)
+        if (!loggedSets(latest.current)) void hideLive()
+      })
+    }
+  }, [])
+  const showSets = () => {
+    setAtEnd(false)
+    if (finishing)
+      setSearch(
+        (params) => {
+          params.delete('finish')
+          return params
+        },
+        { replace: true },
+      )
     window.scrollTo(0, 0)
+  }
+  // Saved too, so the card and a restart open the same exercise.
+  const open = (current: number) => {
+    void change({ ...draft, current })
+    showSets()
   }
   const failure = saved === 'failed' && (
     <div className="error-state" role="alert">
@@ -512,14 +546,14 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
     return (
       <>
         {failure}
-        <Overview draft={draft} change={change} open={open} back={() => setOverview(false)} />
+        <Overview draft={draft} change={change} open={open} back={showSets} />
       </>
     )
   const { current, exercises } = draft
   const before = exercises[current - 1]
   const after = exercises[current + 1]
   const finish = () => {
-    setOverview(true)
+    setAtEnd(true)
     window.scrollTo(0, 0)
   }
   return (

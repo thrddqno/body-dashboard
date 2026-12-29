@@ -8,8 +8,16 @@ import { makeQueryClient } from './api/queries'
 import './index.css'
 
 const queryClient = makeQueryClient()
-if (isApp)
-  void import('./local/app').then((phone) => phone.startPhoneApp(queryClient, (path) => void router.navigate(path)))
+if (isApp) {
+  const openPath = (path: string) => {
+    // The card can open the logging screen while it is already open. Back should not return to a second copy.
+    const replace = [path, router.state.location.pathname + router.state.location.search].every((to) =>
+      to.startsWith('/workouts?log='),
+    )
+    void router.navigate(path, { replace })
+  }
+  void import('./local/app').then((phone) => phone.startPhoneApp(queryClient, openPath))
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -52,8 +52,9 @@ public class SyncHttpPlugin extends Plugin {
         String path = Intent.ACTION_VIEW_PERMISSION_USAGE.equals(intent.getAction())
             ? "/settings"
             : intent.getStringExtra(PATH);
-        // Other apps can start this activity too, so only a path inside the app is followed.
-        if (path == null || !path.matches("/[a-z?/=&-]*") || path.startsWith("//")) return;
+        // Other apps can start this activity too, so only a path inside the app is followed. Workout types are free text,
+        // so an encoded one is allowed.
+        if (path == null || !path.matches("/[A-Za-z0-9?/=&%+.*_-]*") || path.startsWith("//")) return;
         intent.removeExtra(PATH);
         // Kept until the page is ready to listen.
         notifyListeners("open", new JSObject().put(PATH, path), true);

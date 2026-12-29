@@ -5,4 +5,6 @@
     <string name="reminder_workout">Today’s workout is not logged yet</string>
     <string name="reminder_log">Today’s daily log is missing</string>
     <string name="reminder_text">Tap to open it</string>
+    <string name="live_workout">Workout in progress</string>
+    <string name="live_stop">Stop workout</string>
 </resources>

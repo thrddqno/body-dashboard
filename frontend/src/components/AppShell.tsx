@@ -12,6 +12,7 @@ import { Button, Hint } from './ui'
 
 /** In the phone app, asks to pair before showing any screen. */
 const PhoneGate = isApp ? lazy(() => import('../local/PhoneSettings').then((x) => ({ default: x.PhoneGate }))) : null
+const LiveWorkoutBar = isApp ? lazy(() => import('../local/LiveWorkoutBar')) : null
 
 type Theme = 'light' | 'dark'
 export type ShellContext = { theme: Theme; toggleTheme: () => void }
@@ -133,6 +134,11 @@ export function AppShell() {
             <Outlet context={context} />
           )}
         </main>
+        {LiveWorkoutBar && !logging && (
+          <Suspense>
+            <LiveWorkoutBar />
+          </Suspense>
+        )}
         {mobile && <PhoneNav />}
         <Notifications theme={theme} mobile={mobile} />
       </div>

@@ -10,6 +10,7 @@ import type {
   Measurement,
   TrainingPlan,
   Workout,
+  WorkoutInput,
   WorkoutStatus,
   WorkoutSummary,
 } from '../api/contracts'
@@ -140,7 +141,7 @@ const training = (workouts: Workout[]) =>
   workouts.filter((item) => item.status === 'COMPLETED' && !isRest(item.workoutType))
 
 /** WorkoutAnalyticsService.workoutVolume, in kg */
-export const workoutVolume = (workout: Workout) =>
+export const workoutVolume = (workout: Pick<WorkoutInput, 'exercises'>) =>
   workout.exercises
     .flatMap((exercise) => exercise.sets)
     .reduce((sum, set) => sum + Math.round(set.weightKg * 100) * set.reps, 0) / 100

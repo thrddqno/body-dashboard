@@ -91,6 +91,9 @@ keep is decided only by `SyncService`. A change that may have been sent must not
 Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
 location or other metadata is kept.
 
+`local/live.ts` drives the workout card (`LiveWorkoutPlugin`) and the bar above the bottom nav bar. Only the logging
+screen may show over the lock screen: `overLock` is on while it is open and must go off with it.
+
 ---
 
 ### Backend

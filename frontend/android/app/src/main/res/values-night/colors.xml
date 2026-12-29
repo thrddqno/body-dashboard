@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="live_accent">#E0925F</color>
+    <color name="live_on_accent">#1A1511</color>
+    <color name="live_paper">#4A3A30</color>
+</resources>

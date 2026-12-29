@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SyncHttpPlugin.class);
         registerPlugin(PhotosPlugin.class);
+        registerPlugin(LiveWorkoutPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Back returns to the previous screen first, and leaves the app from the first one.

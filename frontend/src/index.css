@@ -3191,3 +3191,88 @@ textarea.control {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* The unfinished workout above the tabs, only in the Android app. */
+.app-shell:has(.live-bar) .main-content {
+  padding-bottom: calc(var(--tabs-height) + 112px);
+}
+.live-bar {
+  position: fixed;
+  z-index: 19;
+  inset: auto 12px calc(var(--tabs-height) + 10px);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.live-bar > a:first-child {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.live-bar .exercise-figure {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.live-bar .exercise-figure img {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.live-bar a > span:last-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.live-bar strong {
+  font-family: var(--display-font);
+  font-size: 19px;
+  font-weight: var(--fw-regular);
+}
+.live-bar .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-bar progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--accent-soft);
+}
+.live-bar progress::-webkit-progress-bar {
+  background: var(--accent-soft);
+}
+.live-bar progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--accent);
+}
+.live-stop {
+  display: grid;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.live-bar a:focus-visible {
+  border-radius: 18px;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

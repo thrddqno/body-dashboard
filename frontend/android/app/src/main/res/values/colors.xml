@@ -2,4 +2,7 @@
 <resources>
     <color name="ic_launcher_background">#39291F</color>
     <color name="reminder">#8B442A</color>
+    <color name="live_accent">#8B442A</color>
+    <color name="live_on_accent">#FFF9EE</color>
+    <color name="live_paper">#F2E0D3</color>
 </resources>
