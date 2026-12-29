@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-re
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, ApiError } from '../../api/client'
+import { api, ApiError, isApp } from '../../api/client'
 import type { Workout } from '../../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
 import { ErrorState, Loading } from '../../components/shared'
@@ -312,14 +312,14 @@ function Overview({
       }
       return api.createWorkout({ ...body, clientId: finished.id })
     },
-    success: 'Workout saved.',
+    success: isApp ? undefined : 'Workout saved.',
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
       void change({ ...draft, exercises: [], notes: '' }).then(() =>
-        navigate(`/workouts/${result.id}`, { replace: true }),
+        navigate(`/workouts/${result.id}${isApp ? '?done' : ''}`, { replace: true }),
       )
     },
   })

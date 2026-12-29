@@ -113,6 +113,24 @@ class PhoneRulesContractTest {
                     .as("plan for %s", expected)
                     .isEqualTo(text(expected.get("title")));
         }
+        var training = workoutAnalytics.summarizeWeek(LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 31));
+        ObjectNode volumes = mapper.createObjectNode();
+        training.workoutVolumes()
+                .forEach(volume -> volumes.set(keys.get(volume.workoutId()), plain(volume.totalVolume())));
+        assertThat(volumes).isEqualTo(contract.get("volumes"));
+        for (JsonNode expected : contract.get("heaviestSets")) {
+            var set = training.personalRecords().stream()
+                    .filter(records ->
+                            records.exerciseName().equals(expected.get("name").asString()))
+                    .findFirst()
+                    .orElseThrow()
+                    .highestWeight()
+                    .orElseThrow();
+            assertThat(keys.get(set.workoutId()))
+                    .isEqualTo(expected.get("workout").asString());
+            assertThat(set.weightKg()).isEqualByComparingTo(number(expected.get("weightKg")));
+            assertThat(set.reps()).isEqualTo(expected.get("reps").asInt());
+        }
     }
 
     private void load(JsonNode contract, Map<String, Long> ids, Map<Long, String> keys) {

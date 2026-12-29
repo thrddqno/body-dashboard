@@ -136,6 +136,46 @@ export function lastExercise(
   return null
 }
 
+const training = (workouts: Workout[]) =>
+  workouts.filter((item) => item.status === 'COMPLETED' && !isRest(item.workoutType))
+
+/** WorkoutAnalyticsService.workoutVolume, in kg */
+export const workoutVolume = (workout: Workout) =>
+  workout.exercises
+    .flatMap((exercise) => exercise.sets)
+    .reduce((sum, set) => sum + Math.round(set.weightKg * 100) * set.reps, 0) / 100
+
+export type SetRecord = { workoutId: Workout['id']; name: string; weightKg: number; reps: number }
+const beats = (a: SetRecord, b: SetRecord) => a.weightKg > b.weightKg || (a.weightKg === b.weightKg && a.reps > b.reps)
+
+/** WorkoutAnalyticsService.highestWeight: the heaviest set, then the most reps. Names must match exactly. */
+export function heaviestSet(workouts: Workout[], name: string): SetRecord | null {
+  let best: SetRecord | null = null
+  for (const workout of training(workouts))
+    for (const exercise of workout.exercises)
+      for (const { weightKg, reps } of exercise.exerciseName === name ? exercise.sets : []) {
+        const set = { workoutId: workout.id, name, weightKg, reps }
+        if (!best || beats(set, best)) best = set
+      }
+  return best
+}
+
+/** Best sets of this workout that beat every earlier one. Doing an exercise for the first time is not a record. */
+export function newRecords(workouts: Workout[], workout: Workout): SetRecord[] {
+  const earlier = workouts.filter((item) => item.id !== workout.id && byDate(item, workout) < 0)
+  return [...new Set(workout.exercises.map((exercise) => exercise.exerciseName))].flatMap((name) => {
+    const best = heaviestSet([workout], name)
+    const before = heaviestSet(earlier, name)
+    return best && before && beats(best, before) ? [best] : []
+  })
+}
+
+/** Which completed workout of its week this is, counting from 1. */
+export function numberInWeek(workouts: Workout[], workout: Workout) {
+  const { start } = weekOf(workout.date)
+  return training(workouts).filter((item) => item.date >= start && byDate(item, workout) <= 0).length
+}
+
 const retiredTypes = new Set(['PUSH', 'PULL', 'LEGS', 'UPPER', 'LOWER'])
 
 /** TrainingPlanService.getForDate */

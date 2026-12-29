@@ -28,8 +28,10 @@ export function AppShell() {
   const theme = preference ?? (systemDark ? 'dark' : 'light')
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('body-dashboard-sidebar') === 'collapsed')
   const { pathname, search } = useLocation()
-  // Logging a workout uses the whole phone screen.
-  const logging = pathname === '/workouts' && new URLSearchParams(search).has('log')
+  const query = new URLSearchParams(search)
+  // Logging a workout and sharing it use the whole phone screen.
+  const logging =
+    (pathname === '/workouts' && query.has('log')) || ['done', 'camera', 'share'].some((step) => query.has(step))
   const lastPath = useRef(pathname)
   const main = useRef<HTMLElement>(null)
 

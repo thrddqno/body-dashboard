@@ -757,5 +757,18 @@
       "workoutType": "SWIMMING",
       "title": null
     }
+  ],
+  "volumes": {
+    "oldBench": 400,
+    "sundayBefore": 400,
+    "monday": 1027.5,
+    "thursdayFirst": 440,
+    "thursdaySecond": 345,
+    "nextWeek": 480
+  },
+  "heaviestSets": [
+    { "name": "Bench Press", "weightKg": 60, "reps": 8, "workout": "nextWeek" },
+    { "name": "Rope Pressdown", "weightKg": 20, "reps": 12, "workout": "monday" },
+    { "name": "Squat", "weightKg": 80, "reps": 5, "workout": "sundayBefore" }
   ]
 }

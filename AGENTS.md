@@ -88,6 +88,9 @@ While the app is closed, `SyncWorker` syncs and `Reminders` notifies. They share
 must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync; which of them to
 keep is decided only by `SyncService`. A change that may have been sent must not be edited in place; see `takeBack`.
 
+Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
+location or other metadata is kept.
+
 ---
 
 ### Backend
@@ -343,8 +346,8 @@ Analytics logic should be testable without an AI provider.
 ### Phone app exception
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
-status, completed and missed counts, latest weight and distance to target, the last time an exercise was done, and
-which plan applies to a date. Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
+status, completed and missed counts, latest weight and distance to target, the last time an exercise was done,
+which plan applies to a date, a workout's volume and each exercise's heaviest set. Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 
 ---

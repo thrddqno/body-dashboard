@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { isApp } from '../api/client'
 import type { WorkoutSummary } from '../api/contracts'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
@@ -17,6 +18,8 @@ import { legacyWorkoutTypes, workoutTypeOptions } from '../features/workouts/typ
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { fullDate, isDate, localDate, recordDate, workoutType } from '../utils/format'
 
+const HistoryCards = isApp ? lazy(() => import('../local/HistoryCards')) : null
+
 const pageSizes = [7, 15, 30].map((size) => ({ value: String(size), label: String(size) }))
 const filters = [{ value: 'all', label: 'All statuses' }, ...statusOptions]
 
@@ -26,13 +29,22 @@ function History({ today }: { today: string }) {
   const [size, setSize] = useState(7)
   const [status, setStatus] = useState('all')
   const [type, setType] = useState('')
-  const filtered = status !== 'all' || type.trim() !== ''
+  const [photosOnly, setPhotosOnly] = useState(false)
+  const photos = useQuery({
+    queryKey: ['phone', 'photos'],
+    queryFn: async () => (await import('../local/photos')).listPhotos(),
+    enabled: isApp,
+  })
+  const filtered = photosOnly || status !== 'all' || type.trim() !== ''
   const paginated = useQuery({ ...queries.workoutPage(page, size), enabled: !filtered })
   const all = useQuery({ ...queries.workouts(), enabled: filtered })
   const result = filtered ? all : paginated
   const matches =
     all.data?.filter(
-      (workout) => (status === 'all' || workout.status === status) && (!type || workout.workoutType === type),
+      (workout) =>
+        (status === 'all' || workout.status === status) &&
+        (!type || workout.workoutType === type) &&
+        (!photosOnly || String(workout.id) in (photos.data ?? {})),
     ) ?? []
   const workouts = filtered ? matches.slice(page * size, (page + 1) * size) : (paginated.data?.workouts ?? [])
   const total = filtered ? matches.length : (paginated.data?.totalElements ?? 0)
@@ -56,6 +68,23 @@ function History({ today }: { today: string }) {
         title="Session history"
         subtitle={mobile ? undefined : 'Logged volume is unavailable from the workout API.'}
       >
+        {isApp && (
+          <div className="history-chips" role="group" aria-label="Show">
+            {[false, true].map((only) => (
+              <button
+                key={String(only)}
+                type="button"
+                aria-pressed={photosOnly === only}
+                onClick={() => {
+                  setPage(0)
+                  setPhotosOnly(only)
+                }}
+              >
+                {only ? 'Photos' : 'All'}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="history-filters">
           <Field label="Workout type">
             {(props) => (
@@ -96,14 +125,24 @@ function History({ today }: { today: string }) {
         ) : result.isError ? (
           <ErrorState error={result.error} retry={() => void result.refetch()} />
         ) : workouts.length ? (
-          mobile ? (
+          HistoryCards ? (
+            <Suspense fallback={<Loading label="Loading workouts" />}>
+              <HistoryCards workouts={workouts} />
+            </Suspense>
+          ) : mobile ? (
             <WorkoutRows workouts={workouts} />
           ) : (
             <WorkoutTable workouts={workouts} />
           )
         ) : (
           <Empty
-            message={filtered ? 'No sessions match these filters.' : 'No workouts recorded yet.'}
+            message={
+              filtered
+                ? photosOnly
+                  ? 'No workouts with a photo match.'
+                  : 'No sessions match these filters.'
+                : 'No workouts recorded yet.'
+            }
             action={
               filtered ? (
                 <Button
@@ -111,6 +150,7 @@ function History({ today }: { today: string }) {
                     setPage(0)
                     setStatus('all')
                     setType('')
+                    setPhotosOnly(false)
                   }}
                 >
                   Clear filters

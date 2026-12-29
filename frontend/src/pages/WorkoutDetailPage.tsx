@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, Pencil, Share2 } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isApp } from '../api/client'
 import type { Workout, WorkoutStatus } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
@@ -12,6 +12,8 @@ import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { useSave } from '../hooks/useSave'
 import { formatValue, fullDate, workoutType } from '../utils/format'
+
+const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
 
 function WorkoutStatusPanel({ workout }: { workout: Workout }) {
   const cache = useQueryClient()
@@ -99,13 +101,22 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
         title={workoutType(workout.workoutType)}
         description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
         action={
-          canEdit &&
-          !editing && (
-            <Button variant="primary" onClick={() => setEditing(true)}>
-              <Pencil size={16} />
-              Edit workout
-            </Button>
-          )
+          canEdit
+            ? !editing && (
+                <Button variant="primary" onClick={() => setEditing(true)}>
+                  <Pencil size={16} />
+                  Edit workout
+                </Button>
+              )
+            : isApp &&
+              !isRest(workout.workoutType) && (
+                <Button asChild variant="primary">
+                  <Link to="?done">
+                    <Share2 size={16} aria-hidden="true" />
+                    Photo and sharing
+                  </Link>
+                </Button>
+              )
         }
       />
       {editing && canEdit ? (
@@ -164,6 +175,7 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
 
 export function WorkoutDetailPage() {
   const { id = '' } = useParams()
+  const [search] = useSearchParams()
   const valid =
     (/^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n) ||
     (isApp && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))
@@ -180,6 +192,13 @@ export function WorkoutDetailPage() {
           <Loading label="Loading workout" />
         )}
       </>
+    )
+  const step = (['done', 'camera', 'share'] as const).find((name) => search.has(name))
+  if (ShareWorkout && step)
+    return (
+      <Suspense fallback={<Loading label="Loading workout" />}>
+        <ShareWorkout workout={workout.data} step={step} />
+      </Suspense>
     )
   return <WorkoutDetails key={id} workout={workout.data} />
 }

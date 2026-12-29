@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../backend/src/test/resources/contract/phone-rules.json'
 import type { Dashboard, Workout, WorkoutSummary } from '../api/contracts'
-import { dashboard, lastExercise, planFor, type Records, type StoredPlan } from './rules'
+import {
+  dashboard,
+  heaviestSet,
+  lastExercise,
+  newRecords,
+  numberInWeek,
+  planFor,
+  workoutVolume,
+  type Records,
+  type StoredPlan,
+} from './rules'
 
 const records = {
   workouts: contract.workouts.map(({ key, ...workout }, index) => ({
@@ -39,5 +49,39 @@ describe('rules shared with the backend', () => {
   it.each(contract.planLookups)('plan for $date and $workoutType', (expected) => {
     const plan = planFor(contract.plans as unknown as StoredPlan[], expected.date, expected.workoutType)
     expect(plan?.title ?? null).toBe(expected.title)
+  })
+  it.each(Object.entries(contract.volumes))('volume of %s', (id, expected) => {
+    expect(workoutVolume(byKey(id))).toBe(expected)
+  })
+  it.each(contract.heaviestSets)('heaviest $name', ({ workout, ...expected }) => {
+    expect(heaviestSet(records.workouts, expected.name)).toEqual({ ...expected, workoutId: workout })
+  })
+})
+
+const byKey = (id: string) => records.workouts.find((workout) => workout.id === id)!
+const recordsOf = (id: string) => newRecords(records.workouts, byKey(id)).map((set) => `${set.weightKg}x${set.reps}`)
+
+describe('new records', () => {
+  it('compares with earlier workouts only', () => {
+    expect(recordsOf('thursdayFirst')).toEqual(['55x8'])
+    expect(recordsOf('thursdaySecond')).toEqual(['57.5x6'])
+    expect(recordsOf('nextWeek')).toEqual(['60x8'])
+  })
+  it('does not count the first time an exercise is done', () => {
+    expect(recordsOf('oldBench')).toEqual([])
+    expect(recordsOf('sundayBefore')).toEqual([])
+  })
+  it('counts more reps at the same weight, but not a repeat', () => {
+    const again = (reps: number) => {
+      const best = byKey('nextWeek')
+      const sets = [{ ...best.exercises[0]!.sets[0]!, reps }]
+      return { ...best, id: 'again', date: '2026-01-20', exercises: [{ ...best.exercises[0]!, sets }] }
+    }
+    expect(newRecords(records.workouts, again(8))).toEqual([])
+    expect(newRecords(records.workouts, again(9))).toHaveLength(1)
+  })
+  it('numbers completed workouts within their week', () => {
+    expect(numberInWeek(records.workouts, byKey('monday'))).toBe(1)
+    expect(numberInWeek(records.workouts, byKey('thursdaySecond'))).toBe(3)
   })
 })

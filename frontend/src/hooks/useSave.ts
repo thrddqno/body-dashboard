@@ -9,7 +9,8 @@ export function useSave<T, R>({
   onSaved,
 }: {
   save: (payload: T) => Promise<R>
-  success: string | ((result: R) => string)
+  /** Leave out when the next screen already says it. */
+  success?: string | ((result: R) => string)
   onCommitted?: (result: R) => void
   onSaved?: (result: R) => void
 }) {
@@ -35,7 +36,7 @@ export function useSave<T, R>({
     void mutation
       .mutateAsync(payload, {
         onSuccess: (result) => {
-          toast.success(typeof success === 'function' ? success(result) : success)
+          if (success) toast.success(typeof success === 'function' ? success(result) : success)
           saved?.()
           onSaved?.(result)
         },

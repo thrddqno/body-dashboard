@@ -42,6 +42,9 @@ At 767px and below the layout is its own design, shared by the browser and the A
 - **Navigation:** five fixed slots, Today, Workouts, Log, Progress and More. Log opens a sheet (`?add` in the address, so Back closes it) for a workout, weight or daily log. Settings, the theme and less common pages live under More. The tabs hide while logging a workout and while the keyboard is open.
 - **Today:** one hero card with the session and a single action, then what is still to log, the week, and the plan.
 - **Logging:** one exercise at a time, filled in from last time, with steppers and one Log set button. Each set is stored on the phone before "Saved on this phone" appears. Finish turns the draft into a record.
+- **Done (app only):** kg lifted, sets, exercises and new records, then Add photo and Share workout. Add photo opens a full-screen camera with the gallery bottom left, the shutter in the middle and switch camera bottom right.
+- **Share cards (app only):** 1080 × 1920, drawn by `local/card.ts` for both the preview and the shared image, always in the same colors. Text goes to whichever half covers less of the faces, and Text at top or bottom overrides it. Never put body weight on a card.
+- **History (app only):** All or Photos, with photo, sets, kg and new records.
 - **Shape and type:** 24px panels, a hero with one tight corner, the `--cookie` shape for finished things, and the serif display font for titles and key numbers. Touch targets are at least 48px.
 - **Motion:** `--spring` moves shape and position only, never color or opacity, and stops with reduced motion.
 - **Exercise figures:** transparent drawings on a copper `--cookie`, on the hero and the logging screen. They are decoration, so exercises without one show nothing. They play four reps and stop. `figures.ts` maps names to files; the source and terms are in `docs/licenses/repdb.md`, and More carries the required credit.
