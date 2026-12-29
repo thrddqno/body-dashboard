@@ -7,3 +7,34 @@ services:
     depends_on: !reset []
     volumes:
       - ./deploy/nginx.host.conf:/etc/nginx/conf.d/default.conf:ro
+
+  # The only service reachable from the home network. Serves /api/sync over HTTPS and nothing else.
+  # Needs the files made by deploy/pair-phone.sh.
+  sync-gateway:
+    image: nginx:1.29-alpine
+    container_name: body-dashboard-sync-gateway
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+    cap_drop: [ALL]
+    # The key is readable only by its owner; workers drop to the nginx user.
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 64m
+    pids_limit: 64
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - type: bind
+        source: ./deploy/nginx.sync.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+      - type: bind
+        source: ${HOME}/.local/share/body-dashboard/sync
+        target: /etc/nginx/sync
+        read_only: true
+        bind:
+          create_host_path: false
