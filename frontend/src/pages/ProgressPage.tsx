@@ -108,7 +108,7 @@ export function ProgressPage() {
           <span className="row-icon">
             <Sparkles size={20} aria-hidden="true" />
           </span>
-          <span>
+          <span className="row-text">
             <strong>AI analysis</strong>
             <span className="muted small">
               {analysis.data ? `Saved ${shortTimestamp(analysis.data.generatedAt)}` : 'None saved yet'}
@@ -120,7 +120,7 @@ export function ProgressPage() {
           <span className="row-icon">
             <Ruler size={20} aria-hidden="true" />
           </span>
-          <span>
+          <span className="row-text">
             <strong>All measurements</strong>
             <span className="muted small">Weight, waist and body fat</span>
           </span>

@@ -119,7 +119,7 @@ function CheckRow({
       <span className={`row-icon ${done ? 'row-done' : 'row-todo'}`}>
         {done ? <Check size={20} aria-hidden="true" /> : <Icon size={20} aria-hidden="true" />}
       </span>
-      <span>
+      <span className="row-text">
         <strong>{title}</strong>
         <span className="muted small">{detail}</span>
       </span>
@@ -188,7 +188,7 @@ export function PhoneToday({ data, weekly }: { data: Dashboard; weekly?: WeeklyA
           {dateLabel(today, { weekday: 'long' })}
         </h1>
         {weekly?.syncedAt && (
-          <Link to="/settings" className="muted small">
+          <Link to="/settings/sync" className="muted small">
             <CloudCheck size={16} aria-hidden="true" />
             Synced {syncTime(weekly.syncedAt)}
           </Link>

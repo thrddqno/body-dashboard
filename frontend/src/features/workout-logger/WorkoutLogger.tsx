@@ -389,7 +389,7 @@ function Overview({
                 <span className={`row-icon ${exercise.sets.length ? 'row-done' : ''}`}>
                   {exercise.sets.length ? <Check size={20} aria-hidden="true" /> : index + 1}
                 </span>
-                <span>
+                <span className="row-text">
                   <strong>{exercise.name}</strong>
                   <span className="muted small">{exercise.sets.map(setText).join(', ') || 'No sets logged'}</span>
                 </span>

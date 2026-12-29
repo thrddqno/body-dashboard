@@ -7,8 +7,28 @@ import { TodayPage } from './pages/TodayPage'
 
 // The phone reaches only the sync endpoint, so its settings are about syncing instead of AI connectors and MCP.
 const settings: RouteObject[] = isApp
-  ? [{ path: 'settings', lazy: async () => ({ Component: (await import('./local/PhoneSettings')).PhoneSettings }) }]
+  ? [
+      { path: 'more', lazy: async () => ({ Component: (await import('./local/PhoneMore')).PhoneMore }) },
+      { path: 'settings', loader: () => redirect('/more') },
+      {
+        path: 'settings/sync',
+        lazy: async () => ({ Component: (await import('./local/settings/SyncSettings')).SyncSettings }),
+      },
+      {
+        path: 'settings/reminders',
+        lazy: async () => ({ Component: (await import('./local/settings/ReminderSettings')).ReminderSettings }),
+      },
+      {
+        path: 'settings/health',
+        lazy: async () => ({ Component: (await import('./local/settings/HealthSettings')).HealthSettings }),
+      },
+      {
+        path: 'settings/privacy',
+        lazy: async () => ({ Component: (await import('./local/settings/PrivacySettings')).PrivacySettings }),
+      },
+    ]
   : [
+      { path: 'more', lazy: async () => ({ Component: (await import('./pages/MorePage')).MorePage }) },
       {
         path: 'settings',
         lazy: async () => ({ Component: (await import('./pages/SettingsPage')).SettingsPage }),
@@ -41,7 +61,7 @@ export const router = createBrowserRouter([
       },
       { path: 'analysis', lazy: async () => ({ Component: (await import('./pages/AnalysisPage')).AnalysisPage }) },
       { path: 'progress', lazy: async () => ({ Component: (await import('./pages/ProgressPage')).ProgressPage }) },
-      { path: 'more', lazy: async () => ({ Component: (await import('./pages/MorePage')).MorePage }) },
+      { path: 'settings/goals', lazy: async () => ({ Component: (await import('./pages/GoalsPage')).GoalsPage }) },
       ...settings,
       { path: '*', element: <NotFound /> },
     ],

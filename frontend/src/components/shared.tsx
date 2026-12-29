@@ -1,16 +1,39 @@
-import { ArrowRight, CircleAlert, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleAlert, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { WorkoutStatus } from '../api/contracts'
 import { statusOptions } from '../features/workouts/status'
 import { Badge, Button } from './ui'
 
+/** Returns to where you were, or to the parent screen when a widget or notification opened this one. */
+function BackButton({ to }: { to: string }) {
+  const navigate = useNavigate()
+  return (
+    <Button asChild variant="ghost" className="icon-button page-back">
+      <Link
+        to={to}
+        aria-label="Back"
+        onClick={(event) => {
+          if (!(window.history.state as { idx?: number } | null)?.idx) return
+          event.preventDefault()
+          void navigate(-1)
+        }}
+      >
+        <ArrowLeft size={24} aria-hidden="true" />
+      </Link>
+    </Button>
+  )
+}
+
 export function PageHeader({
+  back,
   context,
   title,
   description,
   action,
 }: {
+  /** The parent screen. Phones show a back button to it. */
+  back?: string
   context: string
   title: string
   description?: ReactNode
@@ -18,6 +41,7 @@ export function PageHeader({
 }) {
   return (
     <header className="page-header">
+      {back && <BackButton to={back} />}
       <div className="page-heading">
         <p className="eyebrow">{context}</p>
         <h1>{title}</h1>

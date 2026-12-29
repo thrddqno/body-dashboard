@@ -148,7 +148,7 @@ function MeasurementTiles({ history }: { history: Measurement[] }) {
           <section className="panel measure-tile" key={metric}>
             <h2>{metric}</h2>
             <Icon size={18} className="panel-icon" aria-hidden="true" />
-            <p className="measure-value">{formatValue(latest?.[field], unit)}</p>
+            <p className={`measure-value ${latest ? '' : 'measure-empty'}`}>{formatValue(latest?.[field], unit)}</p>
             {latest && (
               <time className="muted small" dateTime={latest.date}>
                 {recordDate(latest.date)}
@@ -158,6 +158,40 @@ function MeasurementTiles({ history }: { history: Measurement[] }) {
         )
       })}
     </div>
+  )
+}
+
+/** One row per date. A phone is too narrow for a column per measurement. */
+function MeasurementRows({ history }: { history: Measurement[] }) {
+  const [shown, setShown] = useState(10)
+  return (
+    <>
+      <ul className="measure-rows" aria-label="Measurement history">
+        {history.slice(0, shown).map((item) => (
+          <li key={item.id}>
+            <span className="row-text">
+              {recordDate(item.date)}
+              {(item.waistCm != null || item.bodyFatPercentage != null) && (
+                <span className="muted small">
+                  {[
+                    item.waistCm != null && `Waist ${formatValue(item.waistCm, 'cm')}`,
+                    item.bodyFatPercentage != null && `Body fat ${formatValue(item.bodyFatPercentage, '%')}`,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+              )}
+            </span>
+            <strong>{formatValue(item.weightKg, 'kg')}</strong>
+          </li>
+        ))}
+      </ul>
+      {shown < history.length && (
+        <Button className="show-more" onClick={() => setShown(shown + 20)}>
+          Show more
+        </Button>
+      )}
+    </>
   )
 }
 
@@ -185,6 +219,7 @@ export function MeasurementsPage() {
   return (
     <>
       <PageHeader
+        back="/progress"
         context="Body tracking"
         title="Measurements"
         description="Weight, waist and body fat over time."
@@ -202,7 +237,7 @@ export function MeasurementsPage() {
             trigger={
               <Button variant="primary">
                 <Plus size={17} />
-                Add measurement
+                <span className="action-label">Add measurement</span>
               </Button>
             }
           >
@@ -239,7 +274,9 @@ export function MeasurementsPage() {
             </Segments>
           </Panel>
           <Panel title="Measurement history">
-            {all.length ? (
+            {all.length && mobile ? (
+              <MeasurementRows history={all} />
+            ) : all.length ? (
               <Table label="Measurement history">
                 <thead>
                   <tr>

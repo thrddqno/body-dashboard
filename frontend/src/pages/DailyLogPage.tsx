@@ -2,15 +2,25 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, ClipboardList, Footprints, Utensils } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { DailyLog, DailyLogInput, Energy } from '../api/contracts'
 import { energyLevels } from '../api/contracts'
 import { invalidateRecordViews, queries } from '../api/queries'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
-import { Badge, Button, Field, Input, SelectField } from '../components/ui'
+import { Badge, Button, Choices, Field, Input, SelectField } from '../components/ui'
+import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
-import { fullDate, hoursToMinutes, isDate, localDate, minutesToHours, shiftDate, workoutType } from '../utils/format'
+import {
+  dateLabel,
+  fullDate,
+  hoursToMinutes,
+  isDate,
+  localDate,
+  minutesToHours,
+  shiftDate,
+  workoutType,
+} from '../utils/format'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../utils/validation'
 
 const energyOptions = [
@@ -44,7 +54,13 @@ function useDailySave(date: string) {
   })
 }
 
+const sleepModes = [
+  { value: 'duration', label: 'Duration' },
+  { value: 'times', label: 'Start and end times' },
+]
+
 function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeof useDailySave> }) {
+  const mobile = useMedia(mobileMedia)
   const [sleepMode, setSleepMode] = useState('duration')
   const [sleepStart, setSleepStart] = useState('')
   const [sleepEnd, setSleepEnd] = useState('')
@@ -101,7 +117,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
 
   return (
     <form id="daily-log-form" ref={form} noValidate onSubmit={submit} aria-busy={pending}>
-      <p className="muted form-intro" id="daily-save-note">
+      <p className="muted form-intro max-md:sr-only" id="daily-save-note">
         Saving replaces the whole record for this date. Blank fields are saved as unrecorded.
       </p>
       <div className="daily-grid">
@@ -111,40 +127,50 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
             Sleep and activity
           </h2>
           <Field label="Sleep entry">
-            {(props) => (
-              <SelectField
-                {...props}
-                options={[
-                  { value: 'duration', label: 'Duration' },
-                  { value: 'times', label: 'Start and end times' },
-                ]}
-                value={sleepMode}
-                onChange={setSleepMode}
-              />
-            )}
+            {({ 'aria-invalid': invalid, ...props }) =>
+              mobile ? (
+                <Choices
+                  {...props}
+                  label="Sleep entry"
+                  options={sleepModes}
+                  value={sleepMode}
+                  onChange={(mode) => mode && setSleepMode(mode)}
+                />
+              ) : (
+                <SelectField
+                  {...props}
+                  aria-invalid={invalid}
+                  options={sleepModes}
+                  value={sleepMode}
+                  onChange={setSleepMode}
+                />
+              )
+            }
           </Field>
           {sleepMode === 'times' ? (
             <>
-              <Field label="Sleep start">
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="time"
-                    value={sleepStart}
-                    onChange={(event) => setSleepStart(event.target.value)}
-                  />
-                )}
-              </Field>
-              <Field label="Sleep end">
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="time"
-                    value={sleepEnd}
-                    onChange={(event) => setSleepEnd(event.target.value)}
-                  />
-                )}
-              </Field>
+              <div className="field-pair">
+                <Field label="Sleep start">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="time"
+                      value={sleepStart}
+                      onChange={(event) => setSleepStart(event.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label="Sleep end">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="time"
+                      value={sleepEnd}
+                      onChange={(event) => setSleepEnd(event.target.value)}
+                    />
+                  )}
+                </Field>
+              </div>
               <p className="muted small">This entry uses the wake date. Only duration is saved.</p>
               {timedMinutes != null && (
                 <p role="status">
@@ -184,15 +210,28 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
             )}
           </Field>
           <Field label="Energy" error={server.energy}>
-            {(props) => (
-              <SelectField
-                {...props}
-                disabled={pending}
-                options={energyOptions}
-                value={values.energy}
-                onChange={(value) => update('energy', value)}
-              />
-            )}
+            {({ 'aria-invalid': invalid, ...props }) =>
+              mobile ? (
+                <Choices
+                  {...props}
+                  label="Energy"
+                  className="choices-scale"
+                  clearable
+                  options={energyOptions.slice(1)}
+                  value={values.energy === 'none' ? null : values.energy}
+                  onChange={(value) => update('energy', value ?? 'none')}
+                />
+              ) : (
+                <SelectField
+                  {...props}
+                  aria-invalid={invalid}
+                  disabled={pending}
+                  options={energyOptions}
+                  value={values.energy}
+                  onChange={(value) => update('energy', value)}
+                />
+              )
+            }
           </Field>
         </fieldset>
         <fieldset className="panel daily-group" disabled={pending} aria-labelledby="daily-nutrition">
@@ -200,26 +239,28 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
             <Utensils size={18} aria-hidden="true" />
             Nutrition
           </h2>
-          <Field label="Estimated calories (kcal)" error={errors.estimatedCalories || server.estimatedCalories}>
-            {(props) => (
-              <Input
-                {...props}
-                inputMode="numeric"
-                value={values.estimatedCalories}
-                onChange={(event) => update('estimatedCalories', event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Estimated protein (g)" error={errors.estimatedProteinGrams || server.estimatedProteinGrams}>
-            {(props) => (
-              <Input
-                {...props}
-                inputMode="numeric"
-                value={values.estimatedProteinGrams}
-                onChange={(event) => update('estimatedProteinGrams', event.target.value)}
-              />
-            )}
-          </Field>
+          <div className="field-pair">
+            <Field label="Estimated calories (kcal)" error={errors.estimatedCalories || server.estimatedCalories}>
+              {(props) => (
+                <Input
+                  {...props}
+                  inputMode="numeric"
+                  value={values.estimatedCalories}
+                  onChange={(event) => update('estimatedCalories', event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Estimated protein (g)" error={errors.estimatedProteinGrams || server.estimatedProteinGrams}>
+              {(props) => (
+                <Input
+                  {...props}
+                  inputMode="numeric"
+                  value={values.estimatedProteinGrams}
+                  onChange={(event) => update('estimatedProteinGrams', event.target.value)}
+                />
+              )}
+            </Field>
+          </div>
         </fieldset>
         <fieldset className="panel daily-group" disabled={pending} aria-labelledby="daily-recovery">
           <h2 id="daily-recovery">
@@ -255,33 +296,69 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
   )
 }
 
+/** Arrows for a day at a time. The date itself opens the phone's calendar. */
+function DaySwitcher({ date, status }: { date: string; status: string }) {
+  const navigate = useNavigate()
+  const input = useRef<HTMLInputElement>(null)
+  const step = (days: number, label: string, Icon: typeof ChevronLeft) => (
+    <Button asChild variant="ghost" className="icon-button">
+      <Link replace to={`/daily-log/${shiftDate(date, days)}`} aria-label={label}>
+        <Icon size={22} aria-hidden="true" />
+      </Link>
+    </Button>
+  )
+  return (
+    <div className="day-switcher">
+      {step(-1, 'Previous day', ChevronLeft)}
+      <label onClick={() => input.current?.showPicker()}>
+        <strong>{dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</strong>
+        <span className="muted small">{status}</span>
+        <input
+          ref={input}
+          type="date"
+          aria-label="Choose a day"
+          value={date}
+          onChange={(event) =>
+            isDate(event.target.value) && void navigate(`/daily-log/${event.target.value}`, { replace: true })
+          }
+        />
+      </label>
+      {step(1, 'Next day', ChevronRight)}
+    </div>
+  )
+}
+
 function Day({ date }: { date: string }) {
+  const mobile = useMedia(mobileMedia)
   const log = useQuery(queries.dailyLog(date))
   const save = useDailySave(date)
   return (
     <>
       <PageHeader
+        back="/more"
         context="Daily log"
-        title={fullDate(date)}
+        title={mobile ? 'Daily log' : fullDate(date)}
         description={
-          <div className="date-navigation">
-            <Button asChild className="icon-button">
-              <Link to={`/daily-log/${shiftDate(date, -1)}`} aria-label="Previous day">
-                <ChevronLeft size={18} />
-              </Link>
-            </Button>
-            <Button asChild className="icon-button">
-              <Link to={`/daily-log/${shiftDate(date, 1)}`} aria-label="Next day">
-                <ChevronRight size={18} />
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to="/daily-log">Today</Link>
-            </Button>
-            {log.isSuccess && (
-              <Badge tone={log.data ? 'success' : 'neutral'}>{log.data ? 'Entry recorded' : 'No entry'}</Badge>
-            )}
-          </div>
+          !mobile && (
+            <div className="date-navigation">
+              <Button asChild className="icon-button">
+                <Link to={`/daily-log/${shiftDate(date, -1)}`} aria-label="Previous day">
+                  <ChevronLeft size={18} />
+                </Link>
+              </Button>
+              <Button asChild className="icon-button">
+                <Link to={`/daily-log/${shiftDate(date, 1)}`} aria-label="Next day">
+                  <ChevronRight size={18} />
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to="/daily-log">Today</Link>
+              </Button>
+              {log.isSuccess && (
+                <Badge tone={log.data ? 'success' : 'neutral'}>{log.data ? 'Entry recorded' : 'No entry'}</Badge>
+              )}
+            </div>
+          )
         }
         action={
           <Button
@@ -295,6 +372,7 @@ function Day({ date }: { date: string }) {
           </Button>
         }
       />
+      {mobile && <DaySwitcher date={date} status={log.isSuccess ? (log.data ? 'Entry recorded' : 'No entry') : '…'} />}
       {log.isPending ? (
         <Loading label="Loading daily log" />
       ) : log.isError ? (
@@ -313,7 +391,7 @@ export function DailyLogPage() {
   if (!date && dashboard.isPending)
     return (
       <>
-        <PageHeader context="Recovery" title="Daily log" />
+        <PageHeader back="/more" context="Recovery" title="Daily log" />
         <Loading label="Loading date" />
       </>
     )

@@ -129,6 +129,40 @@ export function Segments<T extends string>({
   )
 }
 
+/** One of a few short answers, all in view. Without `clearable`, one is always chosen. */
+export function Choices<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  clearable,
+  ...props
+}: {
+  label: string
+  value: T | null
+  options: readonly { value: T; label: string }[]
+  onChange: (value: T | null) => void
+  clearable?: boolean
+  className?: string
+  id?: string
+  'aria-describedby'?: string
+}) {
+  return (
+    <div {...props} className={`choices ${props.className ?? ''}`} role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(clearable && option.value === value ? null : option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Badge({
   children,
   tone = 'neutral',

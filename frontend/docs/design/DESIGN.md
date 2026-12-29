@@ -25,7 +25,7 @@ Always label statuses in text. The focus ring uses copper and a 3px offset. Neut
 
 ## Type and spacing
 
-Use the system sans stack for controls, tables, and body text. Georgia is reserved for page titles, the main training title and headline body values. Text inherits tabular numerals. Page titles are 40–66px on desktop, 37–49px on mobile. Panel headings use 16px, prose 15px, controls and table text 13–15px, and secondary labels 11–12px. Limit prose to 70 characters per line and allow wrapping on names and notes.
+Use the system sans stack for controls, tables, and body text. Georgia is reserved for page titles, the main training title and headline body values. Text inherits tabular numerals. Page titles are 40–66px on desktop, 30px on phones. Panel headings use 16px, prose 15px, controls and table text 13–15px, and secondary labels 11–12px. Limit prose to 70 characters per line and allow wrapping on names and notes.
 
 Space items on a 4px base with 8px, 12px, 16px, 20px, 24px and 36px steps. Use 12px panel radii, 7px control radii and 20px desktop grid gaps. Mobile grids use 12px or 16px gaps. Layout has no decorative motion. Disable movement in overlays and notifications for reduced-motion preferences.
 
@@ -39,7 +39,7 @@ The Today view uses a wide training column alongside a check-in and goals rail. 
 
 At 767px and below the layout is its own design, shared by the browser and the Android app. Desktop never uses these rules.
 
-- **Navigation:** five fixed slots, Today, Workouts, Log, Progress and More. Log opens a sheet (`?add` in the address, so Back closes it) for a workout, weight or daily log. Settings, the theme and less common pages live under More. The tabs hide while logging a workout and while the keyboard is open.
+- **Navigation:** five fixed slots, Today, Workouts, Log, Progress and More. Log opens a sheet (`?add` in the address, so Back closes it) for a workout, weight or daily log. Settings, the theme and less common pages live under More. Every other screen has a back button, which returns to where you were, or to its parent when a widget or notification opened it. The tabs hide while logging a workout and while the keyboard is open.
 - **Today:** one hero card with the session and a single action, then what is still to log, the week, and the plan.
 - **Logging:** one exercise at a time, filled in from last time, with steppers and one Log set button. Each set is stored on the phone before "Saved on this phone" appears. Finish turns the draft into a record.
 - **Live workout (app only):** a silent notification and a bar directly above the bottom nav bar, both with the exercise drawing, workout type, current set, progress and Stop. The set comes before the exercise name, which can be cut off. Stop opens the Finish step and never discards sets. The logging screen also shows over the lock screen.
@@ -47,8 +47,12 @@ At 767px and below the layout is its own design, shared by the browser and the A
 - **Done (app only):** kg lifted, sets, exercises and new records, then Add photo and Share workout. Add photo opens a full-screen camera with the gallery bottom left, the shutter in the middle and switch camera bottom right.
 - **Share cards (app only):** 1080 × 1920, drawn by `local/card.ts` for both the preview and the shared image, always in the same colors. Text goes to whichever half covers less of the faces, and Top or Bottom overrides it. No background gives a transparent PNG of the text alone, to place over a photo in a story. The Muscles card colors a drawn front and back by sets: one for an exercise's main muscle, half for its others, compared with that workout's hardest worked muscle. Keep the photo bright and the text small and centered: one idea per card, quiet label above strong number, pale body with copper as the only accent. Never put body weight on a card.
 - **History (app only):** All or Photos, with photo, sets, kg and new records.
+- **Settings:** More is the hub, in groups: Your records, Your PC (Connections in a browser), Preferences, Privacy and About. Each screen passes plain data to `features/settings/SettingsList.tsx`, which draws the rows: `link`, `info`, `toggle`, `time`, `choice` (options in a sheet), `edit` (a form in a sheet) and `action`. Add a setting by adding one item. The app's own screens are in `local/settings/`. Goals are read-only because the server's private configuration owns them.
+- **Forms:** use `Choices` when all the answers fit in view, such as energy. The save button sits on a solid bar above the tabs or keyboard. Desktop keeps selects.
+- **Messages** appear above the tabs and any save bar, so they never block Back or Save.
+- **Corners:** `--control-radius` 14px, `--radius-md` 18px, `--radius` 24px and `--radius-lg` 32px. Do not add others.
 - **Shape and type:** 24px panels, a hero with one tight corner, the `--cookie` shape for finished things, and the serif display font for titles and key numbers. Touch targets are at least 48px.
-- **Motion:** `--spring` moves shape and position only, never color or opacity, and stops with reduced motion.
+- **Motion:** `--spring` moves shape and position only, never color or opacity, and stops with reduced motion. Everything you tap shrinks slightly. New screens fade in for 160ms.
 - **Exercise figures:** transparent drawings on a copper `--cookie`, on the hero and the logging screen. They are decoration, so exercises without one show nothing. They play four reps and stop. `figures.ts` maps names to files; the source and terms are in `docs/licenses/repdb.md`, and More carries the required credit.
 - **Imported numbers:** a daily log field filled from Mi Fitness says **From Mi Fitness** under it until the value is changed. Imported numbers alone do not stop the daily log reminder.
 - **Sheets** cover the tabs and return focus to what opened them. Tables scroll inside their own container.

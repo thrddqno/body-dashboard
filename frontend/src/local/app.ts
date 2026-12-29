@@ -36,6 +36,7 @@ export const Phone = registerPlugin<{
   }>
   connectHealth(): Promise<void>
   openHealth(): Promise<void>
+  getVersion(): Promise<{ version: string }>
   addListener(event: 'open', listener: (event: { path: string }) => void): Promise<PluginListenerHandle>
 }>('SyncHttp')
 
@@ -99,7 +100,7 @@ let client: QueryClient | undefined
 let running: Promise<void> | undefined
 let again = false
 
-const warnRefused = () => toast.warning('A change needs your attention. See Settings.', { duration: 10_000 })
+const warnRefused = () => toast.warning('A change needs your attention. Open More, then Sync.', { duration: 10_000 })
 
 /** Resolves once synced; rejects with the reason when the server cannot be used. */
 export function syncNow(): Promise<void> {
@@ -133,7 +134,7 @@ export function syncNow(): Promise<void> {
   return running
 }
 
-/** Being away from home is normal, so automatic attempts fail quietly. Settings shows when it last worked. */
+/** Being away from home is normal, so automatic attempts fail quietly. Sync settings show when it last worked. */
 const quietSync = () => syncNow().catch(() => {})
 
 /** The status bar icons must contrast with the theme chosen in the app, not the system one. */

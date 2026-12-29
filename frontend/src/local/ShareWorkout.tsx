@@ -106,7 +106,7 @@ function Done({ workout, card, photo }: { workout: Workout; card: Card; photo?: 
               <span className="row-icon row-record">
                 <Trophy size={20} aria-hidden="true" />
               </span>
-              <span>
+              <span className="row-text">
                 <strong>New record</strong>
                 <span className="muted small">
                   {record.name}, {setLabel(record)}

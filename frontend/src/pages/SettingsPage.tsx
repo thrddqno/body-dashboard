@@ -5,6 +5,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader
+        back="/more"
         context="Preferences"
         title="Settings"
         description="Choose how AI works with your training journal."

@@ -6,7 +6,7 @@ import { isApp } from '../api/client'
 import type { WorkoutSummary } from '../api/contracts'
 import { queries } from '../api/queries'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
-import { Button, Field, Input, SelectField } from '../components/ui'
+import { Button, Choices, Field, Input, SelectField } from '../components/ui'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { DayMark } from '../features/phone/DayMark'
@@ -26,16 +26,18 @@ const filters = [{ value: 'all', label: 'All statuses' }, ...statusOptions]
 function History({ today }: { today: string }) {
   const mobile = useMedia(mobileMedia)
   const [page, setPage] = useState(0)
-  const [size, setSize] = useState(7)
+  const [size, setSize] = useState(mobile ? 15 : 7)
   const [status, setStatus] = useState('all')
-  const [type, setType] = useState('')
+  const [type, setType] = useState('all')
   const [photosOnly, setPhotosOnly] = useState(false)
   const photos = useQuery({
     queryKey: ['phone', 'photos'],
     queryFn: async () => (await import('../local/photos')).listPhotos(),
     enabled: isApp,
   })
-  const filtered = photosOnly || status !== 'all' || type.trim() !== ''
+  const filtering = photosOnly || status !== 'all' || type !== 'all'
+  // A phone loads everything once and shows more when asked; wider screens have pages.
+  const filtered = mobile || filtering
   const paginated = useQuery({ ...queries.workoutPage(page, size), enabled: !filtered })
   const all = useQuery({ ...queries.workouts(), enabled: filtered })
   const result = filtered ? all : paginated
@@ -43,7 +45,7 @@ function History({ today }: { today: string }) {
     all.data?.filter(
       (workout) =>
         (status === 'all' || workout.status === status) &&
-        (!type || workout.workoutType === type) &&
+        (type === 'all' || workout.workoutType === type) &&
         (!photosOnly || String(workout.id) in (photos.data ?? {})),
     ) ?? []
   const workouts = filtered ? matches.slice(page * size, (page + 1) * size) : (paginated.data?.workouts ?? [])
@@ -54,36 +56,38 @@ function History({ today }: { today: string }) {
       <PageHeader
         context="Training"
         title="Workouts"
-        description="Browse your sessions or log a workout."
+        description={mobile ? undefined : 'Browse your sessions or log a workout.'}
         action={
-          <Button asChild variant="primary">
-            <Link to={workoutLogUrl(today)}>
-              <Plus size={17} />
-              Log workout
-            </Link>
-          </Button>
+          // Phones have the round Log button.
+          !mobile && (
+            <Button asChild variant="primary">
+              <Link to={workoutLogUrl(today)}>
+                <Plus size={17} />
+                Log workout
+              </Link>
+            </Button>
+          )
         }
       />
       <Panel
+        className="history-panel"
         title="Session history"
         subtitle={mobile ? undefined : 'Logged volume is unavailable from the workout API.'}
       >
         {isApp && (
-          <div className="history-chips" role="group" aria-label="Show">
-            {[false, true].map((only) => (
-              <button
-                key={String(only)}
-                type="button"
-                aria-pressed={photosOnly === only}
-                onClick={() => {
-                  setPage(0)
-                  setPhotosOnly(only)
-                }}
-              >
-                {only ? 'Photos' : 'All'}
-              </button>
-            ))}
-          </div>
+          <Choices
+            label="Show"
+            className="history-chips"
+            value={photosOnly ? 'photos' : 'all'}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'photos', label: 'Photos' },
+            ]}
+            onChange={(shown) => {
+              setPage(0)
+              setPhotosOnly(shown === 'photos')
+            }}
+          />
         )}
         <div className="history-filters">
           <Field label="Workout type">
@@ -96,10 +100,10 @@ function History({ today }: { today: string }) {
                   setType(value)
                 }}
                 options={[
-                  { value: '', label: 'All workout types' },
+                  { value: 'all', label: 'All workout types' },
                   ...workoutTypeOptions([
                     ...legacyWorkoutTypes,
-                    type,
+                    ...(type === 'all' ? [] : [type]),
                     ...(all.data ?? paginated.data?.workouts ?? []).map((workout) => workout.workoutType),
                   ]),
                 ]}
@@ -137,19 +141,19 @@ function History({ today }: { today: string }) {
         ) : (
           <Empty
             message={
-              filtered
+              filtering
                 ? photosOnly
                   ? 'No workouts with a photo match.'
                   : 'No sessions match these filters.'
                 : 'No workouts recorded yet.'
             }
             action={
-              filtered ? (
+              filtering ? (
                 <Button
                   onClick={() => {
                     setPage(0)
                     setStatus('all')
-                    setType('')
+                    setType('all')
                     setPhotosOnly(false)
                   }}
                 >
@@ -163,11 +167,16 @@ function History({ today }: { today: string }) {
             }
           />
         )}
+        {mobile && size < total && (
+          <Button className="show-more" onClick={() => setSize(size + 15)}>
+            Show more
+          </Button>
+        )}
         <div className="pagination">
           <p className="muted small" aria-live="polite">
             {result.isSuccess && (total > 0 ? `${total} ${total === 1 ? 'session' : 'sessions'}` : '0 sessions')}
           </p>
-          <div className="pagination-controls">
+          <div className="pagination-controls wide-only">
             <Field label="Per page">
               {(props) => (
                 <SelectField
@@ -207,12 +216,12 @@ function History({ today }: { today: string }) {
 
 function WorkoutRows({ workouts }: { workouts: WorkoutSummary[] }) {
   return (
-    <ul className="workout-rows" aria-label="Workout history">
+    <ul className="phone-list" aria-label="Workout history">
       {workouts.map(({ id, date, status, workoutType: type }) => (
         <li key={id}>
           <Link className="phone-row" to={`/workouts/${id}`}>
             <DayMark status={isRest(type) ? 'REST' : status === 'COMPLETED' ? 'DONE' : status} />
-            <span>
+            <span className="row-text">
               <strong>{workoutType(type)}</strong>
               <span className="muted small">
                 {recordDate(date)}, {statusOptions.find((option) => option.value === status)?.label.toLowerCase()}
@@ -232,11 +241,12 @@ function NewWorkout({ date, type }: { date: string; type?: string }) {
   return (
     <>
       <PageHeader
+        back="/workouts"
         context="Workout log"
         title="Log workout"
         description={fullDate(date)}
         action={
-          <Button asChild>
+          <Button asChild className="wide-only">
             <Link to="/workouts">
               <ArrowLeft size={16} />
               Session history

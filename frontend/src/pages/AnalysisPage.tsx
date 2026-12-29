@@ -22,6 +22,7 @@ export function AnalysisPage() {
   return (
     <>
       <PageHeader
+        back="/progress"
         context="Coaching"
         title="AI analysis"
         description={result && <time dateTime={result.generatedAt}>Generated {timestamp(result.generatedAt)}</time>}

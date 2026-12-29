@@ -221,8 +221,10 @@ ROUTES = [
 PHONE_ROUTES = {
     "/": ("Today, Thursday", "Upper B"),
     f"/workouts?log={TODAY}": ("Incline dumbbell press", None),
+    "/daily-log": ("Daily log", "Sleep and activity"),
+    f"/daily-log/{TODAY}": ("Daily log", "Recovery"),
 }
-PHONE_ONLY = [("/progress", "Progress", "Weight"), ("/more", "More", None),
+PHONE_ONLY = [("/progress", "Progress", "Weight"), ("/more", "More", "Preferences"), ("/settings/goals", "Goals", "Calories"),
               (f"/workouts?log={TODAY}&form", "Log workout", "Exercises")]
 
 

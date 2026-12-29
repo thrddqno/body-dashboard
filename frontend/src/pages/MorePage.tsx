@@ -1,75 +1,99 @@
-import { ChevronRight, ClipboardList, Moon, Ruler, Settings, Sparkles, Sun } from 'lucide-react'
-import { lazy, Suspense } from 'react'
-import { Link, Navigate, useOutletContext } from 'react-router-dom'
-import { isApp } from '../api/client'
-import type { ShellContext } from '../components/AppShell'
+import { ClipboardList, Dumbbell, Moon, Plug, Ruler, Sparkles, SunMedium, Target } from 'lucide-react'
+import { Navigate, useOutletContext } from 'react-router-dom'
+import type { ShellContext, ThemePreference } from '../components/AppShell'
+import { SettingsList, type SettingsGroup, type SettingsItem } from '../features/settings/SettingsList'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 
-const SyncStatus = isApp ? lazy(() => import('../local/PhoneSettings').then((x) => ({ default: x.SyncStatus }))) : null
+const records: SettingsGroup = {
+  title: 'Your records',
+  items: [
+    { kind: 'link', to: '/daily-log', label: 'Daily log', detail: 'Any day', icon: ClipboardList },
+    {
+      kind: 'link',
+      to: '/measurements',
+      label: 'Measurements',
+      detail: 'Weight, waist and body fat',
+      icon: Ruler,
+    },
+    { kind: 'link', to: '/analysis', label: 'AI analysis', detail: 'Last saved weekly analysis', icon: Sparkles },
+  ],
+}
 
-const links = [
-  { to: '/daily-log', label: 'Daily log', detail: 'Any day', icon: ClipboardList },
-  { to: '/measurements', label: 'Measurements', detail: 'Weight, waist and body fat', icon: Ruler },
-  { to: '/analysis', label: 'AI analysis', detail: 'Last saved weekly analysis', icon: Sparkles },
+const goalsItem: SettingsItem = {
+  kind: 'link',
+  to: '/settings/goals',
+  label: 'Goals',
+  detail: 'Weight and calorie targets',
+  icon: Target,
+}
+
+const themes: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Same as phone' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ]
 
-export function MorePage() {
+const credit: SettingsItem = {
+  kind: 'link',
+  to: 'https://repdb.co',
+  label: 'Exercise data by RepDB',
+  detail: 'repdb.co',
+  icon: Dumbbell,
+}
+
+/** The hub for records and settings. The app adds its own groups in local/PhoneMore.tsx. */
+export function MoreHub(props: {
+  attention?: SettingsGroup
+  computer: SettingsGroup
+  preferences?: SettingsItem[]
+  privacy?: SettingsGroup
+  about?: SettingsItem[]
+}) {
   const mobile = useMedia(mobileMedia)
-  const { theme, toggleTheme } = useOutletContext<ShellContext>()
+  const { theme, preference, setPreference } = useOutletContext<ShellContext>()
   if (!mobile) return <Navigate to="/" replace />
-  const ThemeIcon = theme === 'dark' ? Sun : Moon
+  const appearance: SettingsItem = {
+    kind: 'choice',
+    label: 'Appearance',
+    icon: theme === 'dark' ? Moon : SunMedium,
+    value: preference,
+    options: themes,
+    onChange: (value) => setPreference(value as ThemePreference),
+  }
+  const groups = [
+    props.attention,
+    records,
+    { ...props.computer, items: [...props.computer.items, goalsItem] },
+    { title: 'Preferences', items: [appearance, ...(props.preferences ?? [])] },
+    props.privacy,
+    { title: 'About', items: [...(props.about ?? []), credit] },
+  ].filter((group) => group !== undefined)
   return (
     <div className="phone-page">
       <header className="phone-title">
         <h1>More</h1>
       </header>
-      <nav className="phone-list" aria-label="More pages">
-        {links.map(({ to, label, detail, icon: Icon }) => (
-          <Link key={to} className="phone-row" to={to}>
-            <span className="row-icon">
-              <Icon size={20} aria-hidden="true" />
-            </span>
-            <span>
-              <strong>{label}</strong>
-              <span className="muted small">{detail}</span>
-            </span>
-            <ChevronRight size={20} className="row-end" aria-hidden="true" />
-          </Link>
-        ))}
-      </nav>
-      <div className="phone-list">
-        <Link className="phone-row" to="/settings">
-          <span className="row-icon">
-            <Settings size={20} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>{isApp ? 'Settings and sync' : 'Settings'}</strong>
-            <span className="muted small">
-              {SyncStatus ? (
-                <Suspense>
-                  <SyncStatus />
-                </Suspense>
-              ) : (
-                'AI connector and MCP'
-              )}
-            </span>
-          </span>
-          <ChevronRight size={20} className="row-end" aria-hidden="true" />
-        </Link>
-        <button type="button" className="phone-row" onClick={toggleTheme}>
-          <span className="row-icon">
-            <ThemeIcon size={20} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>{theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}</strong>
-          </span>
-        </button>
-      </div>
-      <p className="muted small credit">
-        <a href="https://repdb.co" target="_blank" rel="noreferrer">
-          Exercise data by RepDB (repdb.co)
-        </a>
-      </p>
+      <SettingsList groups={groups} />
     </div>
+  )
+}
+
+export function MorePage() {
+  return (
+    <MoreHub
+      computer={{
+        title: 'Connections',
+        items: [
+          { kind: 'link', to: '/settings/ai', label: 'AI connector', detail: 'Writes the analysis', icon: Sparkles },
+          {
+            kind: 'link',
+            to: '/settings/mcp',
+            label: 'MCP',
+            detail: 'Lets AI assistants use your records',
+            icon: Plug,
+          },
+        ],
+      }}
+    />
   )
 }

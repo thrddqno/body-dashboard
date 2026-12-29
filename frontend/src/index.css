@@ -37,6 +37,9 @@
   --ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --display-font: Georgia, 'Times New Roman', serif;
   --radius: 12px;
+  --radius-md: 18px;
+  /* Also fully round for anything up to 64px tall, and it can still animate to a smaller corner. */
+  --radius-lg: 32px;
   --control-radius: 7px;
   --gap: 20px;
   --tabs-height: calc(64px + env(safe-area-inset-bottom));
@@ -300,6 +303,10 @@ fieldset {
 .page-action {
   flex-shrink: 0;
   padding-bottom: 4px;
+}
+/* Only phones need it: the sidebar is always there on wider screens. */
+.button.page-back {
+  display: none;
 }
 .back-link {
   display: inline-flex;
@@ -1725,6 +1732,10 @@ textarea.control {
   border-bottom-color: var(--accent);
   font-weight: var(--fw-semibold);
 }
+/* Side by side only on phones; elsewhere the pair is not there for layout. */
+.field-pair {
+  display: contents;
+}
 .settings-ai-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
@@ -1902,8 +1913,8 @@ textarea.control {
 @media (max-width: 767px) {
   :root {
     --gap: 12px;
-    --radius: 24px;
     --control-radius: 14px;
+    --radius: 24px;
     /* Zero in a browser; the system bars in the phone app. */
     --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
     --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -2122,33 +2133,6 @@ textarea.control {
   }
 }
 
-.attention-item + .attention-item {
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-
-.reminder-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.reminder-row label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-}
-.reminder-row input[type='checkbox'] {
-  width: 24px;
-  height: 24px;
-  accent-color: var(--accent);
-}
-.reminder-row .control {
-  width: auto;
-}
-
 /* Phone screens. The approved layouts are described in docs/design/DESIGN.md. */
 @media (max-width: 767px) {
   .mobile-nav {
@@ -2177,7 +2161,7 @@ textarea.control {
     place-items: center;
     width: 56px;
     height: 32px;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
   }
   .mobile-nav a[aria-current] {
     color: var(--accent);
@@ -2194,7 +2178,7 @@ textarea.control {
     justify-self: center;
     width: 56px;
     height: 56px;
-    border-radius: 18px;
+    border-radius: var(--radius-md);
     background: var(--accent);
     color: var(--on-accent);
   }
@@ -2204,35 +2188,99 @@ textarea.control {
   .logging .mobile-nav {
     display: none;
   }
+  /* Everything you tap gives way a little. The main actions also change shape. */
+  .button,
+  .segment,
+  .chip,
+  .choices button,
   .log-button,
   .log-tile,
-  .hero-action,
-  .log-set,
   .stepper button,
-  .reserve button {
+  .reserve button,
+  .history-cards a,
+  .add-photo {
     transition:
       border-radius 450ms var(--spring),
       transform 450ms var(--spring);
   }
+  .button:active:not(:disabled),
+  .segment:active,
+  .chip:active,
+  .choices button:active,
+  .reserve button:active,
+  .history-cards a:active,
+  .add-photo:active {
+    transform: scale(0.97);
+  }
   .log-button:active,
   .log-tile:active,
   .hero-action:active,
-  .log-set:active,
+  .log-set:active:not(:disabled),
   .stepper button:active {
     transform: scale(0.95);
-    border-radius: 14px;
+    border-radius: var(--control-radius);
+  }
+  .button-primary:active:not(:disabled) {
+    background: var(--accent-hover);
+  }
+  .button-secondary:active:not(:disabled),
+  .button-ghost:active:not(:disabled) {
+    background: var(--surface-raised);
+  }
+
+  /* A new screen fades in. Opacity only: moving it would carry the fixed save bars along. */
+  .main-content > * {
+    animation: screen-in 160ms ease-out;
+  }
+  @keyframes screen-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .page-header {
+    flex-flow: row wrap;
+    align-items: flex-start;
+    gap: 4px;
     margin-bottom: 20px;
-    padding-top: 7px;
   }
-  /* The daily log is long, so its save button stays within reach. */
+  .button.page-back {
+    display: inline-flex;
+    margin-left: -12px;
+    color: var(--ink);
+  }
+  .page-heading {
+    flex: 1;
+  }
+  .page-heading {
+    padding-block: 7px;
+  }
+  .page-description {
+    margin-top: 2px;
+    font-size: var(--fs-control);
+  }
+  .page-action {
+    padding-bottom: 0;
+  }
+  .page-action:empty {
+    display: none;
+  }
+  /* The main action of a long screen stays within reach, on a solid bar that content fades into. */
   .page-action:has([form]) {
     position: fixed;
     z-index: 15;
-    inset: auto 16px calc(var(--tabs-height) + 12px);
+    inset: auto 0 var(--tabs-height);
     width: auto;
+    padding: 8px 16px 12px;
+    background: var(--canvas);
+  }
+  .page-action:has([form])::before,
+  .workout-actions::before {
+    position: absolute;
+    inset: -24px 0 100%;
+    background: linear-gradient(transparent, var(--canvas));
+    content: '';
+    pointer-events: none;
   }
   .daily-grid {
     padding-bottom: 72px;
@@ -2242,7 +2290,7 @@ textarea.control {
     border-top: 0;
   }
   [data-sonner-toaster] .app-toast {
-    border-radius: 20px;
+    border-radius: var(--radius-md);
   }
   .page-header .eyebrow {
     display: none;
@@ -2255,9 +2303,160 @@ textarea.control {
     line-height: 1.15;
     letter-spacing: -0.02em;
   }
-  .page-action,
-  .page-action .button {
+  .page-action:not(:has(.action-label)),
+  .page-action > .button:not(:has(.action-label)) {
     width: 100%;
+  }
+  .page-action:not(:has(.action-label, [form])) {
+    margin-top: 8px;
+  }
+  .page-action:has(> .wide-only) {
+    display: none;
+  }
+  /* Beside the title only the icon fits. The label stays for screen readers. */
+  .page-action .button:has(.action-label) {
+    width: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: var(--radius-md);
+  }
+  .page-action .button:has(.action-label) svg {
+    width: 22px;
+    height: 22px;
+  }
+  .action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Workout history sits on the page itself, not in a card of cards. */
+  .panel.history-panel {
+    padding: 0;
+    background: none;
+  }
+  .history-panel > .panel-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .history-panel .history-cards a {
+    background: var(--surface);
+  }
+  .history-filters {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .history-filters > * {
+    flex: 1 1 0;
+  }
+  .history-filters label,
+  .panel-heading .field > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .history-filters .control {
+    border-color: transparent;
+    border-radius: var(--radius);
+    padding-inline: 16px 12px;
+    background: var(--surface-raised);
+    font-size: var(--fs-control);
+  }
+  .history-filters .control > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pagination {
+    justify-content: center;
+    border: 0;
+  }
+  .show-more {
+    display: flex;
+    width: 100%;
+    margin-top: 12px;
+  }
+  .only-working th:last-child,
+  .only-working td:last-child {
+    display: none;
+  }
+
+  .day-switcher {
+    display: flex;
+    align-items: center;
+    margin-bottom: 16px;
+    padding: 4px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .day-switcher label {
+    position: relative;
+    display: grid;
+    flex: 1;
+    justify-items: center;
+    align-content: center;
+    min-height: 52px;
+  }
+  .day-switcher label:has(:focus-visible) {
+    border-radius: var(--control-radius);
+    outline: 3px solid var(--accent);
+  }
+  .day-switcher input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .field-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+  .choices.choices-scale {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .choices.choices-scale button {
+    flex: 1;
+    min-height: 56px;
+    padding: 4px;
+    border-radius: var(--control-radius);
+    font-size: var(--fs-small);
+    line-height: 1.25;
+  }
+  .choices-scale [aria-pressed='true'] {
+    border-radius: var(--radius);
+  }
+
+  .measure-tile .measure-empty {
+    color: var(--muted);
+    font-family: var(--ui-font);
+    font-size: var(--fs-control);
+    letter-spacing: 0;
+  }
+  .measure-rows li {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 56px;
+    border-top: 1px solid var(--line);
+  }
+  .measure-rows li:first-child {
+    border-top: 0;
+  }
+  .measure-rows strong {
+    font-family: var(--display-font);
+    font-size: var(--fs-title-sm);
+    font-weight: var(--fw-regular);
   }
   .panel {
     padding: 16px;
@@ -2268,7 +2467,7 @@ textarea.control {
   }
   .button {
     min-height: 48px;
-    border-radius: 24px;
+    border-radius: var(--radius);
   }
   .control,
   .segment,
@@ -2280,10 +2479,10 @@ textarea.control {
     width: 48px;
     min-width: 48px;
   }
-  .page-action .button-primary,
+  .page-action .button-primary:not(:has(.action-label)),
   .form-footer .button-primary {
     min-height: 56px;
-    border-radius: 28px;
+    border-radius: var(--radius-lg);
     font-size: var(--fs-heading);
   }
   .date-navigation .button {
@@ -2294,7 +2493,7 @@ textarea.control {
     max-height: calc(100dvh - var(--inset-top) - 24px);
     padding: 12px 16px calc(20px + var(--inset-bottom));
     border-width: 0;
-    border-radius: 32px 32px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .overlay-title {
     font-family: var(--display-font);
@@ -2304,8 +2503,89 @@ textarea.control {
   .form-footer .button-primary {
     width: 100%;
   }
+  /* Save stays in view when the keyboard leaves the sheet little room. */
+  .bottom-sheet .form-footer {
+    position: sticky;
+    bottom: 0;
+    padding-block: 8px;
+    background: var(--surface);
+  }
   .workout-actions {
-    bottom: var(--inset-bottom);
+    bottom: 0;
+    margin-inline: -16px;
+    padding: 8px 16px calc(12px + var(--inset-bottom));
+    border-top: 0;
+    /* Screens with fractional pixels leave a sliver under the bar. */
+    box-shadow: 0 4px var(--canvas);
+  }
+  .logging .main-content:has(.workout-actions) {
+    padding-bottom: 0;
+  }
+
+  .segments {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    justify-self: stretch;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+  }
+  .segment {
+    padding-inline: 4px;
+    border: 0;
+    border-radius: var(--radius);
+    font-size: var(--fs-small);
+  }
+  .segment[data-state='active'] {
+    background: var(--surface);
+  }
+  .text-link,
+  .disclosure-trigger,
+  .table-link {
+    min-height: 48px;
+  }
+  .select-popup {
+    border-color: var(--line);
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 24px var(--overlay);
+  }
+
+  /* Loading shows the shape of what is coming: a card, then rows. */
+  .skeleton {
+    animation: skeleton 1.2s ease-in-out infinite alternate;
+  }
+  .loading:not(.loading-compact) {
+    padding: 0;
+  }
+  .loading:not(.loading-compact) .skeleton {
+    width: 100%;
+    max-width: none;
+    height: 64px;
+    border-radius: var(--radius);
+  }
+  .loading:not(.loading-compact) .skeleton:nth-of-type(2) {
+    height: 148px;
+  }
+  @keyframes skeleton {
+    to {
+      opacity: 0.45;
+    }
+  }
+  .empty {
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px 16px;
+    font-size: var(--fs-control);
+    text-align: center;
+  }
+  .error-state {
+    padding: 16px;
+    border: 0;
+    border-radius: var(--radius);
+  }
+  .error-state .button {
+    background: var(--surface);
   }
 
   .phone-page {
@@ -2331,7 +2611,7 @@ textarea.control {
     display: grid;
     gap: 6px;
     padding: 20px;
-    border-radius: 34px 34px 34px 10px;
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--control-radius);
     background: var(--accent-soft);
   }
   .hero-done {
@@ -2422,7 +2702,7 @@ textarea.control {
   .button.log-set {
     width: 100%;
     min-height: 56px;
-    border-radius: 28px;
+    border-radius: var(--radius-lg);
     font-size: var(--fs-heading);
   }
   .hero-action {
@@ -2432,11 +2712,8 @@ textarea.control {
   .phone-list {
     overflow: hidden;
     padding: 4px 0;
-    border-radius: 24px;
+    border-radius: var(--radius);
     background: var(--surface);
-  }
-  .workout-rows {
-    margin-inline: -16px;
   }
   .phone-row {
     display: flex;
@@ -2451,12 +2728,121 @@ textarea.control {
     background: var(--surface-raised);
   }
   .phone-row:focus-visible {
+    border-radius: var(--radius);
     outline-offset: -4px;
   }
-  .phone-row > span:nth-of-type(2) {
+  .row-text {
     display: grid;
     flex: 1;
-    min-width: 0;
+    min-width: min-content;
+    overflow-wrap: break-word;
+  }
+  .phone-row:disabled {
+    background: none;
+    color: var(--muted);
+  }
+  .phone-row:disabled .row-icon {
+    background: var(--surface-raised);
+    color: var(--muted);
+  }
+  .row-value {
+    flex: 0 1 auto;
+    max-width: 50%;
+    color: var(--muted);
+    font-size: var(--fs-control);
+    text-align: right;
+  }
+  .row-icon.row-attention {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .row-time {
+    appearance: none;
+    width: min-content;
+    min-height: 48px;
+    padding: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+  }
+  .row-time:disabled {
+    color: var(--muted);
+  }
+  .row-time::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
+  .settings-list {
+    display: grid;
+    gap: 20px;
+  }
+  .settings-group h2 {
+    padding: 0 16px 8px;
+    color: var(--muted);
+    font-size: var(--fs-small);
+    font-weight: var(--fw-semibold);
+  }
+  .settings-note {
+    padding: 8px 16px 0;
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .switch {
+    flex: none;
+    width: 52px;
+    height: 32px;
+    padding: 4px;
+    border-radius: var(--radius);
+    background: var(--control-line);
+  }
+  .switch::before {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--surface);
+    content: '';
+    transition: transform 350ms var(--spring);
+  }
+  [aria-checked='true'] > .switch {
+    background: var(--accent);
+  }
+  [aria-checked='true'] > .switch::before {
+    transform: translateX(20px);
+  }
+  .choice-list {
+    display: grid;
+    margin-inline: -16px;
+  }
+  .choice-list [aria-checked='true'] {
+    color: var(--accent);
+    font-weight: var(--fw-semibold);
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .choices button {
+    min-height: 48px;
+    padding: 4px 18px;
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+  }
+  .choices [aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .attention-item h3 {
+    font-weight: var(--fw-semibold);
+  }
+  .attention-item + .attention-item {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
   }
   .phone-row strong {
     font-weight: var(--fw-semibold);
@@ -2467,7 +2853,7 @@ textarea.control {
     place-items: center;
     width: 42px;
     height: 42px;
-    border-radius: 14px;
+    border-radius: var(--control-radius);
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -2502,12 +2888,12 @@ textarea.control {
     color: var(--surface);
   }
   .mark-missed {
-    border-radius: 12px;
+    border-radius: var(--control-radius);
     background: var(--amber-soft);
     color: var(--amber);
   }
   .mark-today {
-    border-radius: 12px;
+    border-radius: var(--control-radius);
     background: var(--accent);
     color: var(--on-accent);
   }
@@ -2520,7 +2906,7 @@ textarea.control {
     justify-items: center;
     gap: 4px;
     padding: 8px 0;
-    border-radius: 18px;
+    border-radius: var(--radius-md);
     font-size: var(--fs-label);
   }
   .phone-week button[aria-pressed='true'] {
@@ -2562,20 +2948,20 @@ textarea.control {
     align-items: center;
     gap: 18px;
     min-height: 92px;
-    border-radius: 30px;
+    border-radius: var(--radius-lg);
     background: var(--accent);
     color: var(--on-accent);
     font-size: var(--fs-control);
   }
   .log-weight {
-    border-radius: 30px 30px 30px 10px;
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--control-radius);
     background: var(--success-soft);
   }
   .log-weight svg {
     color: var(--success);
   }
   .log-day {
-    border-radius: 30px 30px 10px 30px;
+    border-radius: var(--radius-lg) var(--radius-lg) var(--control-radius) var(--radius-lg);
     background: var(--amber-soft);
   }
   .log-day svg {
@@ -2628,7 +3014,7 @@ textarea.control {
     align-content: end;
     min-height: 92px;
     padding: 16px;
-    border-radius: 24px;
+    border-radius: var(--radius);
     background: var(--surface-raised);
   }
   .tiles dd {
@@ -2720,7 +3106,7 @@ textarea.control {
     min-height: 68px;
     margin-top: -2px;
     padding-inline: 8px;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
   }
   .set-chips button[aria-pressed='true'] {
     background: var(--accent-soft);
@@ -2735,7 +3121,7 @@ textarea.control {
     animation: set-logged 500ms var(--spring);
   }
   .set-now .mark {
-    border-radius: 14px;
+    border-radius: var(--control-radius);
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -2756,7 +3142,7 @@ textarea.control {
     display: grid;
     gap: 8px;
     padding: 12px;
-    border-radius: 30px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
   }
   .stepper {
@@ -2768,7 +3154,7 @@ textarea.control {
     display: grid;
     place-items: center;
     height: 60px;
-    border-radius: 20px;
+    border-radius: var(--radius-md);
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -2806,7 +3192,7 @@ textarea.control {
   .warmup-toggle {
     min-height: 48px;
     padding-inline: 14px;
-    border-radius: 24px;
+    border-radius: var(--radius);
     color: var(--muted);
   }
   .warmup-toggle[aria-pressed='true'] {
@@ -2821,17 +3207,17 @@ textarea.control {
   .reserve button {
     flex: 1;
     min-height: 48px;
-    border-radius: 10px;
+    border-radius: var(--control-radius);
     background: var(--surface-raised);
   }
   .reserve button[aria-pressed='true'] {
-    border-radius: 24px;
+    border-radius: var(--radius);
     background: var(--accent);
     color: var(--on-accent);
   }
   .set-entry .log-set {
     min-height: 64px;
-    border-radius: 32px;
+    border-radius: var(--radius-lg);
     font-size: 18px;
   }
   .set-edit-actions,
@@ -2875,7 +3261,7 @@ textarea.control {
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     padding: 16px;
-    border-radius: 24px;
+    border-radius: var(--radius);
     background: var(--amber-soft);
   }
   .discard p {
@@ -2961,7 +3347,7 @@ textarea.control {
 .done-photo img {
   width: 100%;
   height: 176px;
-  border-radius: 24px;
+  border-radius: var(--radius);
   object-fit: cover;
 }
 .done-photo .button {
@@ -2975,7 +3361,7 @@ textarea.control {
   align-content: center;
   justify-items: center;
   border: 2px dashed color-mix(in srgb, var(--accent) 50%, transparent);
-  border-radius: 24px;
+  border-radius: var(--radius);
   color: var(--accent);
   font-size: var(--fs-control);
   text-align: center;
@@ -3006,7 +3392,7 @@ textarea.control {
   width: 52px;
   height: 52px;
   place-items: center;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   background: rgb(0 0 0 / 0.45);
   color: #fff;
 }
@@ -3046,7 +3432,7 @@ textarea.control {
   position: absolute;
   inset: auto 24px calc(var(--inset-bottom) + 136px);
   padding: 14px 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   background: rgb(0 0 0 / 0.75);
 }
 
@@ -3065,7 +3451,7 @@ textarea.control {
   width: auto;
   max-width: 100%;
   height: clamp(280px, calc(100dvh - 466px), 520px);
-  border-radius: 26px;
+  border-radius: var(--radius);
 }
 .cut-out canvas {
   width: min(100%, 340px);
@@ -3091,7 +3477,7 @@ textarea.control {
 .card-styles canvas {
   width: 48px;
   height: 85px;
-  border-radius: 12px;
+  border-radius: var(--control-radius);
 }
 .card-styles [aria-pressed='true'] {
   color: var(--accent);
@@ -3100,21 +3486,18 @@ textarea.control {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-.text-side,
-.history-chips {
+.text-side {
   display: flex;
   justify-content: center;
   gap: 8px;
 }
-.text-side button,
-.history-chips button {
+.text-side button {
   min-height: 48px;
   padding: 0 18px;
-  border-radius: 24px;
+  border-radius: var(--radius);
   background: var(--surface-raised);
 }
-.text-side [aria-pressed='true'],
-.history-chips [aria-pressed='true'] {
+.text-side [aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -3125,11 +3508,10 @@ textarea.control {
 }
 .share-actions .button {
   min-height: 56px;
-  border-radius: 28px;
+  border-radius: var(--radius-lg);
 }
 
 .history-chips {
-  justify-content: start;
   margin-bottom: 14px;
 }
 .history-cards {
@@ -3139,7 +3521,7 @@ textarea.control {
 .history-cards a {
   display: block;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: var(--radius);
   background: var(--canvas);
 }
 .history-photo {
@@ -3162,7 +3544,7 @@ textarea.control {
   gap: 5px;
   align-items: center;
   padding: 4px 10px;
-  border-radius: 14px;
+  border-radius: var(--control-radius);
   font-size: var(--fs-label);
 }
 .history-text {
@@ -3205,7 +3587,7 @@ textarea.control {
   align-items: center;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .live-bar > a:first-child {
@@ -3267,12 +3649,23 @@ textarea.control {
   width: 52px;
   height: 52px;
   place-items: center;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--on-accent);
 }
 .live-bar a:focus-visible {
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Last, so it wins over each component's own display. */
+@media (max-width: 767px) {
+  .wide-only {
+    display: none;
+  }
+  /* Messages stay clear of a save button or the unfinished workout, which they would otherwise block. */
+  body:has(.page-action [form], .workout-actions, .bottom-sheet .form-footer, .live-bar) {
+    --message-gap: 100px;
+  }
 }

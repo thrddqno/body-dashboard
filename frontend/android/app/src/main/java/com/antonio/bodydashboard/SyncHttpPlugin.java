@@ -3,6 +3,7 @@ package com.antonio.bodydashboard;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -50,7 +51,7 @@ public class SyncHttpPlugin extends Plugin {
     private void open(Intent intent) {
         // Android asks why the app reads health data. Settings explains it.
         String path = Intent.ACTION_VIEW_PERMISSION_USAGE.equals(intent.getAction())
-            ? "/settings"
+            ? "/settings/health"
             : intent.getStringExtra(PATH);
         // Other apps can start this activity too, so only a path inside the app is followed. Workout types are free text,
         // so an encoded one is allowed.
@@ -58,6 +59,16 @@ public class SyncHttpPlugin extends Plugin {
         intent.removeExtra(PATH);
         // Kept until the page is ready to listen.
         notifyListeners("open", new JSObject().put(PATH, path), true);
+    }
+
+    @PluginMethod
+    public void getVersion(PluginCall call) throws PackageManager.NameNotFoundException {
+        call.resolve(
+            new JSObject().put(
+                "version",
+                getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).versionName
+            )
+        );
     }
 
     @PluginMethod

@@ -38,10 +38,10 @@ export function Notifications({ theme, mobile }: { theme: 'light' | 'dark'; mobi
       <Toaster
         theme={theme}
         closeButton
-        position={mobile ? 'top-center' : 'bottom-right'}
+        position={mobile ? 'bottom-center' : 'bottom-right'}
         visibleToasts={2}
         mobileOffset={{
-          top: 'calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))',
+          bottom: 'calc(var(--tabs-height) + var(--message-gap, 12px))',
           left: 12,
           right: 12,
         }}
