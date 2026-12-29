@@ -41,6 +41,14 @@ public class TrainingPlanService {
         return schedule;
     }
 
+    /** Every stored plan, undated: {@code dayOfWeek} is the weekday it is scheduled on, or null for unscheduled ones. */
+    @Transactional(readOnly = true)
+    public List<TrainingPlanResponse> getAll() {
+        return repository.findAll().stream()
+                .map(plan -> toResponse(null, plan.getDayOfWeek(), plan))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public Optional<TrainingPlanResponse> getForDate(LocalDate date) {
         return getForDate(date, null);
@@ -54,33 +62,33 @@ public class TrainingPlanService {
 
         Optional<TrainingPlan> scheduledPlan = repository.findByDayOfWeek(date.getDayOfWeek());
         if (workoutType == null || workoutType.isBlank()) {
-            return scheduledPlan.map(plan -> toResponse(date, plan));
+            return scheduledPlan.map(plan -> toResponse(date, date.getDayOfWeek(), plan));
         }
 
         String normalizedWorkoutType = workoutType.trim().toUpperCase(Locale.ROOT);
         if (scheduledPlan
                 .filter(plan -> plan.getWorkoutType().equals(normalizedWorkoutType))
                 .isPresent()) {
-            return scheduledPlan.map(plan -> toResponse(date, plan));
+            return scheduledPlan.map(plan -> toResponse(date, date.getDayOfWeek(), plan));
         }
 
         Optional<TrainingPlanResponse> matchingPlan = repository.findByWorkoutType(normalizedWorkoutType).stream()
                 .min(Comparator.comparing(TrainingPlan::getDayOfWeek, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(plan -> toResponse(date, plan));
+                .map(plan -> toResponse(date, date.getDayOfWeek(), plan));
 
         if (matchingPlan.isPresent() || !RETIRED_WORKOUT_TYPES.contains(normalizedWorkoutType)) {
             return matchingPlan;
         }
 
-        return scheduledPlan.map(plan -> toResponse(date, plan));
+        return scheduledPlan.map(plan -> toResponse(date, date.getDayOfWeek(), plan));
     }
 
-    private TrainingPlanResponse toResponse(LocalDate date, TrainingPlan plan) {
+    private TrainingPlanResponse toResponse(LocalDate date, DayOfWeek dayOfWeek, TrainingPlan plan) {
         try {
             PlanContent content = objectMapper.readValue(plan.getContentJson(), PlanContent.class);
             return new TrainingPlanResponse(
                     date,
-                    date.getDayOfWeek(),
+                    dayOfWeek,
                     plan.getWorkoutType(),
                     content.type(),
                     content.title(),

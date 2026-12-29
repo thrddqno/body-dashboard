@@ -44,6 +44,9 @@ server:
 body-dashboard:
   # Calendar zone for "today", week boundaries, and the midnight auto-resolve job.
   time-zone: ${APP_TIMEZONE:Asia/Manila}
+  sync:
+    # Shared with the paired phone. Private; blank turns sync off. Set by deploy/pair-phone.sh.
+    token: ${SYNC_TOKEN:}
   # Personal goals. Private: set them in the environment, never here. Startup fails when one is missing.
   goals:
     baseline-date: ${GOAL_BASELINE_DATE:}

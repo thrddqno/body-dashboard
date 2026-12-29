@@ -1,0 +1,407 @@
+package com.antonio.bodydashboard.service;
+
+import static com.antonio.bodydashboard.service.Lists.nullSafe;
+
+import com.antonio.bodydashboard.dto.BodyMetricRequest;
+import com.antonio.bodydashboard.dto.DailyLogRequest;
+import com.antonio.bodydashboard.dto.ExerciseSetRequest;
+import com.antonio.bodydashboard.dto.SyncRequest;
+import com.antonio.bodydashboard.dto.SyncResponse;
+import com.antonio.bodydashboard.dto.SyncResponse.Result;
+import com.antonio.bodydashboard.dto.SyncResponse.Status;
+import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
+import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.entity.BodyMetric;
+import com.antonio.bodydashboard.entity.DailyLog;
+import com.antonio.bodydashboard.entity.ExerciseSet;
+import com.antonio.bodydashboard.entity.Workout;
+import com.antonio.bodydashboard.entity.WorkoutExercise;
+import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
+import com.antonio.bodydashboard.repository.BodyMetricRepository;
+import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
+import com.antonio.bodydashboard.service.analytics.WeekRange;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+/** Applies changes made offline on the phone, then returns everything the phone shows offline. */
+@Service
+public class SyncService {
+    private static final int DAYS_AHEAD = 14;
+
+    private final WorkoutRepository workoutRepository;
+    private final DailyLogRepository dailyLogRepository;
+    private final BodyMetricRepository bodyMetricRepository;
+    private final WorkoutService workoutService;
+    private final DailyLogService dailyLogService;
+    private final BodyMetricService bodyMetricService;
+    private final TrainingPlanService trainingPlanService;
+    private final DashboardService dashboardService;
+    private final WeeklyAnalyticsService weeklyAnalyticsService;
+    private final WeeklyAiAnalysisService weeklyAiAnalysisService;
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate write;
+    private final TransactionTemplate snapshot;
+    private final Validator validator;
+    private final ObjectMapper objectMapper;
+    private final Clock clock;
+
+    public SyncService(
+            WorkoutRepository workoutRepository,
+            DailyLogRepository dailyLogRepository,
+            BodyMetricRepository bodyMetricRepository,
+            WorkoutService workoutService,
+            DailyLogService dailyLogService,
+            BodyMetricService bodyMetricService,
+            TrainingPlanService trainingPlanService,
+            DashboardService dashboardService,
+            WeeklyAnalyticsService weeklyAnalyticsService,
+            WeeklyAiAnalysisService weeklyAiAnalysisService,
+            JdbcTemplate jdbc,
+            PlatformTransactionManager transactionManager,
+            Validator validator,
+            ObjectMapper objectMapper,
+            Clock clock) {
+        this.workoutRepository = workoutRepository;
+        this.dailyLogRepository = dailyLogRepository;
+        this.bodyMetricRepository = bodyMetricRepository;
+        this.workoutService = workoutService;
+        this.dailyLogService = dailyLogService;
+        this.bodyMetricService = bodyMetricService;
+        this.trainingPlanService = trainingPlanService;
+        this.dashboardService = dashboardService;
+        this.weeklyAnalyticsService = weeklyAnalyticsService;
+        this.weeklyAiAnalysisService = weeklyAiAnalysisService;
+        this.jdbc = jdbc;
+        this.write = new TransactionTemplate(transactionManager);
+        this.snapshot = new TransactionTemplate(transactionManager);
+        this.snapshot.setReadOnly(true);
+        // One consistent view across all the reads below, even while the website is saving.
+        this.snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        this.validator = validator;
+        this.objectMapper = objectMapper;
+        this.clock = clock;
+    }
+
+    public SyncResponse sync(SyncRequest request) {
+        List<Result> results = request.ops().stream().map(this::replay).toList();
+        return snapshot.execute(status -> {
+            Instant generatedAt = clock.instant();
+            LocalDate today = LocalDate.now(clock);
+            return new SyncResponse(
+                    generatedAt,
+                    results,
+                    workoutService.getAll(),
+                    workoutRepository.findByClientIdNotNull().stream()
+                            .collect(Collectors.toMap(Workout::getId, Workout::getClientId)),
+                    dailyLogService.getAll(),
+                    bodyMetricService.getAll(),
+                    trainingPlanService.getAll(),
+                    dashboardService.getGoal(),
+                    dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
+                    weeklyAnalyticsService.getCurrentWeekSummary(),
+                    weeklyAiAnalysisService.latest().orElse(null));
+        });
+    }
+
+    private Result replay(SyncRequest.Op op) {
+        try {
+            try {
+                return applyOnce(op);
+            } catch (DataIntegrityViolationException exception) {
+                // The website may have created the same day's record meanwhile; the second attempt merges into it.
+                return applyOnce(op);
+            }
+        } catch (WorkoutNotFoundException | IllegalArgumentException exception) {
+            return rejected(op, exception.getMessage());
+        } catch (DataIntegrityViolationException | JacksonException exception) {
+            return rejected(op, "Contains a value the server cannot store");
+        }
+    }
+
+    private static Result rejected(SyncRequest.Op op, String message) {
+        return new Result(op.id(), Status.REJECTED, List.of(), message);
+    }
+
+    private Result applyOnce(SyncRequest.Op op) {
+        return write.execute(status -> {
+            // Waits for a concurrent resend of the same change, so only one of them applies it.
+            int inserted = jdbc.update("insert into applied_sync_ops (id) values (?) on conflict do nothing", op.id());
+            if (inserted == 0) {
+                return objectMapper.readValue(
+                        jdbc.queryForObject(
+                                "select result_json from applied_sync_ops where id = ?", String.class, op.id()),
+                        Result.class);
+            }
+            Outcome outcome =
+                    switch (op.type()) {
+                        case SAVE_WORKOUT -> saveWorkout(op);
+                        case SAVE_DAILY_LOG -> saveDailyLog(op);
+                        case SAVE_BODY_METRIC -> saveBodyMetric(op);
+                    };
+            List<String> kept = outcome.merge().keptFromServer();
+            Result result = kept.isEmpty()
+                    ? new Result(op.id(), Status.APPLIED, List.of(), null)
+                    : new Result(op.id(), Status.SUPERSEDED, kept, "A newer change was already on the server");
+            jdbc.update(
+                    "update applied_sync_ops set result_json = ?, replaced_json = ? where id = ?",
+                    objectMapper.writeValueAsString(result),
+                    outcome.merge().replacedServer() ? objectMapper.writeValueAsString(outcome.before()) : null,
+                    op.id());
+            return result;
+        });
+    }
+
+    /** What the merge did, and the server's version from before it. */
+    private record Outcome(FieldMerge merge, Object before) {}
+
+    private Outcome saveWorkout(SyncRequest.Op op) {
+        WorkoutRequest phone = canonical(body(op, WorkoutRequest.class));
+        WorkoutRequest base = canonical(base(op, WorkoutRequest.class));
+        Workout workout = findWorkout(op).orElseGet(Workout::new);
+        boolean isNew = workout.getId() == null;
+        WorkoutRequest server = isNew ? base : canonical(toRequest(workout));
+
+        // shortcut: edit times are kept per record, not per field, so an unrelated newer edit can win a field.
+        // The losing version is never dropped; keep times per field if that turns up often.
+        FieldMerge merge = new FieldMerge(isNewer(op, workout.getEditedAt(), workout.getUpdatedAt()));
+        WorkoutRequest merged = new WorkoutRequest(
+                merge.pick("date", base.date(), server.date(), phone.date()),
+                merge.pick("workoutType", base.workoutType(), server.workoutType(), phone.workoutType()),
+                merge.pick("status", base.status(), server.status(), phone.status()),
+                merge.pick("notes", base.notes(), server.notes(), phone.notes()),
+                merge.pick("exercises", base.exercises(), server.exercises(), phone.exercises()));
+        if (isNew || !merged.equals(server)) {
+            Instant editedAt = latest(op, workout.getEditedAt());
+            workoutService.replaceDetails(workout, merged);
+            workout.setStatus(merged.status());
+            workout.setEditedAt(editedAt);
+            if (isNew) {
+                workout.setClientId(op.clientId());
+            }
+            workoutRepository.saveAndFlush(workout);
+        }
+        return new Outcome(merge, server);
+    }
+
+    /** Empty when the phone is sending a workout the server has never seen. */
+    private Optional<Workout> findWorkout(SyncRequest.Op op) {
+        if (op.workoutId() != null) {
+            return Optional.of(workoutRepository
+                    .findLockedById(op.workoutId())
+                    .orElseThrow(() -> new WorkoutNotFoundException(op.workoutId())));
+        }
+        if (op.clientId() == null) {
+            throw new IllegalArgumentException("A workout ID is required");
+        }
+        return workoutRepository.findLockedByClientId(op.clientId());
+    }
+
+    private Outcome saveDailyLog(SyncRequest.Op op) {
+        if (op.date() == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        DailyLogRequest phone = canonical(body(op, DailyLogRequest.class));
+        DailyLogRequest base = canonical(base(op, DailyLogRequest.class));
+        DailyLog log = dailyLogRepository.findLockedByDate(op.date()).orElseGet(DailyLog::new);
+        boolean isNew = log.getId() == null;
+        DailyLogRequest server = isNew ? base : canonical(toRequest(log));
+
+        FieldMerge merge = new FieldMerge(isNewer(op, log.getEditedAt(), log.getUpdatedAt()));
+        DailyLogRequest merged = new DailyLogRequest(
+                merge.pick("sleepMinutes", base.sleepMinutes(), server.sleepMinutes(), phone.sleepMinutes()),
+                merge.pick("steps", base.steps(), server.steps(), phone.steps()),
+                merge.pick("energy", base.energy(), server.energy(), phone.energy()),
+                merge.pick("painNotes", base.painNotes(), server.painNotes(), phone.painNotes()),
+                merge.pick("recoveryNotes", base.recoveryNotes(), server.recoveryNotes(), phone.recoveryNotes()),
+                merge.pick(
+                        "estimatedCalories",
+                        base.estimatedCalories(),
+                        server.estimatedCalories(),
+                        phone.estimatedCalories()),
+                merge.pick(
+                        "estimatedProteinGrams",
+                        base.estimatedProteinGrams(),
+                        server.estimatedProteinGrams(),
+                        phone.estimatedProteinGrams()));
+        if (isNew || !merged.equals(server)) {
+            Instant editedAt = latest(op, log.getEditedAt());
+            log.setDate(op.date());
+            DailyLogPersistenceService.replaceDetails(log, merged);
+            log.setEditedAt(editedAt);
+            dailyLogRepository.saveAndFlush(log);
+        }
+        return new Outcome(merge, server);
+    }
+
+    private Outcome saveBodyMetric(SyncRequest.Op op) {
+        BodyMetricRequest phone = canonical(body(op, BodyMetricRequest.class));
+        BodyMetricRequest base = canonical(base(op, BodyMetricRequest.class));
+        BodyMetric metric = bodyMetricRepository.findLockedByDate(phone.date()).orElseGet(BodyMetric::new);
+        boolean isNew = metric.getId() == null;
+        BodyMetricRequest server = isNew
+                ? base
+                : canonical(new BodyMetricRequest(
+                        metric.getDate(), metric.getWeightKg(), metric.getWaistCm(), metric.getBodyFatPercentage()));
+
+        FieldMerge merge = new FieldMerge(isNewer(op, metric.getEditedAt(), metric.getCreatedAt()));
+        BodyMetricRequest merged = new BodyMetricRequest(
+                phone.date(),
+                merge.pick("weightKg", base.weightKg(), server.weightKg(), phone.weightKg()),
+                merge.pick("waistCm", base.waistCm(), server.waistCm(), phone.waistCm()),
+                merge.pick(
+                        "bodyFatPercentage",
+                        base.bodyFatPercentage(),
+                        server.bodyFatPercentage(),
+                        phone.bodyFatPercentage()));
+        if (isNew || !merged.equals(server)) {
+            Instant editedAt = latest(op, metric.getEditedAt());
+            BodyMetricService.replaceDetails(metric, merged);
+            metric.setEditedAt(editedAt);
+            bodyMetricRepository.saveAndFlush(metric);
+        }
+        return new Outcome(merge, server);
+    }
+
+    /** A phone clock running ahead must not beat edits that have not happened yet. */
+    private Instant occurredAt(SyncRequest.Op op) {
+        Instant now = clock.instant();
+        return op.occurredAt().isAfter(now) ? now : op.occurredAt();
+    }
+
+    private boolean isNewer(SyncRequest.Op op, Instant editedAt, LocalDateTime fallback) {
+        if (editedAt == null && fallback == null) {
+            return true;
+        }
+        Instant server = editedAt != null
+                ? editedAt
+                : fallback.atZone(ZoneId.systemDefault()).toInstant();
+        return occurredAt(op).isAfter(server);
+    }
+
+    private Instant latest(SyncRequest.Op op, Instant editedAt) {
+        Instant at = occurredAt(op);
+        return editedAt != null && editedAt.isAfter(at) ? editedAt : at;
+    }
+
+    private <T> T body(SyncRequest.Op op, Class<T> type) {
+        T body = objectMapper.convertValue(op.body(), type);
+        String errors = validator.validate(body).stream()
+                .map(ConstraintViolation::getMessage)
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining("; "));
+        if (!errors.isEmpty()) {
+            throw new IllegalArgumentException(errors);
+        }
+        return body;
+    }
+
+    private <T> T base(SyncRequest.Op op, Class<T> type) {
+        return objectMapper.convertValue(op.base() == null ? Map.of() : op.base(), type);
+    }
+
+    // Canonical forms make equal values compare equal: 22.5 and 22.50, blank and missing notes, set order.
+
+    private static WorkoutRequest canonical(WorkoutRequest request) {
+        return new WorkoutRequest(
+                request.date(),
+                request.workoutType(),
+                request.status(),
+                blankToNull(request.notes()),
+                nullSafe(request.exercises()).stream()
+                        .map(exercise -> new WorkoutExerciseRequest(
+                                exercise.exerciseName(),
+                                exercise.orderIndex(),
+                                nullSafe(exercise.sets()).stream()
+                                        .map(set -> new ExerciseSetRequest(
+                                                set.setNumber(),
+                                                canonical(set.weightKg()),
+                                                set.reps(),
+                                                set.rir(),
+                                                Boolean.TRUE.equals(set.warmup())))
+                                        .sorted(Comparator.comparing(ExerciseSetRequest::setNumber))
+                                        .toList()))
+                        .sorted(Comparator.comparing(WorkoutExerciseRequest::orderIndex))
+                        .toList());
+    }
+
+    private static DailyLogRequest canonical(DailyLogRequest request) {
+        return new DailyLogRequest(
+                request.sleepMinutes(),
+                request.steps(),
+                request.energy(),
+                blankToNull(request.painNotes()),
+                blankToNull(request.recoveryNotes()),
+                request.estimatedCalories(),
+                request.estimatedProteinGrams());
+    }
+
+    private static BodyMetricRequest canonical(BodyMetricRequest request) {
+        return new BodyMetricRequest(
+                request.date(),
+                canonical(request.weightKg()),
+                canonical(request.waistCm()),
+                canonical(request.bodyFatPercentage()));
+    }
+
+    private static BigDecimal canonical(BigDecimal value) {
+        return value == null ? null : value.stripTrailingZeros();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private static WorkoutRequest toRequest(Workout workout) {
+        return new WorkoutRequest(
+                workout.getDate(),
+                workout.getWorkoutType(),
+                workout.getStatus(),
+                workout.getNotes(),
+                workout.getExercises().stream().map(SyncService::toRequest).toList());
+    }
+
+    private static WorkoutExerciseRequest toRequest(WorkoutExercise exercise) {
+        return new WorkoutExerciseRequest(
+                exercise.getExerciseName(),
+                exercise.getOrderIndex(),
+                exercise.getSets().stream().map(SyncService::toRequest).toList());
+    }
+
+    private static ExerciseSetRequest toRequest(ExerciseSet set) {
+        return new ExerciseSetRequest(
+                set.getSetNumber(), set.getWeightKg(), set.getReps(), set.getRir(), set.isWarmup());
+    }
+
+    private static DailyLogRequest toRequest(DailyLog log) {
+        return new DailyLogRequest(
+                log.getSleepMinutes(),
+                log.getSteps(),
+                log.getEnergy(),
+                log.getPainNotes(),
+                log.getRecoveryNotes(),
+                log.getEstimatedCalories(),
+                log.getEstimatedProteinGrams());
+    }
+}

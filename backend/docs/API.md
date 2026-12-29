@@ -167,3 +167,26 @@ The application uses `ApiError` for the cases above. Unrecognized persistence fa
 Returns the persisted recurring plan for an ISO `yyyy-MM-dd` date. By default, the date's weekday selects the template. An optional `workoutType` query parameter selects the complete persisted template for a planned override, for example `GET /api/training-plans/2026-09-01?workoutType=UPPER_B`.
 
 The active schedule uses `UPPER_A`, `LOWER_A`, `REST`, `UPPER_B`, and `LOWER_B`; Wednesday through Friday are rest days. The response includes the requested date and weekday, canonical workout type, display content, exercises, warm-up, guardrails, and optional activities. Planned exercises may use `setPrescription` when the plan specifies sets without a rep target or uses a set range. Workout-type matching is case-insensitive. Retired split values resolve to the current weekday for compatibility with existing planned records. Invalid dates return `400`; an unconfigured weekday or unknown workout type returns `404`.
+
+## Phone sync
+
+`POST /api/sync` applies changes made offline on the phone and returns everything it shows offline. It needs `Authorization: Bearer <SYNC_TOKEN>`: a wrong token gets 401, and with no token configured the endpoint answers 404.
+
+Each entry in `ops` has:
+
+- `id`: UUID of the change. Resending it returns the first result and changes nothing.
+- `type`: `SAVE_WORKOUT`, `SAVE_DAILY_LOG` or `SAVE_BODY_METRIC`.
+- `occurredAt`: when it was made on the phone. A time in the future counts as now.
+- `workoutId`, or `clientId` (UUID) for a workout created on the phone; `date` for a daily log.
+- `body`: the same body as the matching REST endpoint.
+- `base`: the version the phone started from, or null for a new record.
+
+The server merges field by field. A field changed on one side keeps that change. If both sides changed it, the newer edit wins. A workout's whole exercise list, with its sets, is one field. The nightly job that marks workouts as missed does not count as an edit.
+
+| Result | Meaning |
+| --- | --- |
+| `APPLIED` | Everything the phone changed is stored. If it replaced a server edit, the old version is kept in `applied_sync_ops`. |
+| `SUPERSEDED` | A newer server edit was kept for the listed `fields`. Other changes in the same entry are stored. |
+| `REJECTED` | Nothing was stored. `message` says why. |
+
+`generatedAt` orders replies; the phone ignores one older than the last it applied.

@@ -8,6 +8,7 @@ import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
 import com.antonio.bodydashboard.exception.PersistenceConstraintViolation;
 import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,10 +31,7 @@ public class BodyMetricService {
         }
 
         BodyMetric bodyMetric = new BodyMetric();
-        bodyMetric.setDate(request.date());
-        bodyMetric.setWeightKg(request.weightKg());
-        bodyMetric.setWaistCm(request.waistCm());
-        bodyMetric.setBodyFatPercentage(request.bodyFatPercentage());
+        replaceDetails(bodyMetric, request);
 
         try {
             return BodyMetricMapper.toResponse(bodyMetricRepository.saveAndFlush(bodyMetric));
@@ -43,6 +41,14 @@ public class BodyMetricService {
             }
             throw exception;
         }
+    }
+
+    static void replaceDetails(BodyMetric bodyMetric, BodyMetricRequest request) {
+        bodyMetric.setDate(request.date());
+        bodyMetric.setWeightKg(request.weightKg());
+        bodyMetric.setWaistCm(request.waistCm());
+        bodyMetric.setBodyFatPercentage(request.bodyFatPercentage());
+        bodyMetric.setEditedAt(Instant.now());
     }
 
     @Transactional(readOnly = true)
