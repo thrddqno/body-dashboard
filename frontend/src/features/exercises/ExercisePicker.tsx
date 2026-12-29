@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronLeft, Plus } from 'lucide-react'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState, useLayoutEffect, useRef } from 'react'
 import { queries } from '../../api/queries'
 import { Loading } from '../../components/shared'
 import { ModalForm } from '../../components/ModalForm'
@@ -103,6 +103,7 @@ function Picker({ taken, onAdd }: { taken: string[]; onAdd: (names: string[]) =>
   const [equipment, setEquipment] = useState('')
   const [chosen, setChosen] = useState<string[]>([])
   const [shown, setShown] = useState<ExerciseItem | null>(null)
+  const place = useRef(0)
   const query = useDeferredValue(text)
   const ready = catalog.isSuccess && !routines.isPending && !workouts.isPending
   const items = useMemo(
@@ -123,6 +124,14 @@ function Picker({ taken, onAdd }: { taken: string[]; onAdd: (names: string[]) =>
       typed,
     ) &&
     !has(chosen, typed)
+
+  const sheet = () => document.querySelector('.exercise-picker')
+  const show = (item: ExerciseItem) => {
+    place.current = sheet()?.scrollTop ?? 0
+    setShown(item)
+  }
+  // Details start at the top, and Back returns to the same place in the list.
+  useLayoutEffect(() => sheet()?.scrollTo(0, shown ? 0 : place.current), [shown])
 
   if (!ready) return <Loading label="Loading exercises" />
   if (shown) {
@@ -155,12 +164,7 @@ function Picker({ taken, onAdd }: { taken: string[]; onAdd: (names: string[]) =>
     const already = has(taken, item.name)
     return (
       <li key={item.name} className="exercise-row">
-        <button
-          type="button"
-          className="exercise-picture"
-          aria-label={`About ${item.name}`}
-          onClick={() => setShown(item)}
-        >
+        <button type="button" className="exercise-picture" aria-label={`About ${item.name}`} onClick={() => show(item)}>
           <ExerciseFigure name={item.name} />
         </button>
         <button

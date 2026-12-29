@@ -1297,6 +1297,19 @@ textarea.control {
   padding: 12px 16px 16px;
   border-radius: var(--radius) var(--radius) 0 0;
 }
+/* Vaul blocks touch scrolling on the whole sheet. Only the top is for dragging it closed. */
+.overlay-content.bottom-sheet {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* Vaul's filler below the sheet would let it scroll into empty space. */
+.overlay-content.bottom-sheet::after {
+  display: none !important;
+}
+.bottom-sheet > .sheet-handle,
+.bottom-sheet > .overlay-heading {
+  touch-action: none;
+}
 .sheet-handle {
   width: 35px;
   height: 4px;
@@ -3392,7 +3405,7 @@ textarea.control {
   align-items: center;
   /* Hundreds of rows: only those near the screen are drawn. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 72px;
+  contain-intrinsic-size: auto 64px;
 }
 .exercise-picture {
   display: grid;
@@ -3488,6 +3501,10 @@ textarea.control {
     margin-bottom: 16px;
   }
 }
+.routine-top {
+  display: grid;
+  gap: 16px;
+}
 @media (min-width: 768px) {
   .phone-list {
     border: 1px solid var(--line);
@@ -3509,7 +3526,6 @@ textarea.control {
     max-width: 720px;
   }
   .routine-top {
-    display: grid;
     grid-template-columns: 1fr 230px;
     align-items: start;
     gap: 32px;

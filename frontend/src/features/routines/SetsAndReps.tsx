@@ -30,7 +30,7 @@ export function SetsAndReps({
 }) {
   const reps = plainReps(exercise.reps)
   const [sets, setSets] = useState(String(exercise.sets ?? ''))
-  const [other, setOther] = useState(!repChoices.includes(reps))
+  const [other, setOther] = useState(Boolean(reps) && !repChoices.includes(reps))
   const [[from, to], setRange] = useState(repRange(exercise.reps) ?? ['', ''])
   const [adding, setAdding] = useState({ rest: exercise.rest != null, notes: exercise.notes != null })
   const setsError = sets && !/^([1-9]|1\d|20)$/.test(sets) ? 'Use 1 to 20 sets.' : undefined
@@ -64,7 +64,7 @@ export function SetsAndReps({
       <h3>Reps</h3>
       <Choices
         label="Reps"
-        value={other ? '' : reps}
+        value={other ? '' : reps || null}
         options={choices}
         onChange={(value) => {
           setOther(!value)

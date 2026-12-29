@@ -47,7 +47,8 @@ export function drawMonth(canvas: HTMLCanvasElement, scale: number, card: MonthC
     ctx.font = `${size}px ${family}`
     ctx.fillStyle = color
     ctx.textAlign = align
-    ctx.fillText(value, x, y)
+    // A long total is squeezed rather than cut off.
+    ctx.fillText(value, x, y, align === 'center' ? 2 * (width - 10 - x) : undefined)
   }
   ctx.save()
   ctx.translate(15, 13)
