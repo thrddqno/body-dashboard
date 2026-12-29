@@ -86,6 +86,7 @@ public class SyncHttpPlugin extends Plugin {
     public void handOver(PluginCall call) throws JSONException {
         Background.handOver(getContext(), call.getString("request"), call.getObject("records"));
         Reminders.clearDone(getContext());
+        Widgets.drawAll(getContext());
         call.resolve();
     }
 

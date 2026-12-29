@@ -1,10 +1,10 @@
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from '@capacitor/core'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { DailyLog } from '../api/contracts'
+import type { DailyLog, DashboardDay } from '../api/contracts'
 import { localDate, shiftDate } from '../utils/format'
 import { openPhoneDb } from './db'
-import { days, weekOf } from './rules'
+import { days, weekOf, type StoredPlan } from './rules'
 import { Store } from './store'
 import { applySavedReply, batchSize, syncOnce, type Server } from './sync'
 
@@ -19,7 +19,8 @@ export const Phone = registerPlugin<{
   post(request: Server & { body: string }): Promise<{ status: number; body: string }>
   handOver(work: {
     request?: string
-    records: { days: { date: string; status: string }[]; dailyLogs: DailyLog[] }
+    /** Shaped like the server's reply. The phone keeps only what reminders and widgets show. */
+    records: { days: DashboardDay[]; dailyLogs: DailyLog[]; plans: StoredPlan[] }
   }): Promise<void>
   takeBack(): Promise<{ sent: string[] }>
   savedReply(): Promise<{ number?: number; body?: string }>
@@ -69,8 +70,9 @@ async function handOver(store: Store) {
           ? JSON.stringify({ url, token, certificate, ids: ops.map((op) => op.id), body: JSON.stringify({ ops }) })
           : undefined,
         records: {
-          days: days(state, start, shiftDate(today, 14), today).map(({ date, status }) => ({ date, status })),
+          days: days(state, start, shiftDate(today, 14), today),
           dailyLogs: state.dailyLogs.filter((log) => log.date >= start),
+          plans: state.plans,
         },
       })
     })

@@ -33,6 +33,7 @@ public class SyncWorker extends Worker {
         Background.sync(getApplicationContext());
         Reminders.clearDone(getApplicationContext());
         Reminders.scheduleAll(getApplicationContext());
+        Widgets.drawAll(getApplicationContext());
         // A failure usually means the PC is off. The next period tries again.
         return Result.success();
     }

@@ -98,6 +98,7 @@ public class Reminders extends BroadcastReceiver {
         if (due == null) {
             // After a restart, an update, or a clock or time zone change.
             scheduleAll(context);
+            Widgets.drawAll(context);
             return;
         }
         if (LocalTime.now().isBefore(LocalTime.parse(time(context, due)))) {
@@ -115,6 +116,7 @@ public class Reminders extends BroadcastReceiver {
             try {
                 // Android allows a receiver only a few seconds, so an unreachable PC must not hold up the reminder.
                 sync.join(7000);
+                Widgets.drawAll(context);
                 // Nothing to remind about before the first sync.
                 boolean synced = Background.prefs(context).contains("days");
                 if (synced && isOn(context, kind) && kind.isDue(Background.today(context))) show(context, kind);

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <path
+        android:fillColor="@color/widget_success"
+        android:pathData="M36.00,18.00L34.60,20.34L32.18,22.07L31.46,24.01L32.22,26.89L31.79,29.56L29.20,30.46L26.24,30.24L24.48,31.25L23.18,33.95L21.13,35.71L18.58,34.74L16.45,32.65L14.44,32.29L11.74,33.55L9.00,33.59L7.67,31.21L7.38,28.22L6.08,26.68L3.20,25.88L1.08,24.16L1.62,21.49L3.28,19.04L3.28,16.96L1.62,14.51L1.08,11.84L3.20,10.12L6.08,9.32L7.38,7.78L7.67,4.79L9.00,2.41L11.74,2.45L14.44,3.71L16.45,3.35L18.58,1.26L21.13,0.29L23.18,2.05L24.48,4.75L26.24,5.76L29.20,5.54L31.79,6.44L32.22,9.11L31.46,11.99L32.18,13.93L34.60,15.66Z" />
+    <group
+        android:scaleX="0.75"
+        android:scaleY="0.75"
+        android:translateX="9"
+        android:translateY="9">
+        <path
+            android:pathData="M20 6 9 17l-5-5"
+            android:strokeColor="@color/widget_background"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

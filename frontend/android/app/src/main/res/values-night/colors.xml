@@ -3,4 +3,11 @@
     <color name="live_accent">#E0925F</color>
     <color name="live_on_accent">#1A1511</color>
     <color name="live_paper">#4A3A30</color>
+    <color name="widget_background">#1D1B18</color>
+    <color name="widget_raised">#262320</color>
+    <color name="widget_text">#F1ECE3</color>
+    <color name="widget_muted">#AFA79A</color>
+    <color name="widget_success">#A6BE9E</color>
+    <color name="widget_amber">#E4B971</color>
+    <color name="widget_amber_soft">#3B3020</color>
 </resources>

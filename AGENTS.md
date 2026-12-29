@@ -94,6 +94,9 @@ location or other metadata is kept.
 `local/live.ts` drives the workout card (`LiveWorkoutPlugin`) and the bar above the bottom nav bar. Only the logging
 screen may show over the lock screen: `overLock` is on while it is open and must go off with it.
 
+`Widgets.java` draws the home screen widgets from the days `Background` keeps. Those days say what was logged, never the
+numbers, because anyone who sees the phone can read a widget.
+
 ---
 
 ### Backend

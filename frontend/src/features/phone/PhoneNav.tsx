@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, ChartLine, Dumbbell, Menu, Moon, Plus, Scale } from 'lucide-react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Drawer } from 'vaul'
 import { queries } from '../../api/queries'
 import { formatValue, localDate, shortDate, workoutType } from '../../utils/format'
@@ -15,7 +15,8 @@ const tabs = [
   { to: '/more', label: 'More', icon: Menu, also: ['/settings', '/daily-log'] },
 ]
 
-function LogChooser({ open, close }: { open: boolean; close: () => void }) {
+/** `workout` skips the choice, for the home screen widget. */
+function LogChooser({ open, workout, close }: { open: boolean; workout: boolean; close: () => void }) {
   const dashboard = useQuery({ ...queries.dashboard(), enabled: open })
   const draft = useQuery({ ...draftQuery, enabled: open })
   const today = dashboard.data?.today.date ?? localDate()
@@ -28,6 +29,12 @@ function LogChooser({ open, close }: { open: boolean; close: () => void }) {
     : planned
       ? `${planned} is ${day?.status === 'DONE' ? 'done' : 'planned'} today`
       : 'Nothing planned today'
+  const workoutLink = sessionUrl(draft.data?.date ?? today, day)
+  if (open && workout && !dashboard.isError && !draft.isError) {
+    // Records from before midnight are refreshed first, so the set is logged on the right day.
+    const ready = !draft.isFetching && draft.isSuccess && !dashboard.isFetching && today === localDate()
+    return ready && dashboard.isSuccess ? <Navigate to={workoutLink} replace /> : null
+  }
   return (
     <Drawer.Root open={open} onOpenChange={(next) => !next && close()}>
       <Drawer.Portal>
@@ -36,7 +43,7 @@ function LogChooser({ open, close }: { open: boolean; close: () => void }) {
           <div className="sheet-handle" aria-hidden="true" />
           <Drawer.Title className="overlay-title">What are you logging?</Drawer.Title>
           <Drawer.Description className="sr-only">Choose a workout, your weight or the daily log.</Drawer.Description>
-          <Link replace className="log-tile log-workout" to={sessionUrl(draft.data?.date ?? today, day)}>
+          <Link replace className="log-tile log-workout" to={workoutLink}>
             <Dumbbell size={28} aria-hidden="true" />
             <span>
               <strong>Workout</strong>
@@ -99,6 +106,7 @@ export function PhoneNav() {
       </nav>
       <LogChooser
         open={open}
+        workout={search.get('add') === 'workout'}
         close={() => {
           if (state?.opened) void navigate(-1)
           else setSearch({}, { replace: true })

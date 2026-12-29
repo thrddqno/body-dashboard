@@ -21,7 +21,7 @@ import org.json.JSONObject;
  * own SQLite library, and two of them on one file in one process can corrupt it.
  *
  * request: the waiting changes, ready to send. attempted: IDs that may have reached the server. days: what reminders
- * need. The server's last reply is a file, for the app to apply when it is next opened.
+ * and widgets need. The server's last reply is a file, for the app to apply when it is next opened.
  */
 final class Background {
 
@@ -128,7 +128,7 @@ final class Background {
         }
     }
 
-    /** Keeps only each day's plan and whether it was logged, from records shaped like the server's reply. */
+    /** Keeps only each day's plan and what was logged, no measurements, from records shaped like the server's reply. */
     private static String days(JSONObject records) throws JSONException {
         Set<String> logged = new HashSet<>();
         JSONArray logs = records.getJSONArray("dailyLogs");
@@ -141,9 +141,28 @@ final class Background {
         for (int i = 0; i < days.length(); i++) {
             JSONObject day = days.getJSONObject(i);
             String date = day.getString("date");
-            result.put(date, new JSONObject().put("status", day.getString("status")).put("logged", logged.contains(date)));
+            String type = day.isNull("workoutType") ? "" : day.getString("workoutType");
+            result.put(
+                date,
+                new JSONObject()
+                    .put("status", day.getString("status"))
+                    .put("type", type)
+                    .put("exercises", exercises(records.getJSONArray("plans"), date, type))
+                    .put("weighed", !day.isNull("weightKg"))
+                    .put("logged", logged.contains(date))
+            );
         }
         return result.toString();
+    }
+
+    private static int exercises(JSONArray plans, String date, String type) throws JSONException {
+        String weekday = LocalDate.parse(date).getDayOfWeek().name();
+        for (int i = 0; i < plans.length(); i++) {
+            JSONObject plan = plans.getJSONObject(i);
+            if (weekday.equals(plan.optString("dayOfWeek")) && type.equals(plan.getString("workoutType")))
+                return plan.getJSONArray("exercises").length();
+        }
+        return 0;
     }
 
     /** Whether Mi Fitness filled in all there is, so the day still needs the person's own log. */
@@ -158,8 +177,12 @@ final class Background {
 
     /** Today as last known, or null when there has been no sync for two weeks. */
     static JSONObject today(Context context) {
+        return day(context, LocalDate.now());
+    }
+
+    static JSONObject day(Context context, LocalDate date) {
         try {
-            return new JSONObject(prefs(context).getString("days", "{}")).optJSONObject(LocalDate.now().toString());
+            return new JSONObject(prefs(context).getString("days", "{}")).optJSONObject(date.toString());
         } catch (JSONException e) {
             return null;
         }
