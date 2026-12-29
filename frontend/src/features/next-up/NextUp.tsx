@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { isApp } from '../../api/client'
 import { queries } from '../../api/queries'
 import { Empty, ErrorState, Loading, Panel } from '../../components/shared'
 import { Badge, Button } from '../../components/ui'
@@ -11,7 +12,7 @@ export function NextUp() {
   const analysis = useQuery(queries.analysis())
   const generation = useGenerateAnalysis()
   const result = analysis.data
-  const generate = (
+  const generate = isApp ? undefined : (
     <Button className="button-sm" disabled={generation.isPending} onClick={generation.generate}>
       {generation.isPending ? 'Generating…' : 'Generate weekly analysis'}
     </Button>
@@ -33,10 +34,16 @@ export function NextUp() {
             {result.freshness.previousWeek && <span>From a previous week</span>}
             {result.freshness.updatedSinceGenerated && (
               <span className="next-up-update">
-                Updated since ·{' '}
-                <Button className="button-sm" disabled={generation.isPending} onClick={generation.generate}>
-                  {generation.isPending ? 'Generating…' : 'Regenerate'}
-                </Button>
+                Updated since
+                {!isApp && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <Button className="button-sm" disabled={generation.isPending} onClick={generation.generate}>
+                      {generation.isPending ? 'Generating…' : 'Regenerate'}
+                    </Button>
+                  </>
+                )}
               </span>
             )}
           </div>

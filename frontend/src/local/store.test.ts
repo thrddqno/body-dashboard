@@ -1,0 +1,438 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  DailyLog,
+  Dashboard,
+  Measurement,
+  Routine,
+  Schedule,
+  TrainingPlan,
+  Workout,
+  WorkoutInput,
+} from '../api/contracts'
+import { localDate } from '../utils/format'
+import { schema, type Db } from './db'
+import { Store, type Op, type Reply } from './store'
+import { applySavedReply, notSentCode, readPairingCode, syncOnce } from './sync'
+
+function memoryDb(): Db {
+  const { DatabaseSync: Sqlite } = process.getBuiltinModule('node:sqlite')
+  const db: DatabaseSync = new Sqlite(':memory:')
+  db.exec(schema)
+  return {
+    query: async <T>(sql: string, values: unknown[] = []) => db.prepare(sql).all(...(values as string[])) as T[],
+    write: async (statements) => {
+      db.exec('BEGIN')
+      try {
+        for (const item of statements) db.prepare(item.statement).run(...(item.values as string[]))
+        db.exec('COMMIT')
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+    },
+  }
+}
+
+const day = '2026-01-05'
+const server = { url: 'https://server.test:4175', token: 'x'.repeat(32), certificate: 'a'.repeat(64) }
+const bench = (reps: number) => ({
+  exerciseName: 'Bench Press',
+  orderIndex: 1,
+  sets: [{ setNumber: 1, weightKg: 50, reps, rir: null, warmup: false }],
+})
+const session: WorkoutInput = {
+  date: day,
+  workoutType: 'UPPER_A',
+  status: 'PLANNED',
+  notes: null,
+  exercises: [bench(8)],
+}
+const serverWorkout = (over: Partial<Workout> = {}) =>
+  ({ ...session, id: 7, createdAt: `${day}T08:00:00`, updatedAt: `${day}T08:00:00`, ...over }) as Workout
+const serverLog = (over: Partial<DailyLog> = {}) => ({
+  id: 3,
+  date: day,
+  sleepMinutes: null,
+  steps: null,
+  energy: null,
+  painNotes: null,
+  recoveryNotes: null,
+  estimatedCalories: null,
+  estimatedProteinGrams: null,
+  createdAt: '',
+  updatedAt: '',
+  ...over,
+})
+const blankLog = { ...serverLog(), id: undefined, date: undefined }
+
+const routine = (id: string, name: string, over: Partial<Routine> = {}): Routine => ({
+  id,
+  name,
+  title: name,
+  subtitle: null,
+  warmup: [],
+  exercises: [],
+  guardrails: ['Keep 1-3 reps in reserve.'],
+  optional: [],
+  archived: false,
+  ...over,
+})
+
+let store: Store
+let clock: number
+beforeEach(() => {
+  store = new Store(memoryDb())
+  clock = 0
+})
+
+function reply(over: Partial<Reply> = {}): Reply {
+  return {
+    generatedAt: new Date(Date.UTC(2026, 0, 5, 0, 0, clock++)).toISOString(),
+    results: [],
+    workouts: [],
+    workoutClientIds: {},
+    dailyLogs: [],
+    bodyMetrics: [],
+    routines: [routine('r1', 'UPPER_A'), routine('r2', 'LOWER_A')],
+    schedule: [{ dayOfWeek: 'MONDAY', startsOn: '1970-01-01', routineId: 'r1' }],
+    goal: { stage1TargetKg: 82 } as Dashboard['body']['goal'],
+    weekly: { period: { start: day, end: day } } as Reply['weekly'],
+    analysis: null,
+    ...over,
+  }
+}
+const answer = (op: Op, status: 'APPLIED' | 'SUPERSEDED' | 'REJECTED' = 'APPLIED', fields: string[] = []) => ({
+  id: op.id,
+  status,
+  fields,
+  message: status === 'REJECTED' ? 'steps must be greater than or equal to 0' : null,
+})
+const get = <T>(path: string) => store.handle(path, 'GET') as Promise<T>
+const ops = async () => (await store.outbox()).map((row) => row.op)
+const take = async () => (await store.takeWaiting(100)).ops[0]!
+const saveLog = (log: Partial<DailyLog>, base?: unknown) =>
+  store.handle(`/daily-logs/${day}`, 'PUT', { ...blankLog, ...log }, base) as Promise<DailyLog>
+
+describe('routines on the phone', () => {
+  const id = '22222222-2222-4222-8222-222222222222'
+  const push = { name: 'Push day', exercises: [], archived: false }
+  const monday = '/training-plans/2030-01-07'
+  beforeEach(() => store.acknowledge(reply()))
+
+  it('makes a routine and puts it on a day offline, and sends the routine first', async () => {
+    await store.handle('/schedule', 'PUT', { MONDAY: 'r2' })
+    await store.handle(`/routines/${id}`, 'PUT', push)
+    await store.handle('/schedule', 'PUT', { MONDAY: id })
+    expect(await get<TrainingPlan>(monday)).toMatchObject({ workoutType: 'Push day', title: 'Push day' })
+    expect(await get<TrainingPlan>(`/training-plans/${day}`)).toMatchObject({ workoutType: 'UPPER_A' })
+
+    const { ops } = await store.takeWaiting(100)
+    expect(ops.map((op) => op.type)).toEqual(['SAVE_ROUTINE', 'SAVE_SCHEDULE'])
+    expect(ops[0]).toMatchObject({ clientId: id, base: null })
+    expect(ops[1]).toMatchObject({ body: { MONDAY: id, FRIDAY: null }, base: { MONDAY: 'r1' } })
+  })
+  it('keeps the guidance and the title until the name changes', async () => {
+    await store.handle('/routines/r1', 'PUT', { name: 'UPPER_A', exercises: [], archived: false })
+    expect(await ops()).toEqual([])
+    const saved = await store.handle('/routines/r1', 'PUT', { ...push, name: 'Heavy' })
+    expect(saved).toMatchObject({ title: 'Heavy', guardrails: ['Keep 1-3 reps in reserve.'] })
+  })
+  it('turns the days of a deleted routine into rest and frees its name', async () => {
+    await store.handle('/routines/r1', 'PUT', { name: 'UPPER_A', exercises: [], archived: true })
+    expect((await get<Schedule>('/schedule')).MONDAY).toBeNull()
+    expect(await get<TrainingPlan>(monday)).toMatchObject({ type: 'rest' })
+    await store.handle(`/routines/${id}`, 'PUT', { ...push, name: 'upper a' })
+  })
+  it('refuses taken and reserved names', async () => {
+    for (const name of ['lower a', 'Rest', ' '])
+      await expect(store.handle(`/routines/${id}`, 'PUT', { ...push, name })).rejects.toMatchObject({ status: 400 })
+  })
+  it('shows a day the server kept, and brings back a deleted routine with Use mine', async () => {
+    await store.handle('/schedule', 'PUT', { MONDAY: 'r2' })
+    await store.acknowledge(reply({ results: [answer(await take(), 'SUPERSEDED', ['MONDAY'])] }))
+    const [lost] = await store.attention()
+    expect(lost).toMatchObject({ fields: ['MONDAY'], current: { MONDAY: 'r1' } })
+    await store.resolve(lost!, true)
+    expect((await get<Schedule>('/schedule')).MONDAY).toBe('r2')
+    await store.acknowledge(reply({ results: [answer(await take())] }))
+
+    await store.handle('/routines/r1', 'PUT', { ...push, name: 'Heavy' })
+    const routines = [routine('r1', 'UPPER_A', { archived: true })]
+    await store.acknowledge(reply({ results: [answer(await take(), 'REJECTED')], routines }))
+    await store.resolve((await store.attention())[0]!, true)
+    expect(await get<Routine[]>('/routines')).toMatchObject([{ name: 'Heavy', archived: false }])
+  })
+})
+
+describe('records on the phone', () => {
+  it('answers the screens offline and queues every change', async () => {
+    await store.acknowledge(reply())
+    const created = (await store.handle('/workouts', 'POST', session)) as Workout
+    await saveLog({ steps: 5000 })
+    await store.handle('/body-metrics', 'POST', { date: day, weightKg: 84.5, waistCm: null, bodyFatPercentage: null })
+    expect(await get<Workout>(`/workouts/${created.id}`)).toMatchObject({ workoutType: 'UPPER_A' })
+    expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(5000)
+    expect(await get<Measurement[]>('/body-metrics')).toHaveLength(1)
+    expect((await get<Dashboard>('/dashboard')).today.date).toBe(localDate())
+    expect((await ops()).map((op) => op.type)).toEqual(['SAVE_WORKOUT', 'SAVE_DAILY_LOG', 'SAVE_BODY_METRIC'])
+    expect((await ops())[0]).toMatchObject({ clientId: created.id, base: null })
+  })
+
+  it('saves a finished workout once, even when it is sent twice', async () => {
+    const finished = { ...session, status: 'COMPLETED', clientId: '11111111-1111-4111-8111-111111111111' }
+    await store.handle('/workouts', 'POST', finished)
+    await store.handle('/workouts', 'POST', finished)
+    expect(await store.handle('/workouts', 'GET')).toHaveLength(1)
+    expect(await ops()).toHaveLength(1)
+  })
+
+  it('refuses what the backend refuses', async () => {
+    await store.acknowledge(reply({ workouts: [serverWorkout({ status: 'COMPLETED' })] }))
+    await expect(store.handle('/workouts/7', 'PUT', session)).rejects.toMatchObject({ status: 409 })
+    await expect(store.handle('/workouts/8', 'PUT', session)).rejects.toMatchObject({ status: 404 })
+    const metric = { date: day, weightKg: 84, waistCm: null, bodyFatPercentage: null }
+    await store.handle('/body-metrics', 'POST', metric)
+    await expect(store.handle('/body-metrics', 'POST', metric)).rejects.toMatchObject({ status: 409 })
+    expect(await ops()).toHaveLength(1)
+  })
+
+  it('makes several edits of one unsent record a single change', async () => {
+    await saveLog({ steps: 5000 })
+    await saveLog({ steps: 6000, sleepMinutes: 400 })
+    const [op, ...rest] = await ops()
+    expect(rest).toEqual([])
+    expect(op).toMatchObject({ base: null, body: { steps: 6000, sleepMinutes: 400 } })
+  })
+
+  it('queues nothing when a save changes nothing', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 5000 })] }))
+    await saveLog({ steps: 5000 })
+    expect(await ops()).toEqual([])
+  })
+
+  it('does not undo a sync that arrived while a form was open', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 5000 })] }))
+    const opened = await get<DailyLog>(`/daily-logs/${day}`)
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 5000, estimatedCalories: 2100 })] }))
+    const saved = await saveLog({ steps: 5000, sleepMinutes: 400 }, opened)
+    expect(saved).toMatchObject({ steps: 5000, estimatedCalories: 2100, sleepMinutes: 400 })
+  })
+
+  it('stops calling a number imported once it is typed over', async () => {
+    const imported = serverLog({ steps: 5000, sleepMinutes: 400, importedFields: ['sleepMinutes', 'steps'] })
+    await store.acknowledge(reply({ dailyLogs: [imported] }))
+    expect(await saveLog({ steps: 6500, sleepMinutes: 400 }, { ...imported })).toMatchObject({
+      steps: 6500,
+      importedFields: ['sleepMinutes'],
+    })
+  })
+
+  it('treats a form opened before the day had a log as blank', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ estimatedCalories: 2100 })] }))
+    expect(await saveLog({ sleepMinutes: 400 }, null)).toMatchObject({ estimatedCalories: 2100, sleepMinutes: 400 })
+  })
+})
+
+describe('sync', () => {
+  it('keeps the phone ID of a workout after the server gives it a number', async () => {
+    const created = (await store.handle('/workouts', 'POST', session)) as Workout
+    const op = await take()
+    await store.acknowledge(
+      reply({ results: [answer(op)], workouts: [serverWorkout()], workoutClientIds: { 7: String(created.id) } }),
+    )
+    expect(await ops()).toEqual([])
+    expect(await get<Workout[]>('/workouts')).toMatchObject([{ id: created.id }])
+    await store.handle(`/workouts/${created.id}/status`, 'PATCH', { status: 'COMPLETED' })
+    expect((await ops())[0]).toMatchObject({ clientId: created.id, base: { status: 'PLANNED' } })
+  })
+
+  it('queues an edit made while the first is in flight, compared with what was sent', async () => {
+    await saveLog({ steps: 5000 })
+    const first = await take()
+    await saveLog({ steps: null, sleepMinutes: 400 })
+    // Not sent until the first is answered.
+    expect((await take()).id).toBe(first.id)
+    expect(await store.acknowledge(reply({ results: [answer(first)], dailyLogs: [serverLog({ steps: 5000 })] }))).toBe(
+      true,
+    )
+    expect(await get<DailyLog>(`/daily-logs/${day}`)).toMatchObject({ steps: null, sleepMinutes: 400 })
+    expect(await take()).toMatchObject({ base: { steps: 5000 }, body: { steps: null, sleepMinutes: 400 } })
+  })
+
+  it('shows a server change next to an unsent one', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 1 })] }))
+    await saveLog({ steps: 1, sleepMinutes: 400 })
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 1, estimatedCalories: 2100 })] }))
+    expect(await get<DailyLog>(`/daily-logs/${day}`)).toMatchObject({ estimatedCalories: 2100, sleepMinutes: 400 })
+  })
+
+  it('ignores records older than the last reply, but settles its changes', async () => {
+    const old = reply({ dailyLogs: [serverLog({ steps: 1 })] })
+    await saveLog({ steps: 2 })
+    const op = await take()
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 2 })] }))
+    await store.acknowledge({ ...old, results: [answer(op)] })
+    expect(await ops()).toEqual([])
+    expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(2)
+  })
+
+  it('keeps a losing version until "Use mine" saves it again', async () => {
+    await store.acknowledge(reply({ workouts: [serverWorkout()] }))
+    await store.handle('/workouts/7', 'PUT', { ...session, notes: 'mine', exercises: [bench(10)] })
+    const op = await take()
+    const kept = serverWorkout({ notes: 'mine', exercises: [bench(12)] as Workout['exercises'] })
+    await store.acknowledge(reply({ results: [answer(op, 'SUPERSEDED', ['exercises'])], workouts: [kept] }))
+    const [item] = await store.attention()
+    expect(item).toMatchObject({ status: 'SUPERSEDED', fields: ['exercises'], current: { exercises: [bench(12)] } })
+    await store.resolve(item!, true)
+    expect(await store.attention()).toEqual([])
+    expect((await ops())[0]).toMatchObject({
+      workoutId: 7,
+      base: { exercises: [bench(12)] },
+      body: { exercises: [bench(10)] },
+    })
+  })
+
+  it('discards a losing version without changing anything', async () => {
+    await saveLog({ steps: 1 })
+    await store.acknowledge(
+      reply({ results: [answer(await take(), 'SUPERSEDED', ['steps'])], dailyLogs: [serverLog({ steps: 9 })] }),
+    )
+    await store.resolve((await store.attention())[0]!, false)
+    expect(await store.attention()).toEqual([])
+    expect(await ops()).toEqual([])
+  })
+
+  it('lists a refused change, and can send it again', async () => {
+    const created = (await store.handle('/workouts', 'POST', session)) as Workout
+    await store.acknowledge(reply({ results: [answer(await take(), 'REJECTED')] }))
+    expect(await get<Workout[]>('/workouts')).toEqual([])
+    const [item] = await store.attention()
+    expect(item).toMatchObject({
+      status: 'REJECTED',
+      message: 'steps must be greater than or equal to 0',
+      current: null,
+    })
+    await store.resolve(item!, true)
+    expect((await ops())[0]).toMatchObject({ clientId: created.id, base: null, body: { exercises: [bench(8)] } })
+  })
+
+  it('folds a refused change into the later edit of the same record', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog()] }))
+    await saveLog({ steps: -1, sleepMinutes: 400 })
+    const first = await take()
+    await saveLog({ steps: 10, sleepMinutes: 400 })
+    await store.acknowledge(reply({ results: [answer(first, 'REJECTED')], dailyLogs: [serverLog()] }))
+    expect(await store.attention()).toEqual([])
+    expect(await take()).toMatchObject({ base: { sleepMinutes: null }, body: { steps: 10, sleepMinutes: 400 } })
+  })
+})
+
+describe('syncOnce', () => {
+  const respond = (make: (sent: Op[]) => Reply) =>
+    vi.fn(async (_: unknown, body: string) => ({
+      status: 200,
+      body: JSON.stringify(make((JSON.parse(body) as { ops: Op[] }).ops)),
+    }))
+
+  it('does nothing before pairing', async () => {
+    const send = respond(() => reply())
+    expect(await syncOnce(store, send)).toBeNull()
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('sends the same change again after a lost reply', async () => {
+    await store.setMeta(server)
+    await saveLog({ steps: 5000 })
+    const [op] = await ops()
+    await expect(syncOnce(store, () => Promise.reject(new Error('timeout')))).rejects.toThrow('timeout')
+    const send = respond((sent) => reply({ results: sent.map((item) => answer(item)) }))
+    expect(await syncOnce(store, send)).toBe(0)
+    expect(JSON.parse(send.mock.calls[0]![1])).toEqual({ ops: [op] })
+    expect(await ops()).toEqual([])
+  })
+
+  it('joins later edits to a change that never left the phone', async () => {
+    await store.setMeta(server)
+    await saveLog({ steps: 5000 })
+    const offline = async () => {
+      // Edited while the phone was still trying to connect.
+      await saveLog({ steps: 6000 })
+      throw Object.assign(new Error('offline'), { code: notSentCode })
+    }
+    await expect(syncOnce(store, offline)).rejects.toThrow('offline')
+    await saveLog({ steps: 7000 })
+    expect(await store.outbox()).toMatchObject([{ sent: false, op: { base: null, body: { steps: 7000 } } }])
+  })
+
+  it('keeps changes when the answer is not from this server', async () => {
+    await store.setMeta(server)
+    await saveLog({ steps: 5000 })
+    await expect(syncOnce(store, async () => ({ status: 200, body: '<html>' }))).rejects.toThrow('unexpected answer')
+    await expect(syncOnce(store, async () => ({ status: 401, body: '' }))).rejects.toThrow('Pair it again')
+    await expect(
+      syncOnce(
+        store,
+        respond(() => reply()),
+      ),
+    ).rejects.toThrow('did not answer every change')
+    expect(await ops()).toHaveLength(1)
+  })
+})
+
+describe('background worker', () => {
+  it('does not change what the worker may already have sent', async () => {
+    let handed: Op[] = []
+    await saveLog({ steps: 5000 })
+    await store.handOver(100, async (given) => void (handed = given))
+    expect((await store.outbox())[0]!.sent).toBe(false)
+    // Edited before the worker ran: still one change.
+    await saveLog({ steps: 6000 })
+    expect(await ops()).toMatchObject([{ id: handed[0]!.id, body: { steps: 6000 } }])
+    // Edited after it ran: a second change, compared with the first.
+    store.takeBack = async () => [handed[0]!.id]
+    await saveLog({ steps: 7000 })
+    expect(await ops()).toMatchObject([
+      { id: handed[0]!.id, body: { steps: 6000 } },
+      { base: { steps: 6000 }, body: { steps: 7000 } },
+    ])
+  })
+
+  it('does not treat a change as unsent when the worker sent it meanwhile', async () => {
+    await saveLog({ steps: 5000 })
+    const { newlySent } = await store.takeWaiting(100)
+    store.takeBack = async () => newlySent
+    await store.notSent(newlySent)
+    expect((await store.outbox())[0]!.sent).toBe(true)
+  })
+
+  it('applies a reply received while the app was closed', async () => {
+    await saveLog({ steps: 1 })
+    const op = await take()
+    const saved = reply({ results: [answer(op, 'SUPERSEDED', ['steps'])], dailyLogs: [serverLog({ steps: 9 })] })
+    expect(await applySavedReply(store, JSON.stringify(saved))).toBe(1)
+    expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(9)
+    // Reading it again, as after a crash, changes nothing.
+    expect(await applySavedReply(store, JSON.stringify(saved))).toBe(0)
+    expect(await store.attention()).toHaveLength(1)
+    expect(await applySavedReply(store, 'cut off')).toBe(0)
+  })
+})
+
+describe('pairing code', () => {
+  const encode = (value: unknown) =>
+    btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  it('reads a code, even when wrapped over lines', () => {
+    const code = encode(server)
+    expect(readPairingCode(`${code.slice(0, 40)}\n ${code.slice(40)}`)).toEqual(server)
+  })
+  it.each([
+    ['text', 'hello'],
+    ['plain HTTP', encode({ ...server, url: 'http://server.test:4175' })],
+    ['a short token', encode({ ...server, token: 'short' })],
+    ['no certificate', encode({ ...server, certificate: undefined })],
+  ])('refuses %s', (_, code) => {
+    expect(() => readPairingCode(code)).toThrow('pairing code')
+  })
+})

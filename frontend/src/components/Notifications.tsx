@@ -38,9 +38,13 @@ export function Notifications({ theme, mobile }: { theme: 'light' | 'dark'; mobi
       <Toaster
         theme={theme}
         closeButton
-        position={mobile ? 'top-center' : 'bottom-right'}
+        position={mobile ? 'bottom-center' : 'bottom-right'}
         visibleToasts={2}
-        mobileOffset={12}
+        mobileOffset={{
+          bottom: 'calc(var(--tabs-height) + var(--message-gap, 12px))',
+          left: 12,
+          right: 12,
+        }}
         toastOptions={{ className: 'app-toast' }}
       />
     </div>

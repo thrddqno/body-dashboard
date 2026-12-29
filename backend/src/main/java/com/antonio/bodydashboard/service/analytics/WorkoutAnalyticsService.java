@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.service.analytics;
 
 import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
+import com.antonio.bodydashboard.dto.TrainingDaysResponse;
 import com.antonio.bodydashboard.entity.ExerciseSet;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +72,30 @@ public class WorkoutAnalyticsService {
                 .flatMap(exercise -> nullSafe(exercise.getSets()).stream())
                 .map(this::exerciseSetVolume)
                 .reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
+    }
+
+    /** Every logged set counts, warm-ups included, as in {@link #workoutVolume}. */
+    @Transactional(readOnly = true)
+    public TrainingDaysResponse trainingDays(LocalDate from, LocalDate to) {
+        Map<LocalDate, List<Workout>> byDate = workoutRepository.findAllByOrderByDateDescCreatedAtDesc().stream()
+                .filter(workout -> isTrainingWorkout(workout) && workout.getStatus() == WorkoutStatus.COMPLETED)
+                .collect(Collectors.groupingBy(Workout::getDate, TreeMap::new, Collectors.toList()));
+        return new TrainingDaysResponse(
+                byDate.keySet().stream().findFirst().orElse(null),
+                byDate.entrySet().stream()
+                        .filter(day ->
+                                !day.getKey().isBefore(from) && !day.getKey().isAfter(to))
+                        .map(day -> new TrainingDaysResponse.Day(
+                                day.getKey(),
+                                day.getValue().stream()
+                                        .flatMap(workout -> nullSafe(workout.getExercises()).stream())
+                                        .mapToInt(exercise ->
+                                                nullSafe(exercise.getSets()).size())
+                                        .sum(),
+                                day.getValue().stream()
+                                        .map(this::workoutVolume)
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add)))
+                        .toList());
     }
 
     private Optional<BigDecimal> adherencePercentage(long completedWorkouts, long missedWorkouts) {

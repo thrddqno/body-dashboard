@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { TrainingPlan } from '../api/contracts'
 import { queries } from '../api/queries'
-import { isRest } from '../features/workouts/rest'
+import { isRest, nameKey } from '../features/workouts/rest'
 
 export function usePlanSuggestions(date: string, apply: (plan: TrainingPlan | null) => void) {
   const cache = useQueryClient()
@@ -27,7 +27,7 @@ export function usePlanSuggestions(date: string, apply: (plan: TrainingPlan | nu
     try {
       const result = await cache.fetchQuery(queries.plan(date, type))
       if (request !== requestId.current) return
-      const matching = result?.workoutType === type.trim().toUpperCase() ? result : null
+      const matching = result && nameKey(result.workoutType) === nameKey(type) ? result : null
       apply(matching)
       setState({ status: matching ? 'idle' : 'missing', error: null })
     } catch (error) {

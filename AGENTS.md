@@ -78,6 +78,32 @@ Do not independently redesign existing components.
 
 ---
 
+#### Android App
+
+`npm run build:app` packages the same screens with Capacitor into `frontend/android/`. In that build (`isApp`),
+`apiRequest` is answered from SQLite by `frontend/src/local/`, and only `POST /api/sync` reaches the server.
+Build the APK with `./gradlew assembleDebug` in `frontend/android/`.
+
+While the app is closed, `SyncWorker` syncs and `Reminders` notifies. They share `Background.java` with the app and
+must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync; which of them to
+keep is decided only by `SyncService`. A change that may have been sent must not be edited in place; see `takeBack`.
+
+Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
+location or other metadata is kept.
+
+`local/live.ts` drives the workout card (`LiveWorkoutPlugin`) and the bar above the bottom nav bar. Only the logging
+screen may show over the lock screen: `overLock` is on while it is open and must go off with it.
+
+`Widgets.java` draws the home screen widgets from the days `Background` keeps. Those days say what was logged, never the
+numbers, because anyone who sees the phone can read a widget.
+
+#### Exercise List
+
+`scripts/fetch-exercises.py` writes the exercise list and drawings to `frontend/public/exercises/repdb/`. Their license
+forbids republishing them, so never commit that folder. Code must keep working when it is missing.
+
+---
+
 ### Backend
 
 Use:
@@ -327,6 +353,14 @@ Examples:
 Do not use an LLM to calculate values that can be reliably calculated in code.
 
 Analytics logic should be testable without an AI provider.
+
+### Phone app exception
+
+The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
+status, completed and missed counts, latest weight and distance to target, the last time an exercise was done,
+which routine applies to a date, a workout's volume, each exercise's heaviest set, and sets and volume per training day.
+Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
+Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 
 ---
 

@@ -1,0 +1,237 @@
+package com.antonio.bodydashboard.contract;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.antonio.bodydashboard.dto.BodyMetricRequest;
+import com.antonio.bodydashboard.dto.DailyLogRequest;
+import com.antonio.bodydashboard.dto.DashboardResponse;
+import com.antonio.bodydashboard.dto.TrainingPlanResponse;
+import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.dto.WorkoutSummaryResponse;
+import com.antonio.bodydashboard.repository.BodyMetricRepository;
+import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.BodyMetricService;
+import com.antonio.bodydashboard.service.DailyLogService;
+import com.antonio.bodydashboard.service.DashboardService;
+import com.antonio.bodydashboard.service.TrainingPlanService;
+import com.antonio.bodydashboard.service.WorkoutService;
+import com.antonio.bodydashboard.service.analytics.FitnessGoals;
+import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/** The phone repeats these rules offline. Its rules.test.ts runs the same cases, so a change here must be made there. */
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class PhoneRulesContractTest {
+    @Autowired
+    ObjectMapper mapper;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    FitnessGoals goals;
+
+    @Autowired
+    WorkoutService workouts;
+
+    @Autowired
+    DailyLogService dailyLogs;
+
+    @Autowired
+    BodyMetricService metrics;
+
+    @Autowired
+    TrainingPlanService plans;
+
+    @Autowired
+    WorkoutAnalyticsService workoutAnalytics;
+
+    @Autowired
+    WorkoutRepository workoutRepository;
+
+    @Autowired
+    DailyLogRepository dailyLogRepository;
+
+    @Autowired
+    BodyMetricRepository metricRepository;
+
+    @Test
+    void sharedCasesHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        Map<String, Long> ids = new HashMap<>();
+        Map<Long, String> keys = new HashMap<>();
+        load(contract, ids, keys);
+
+        for (JsonNode expected : contract.get("dashboards")) {
+            LocalDate today = LocalDate.parse(expected.get("today").asString());
+            assertThat(dashboard(today, keys)).as("dashboard on %s", today).isEqualTo(expected);
+        }
+        for (JsonNode expected : contract.get("lastExercises")) {
+            Long exclude = ids.get(expected.get("exclude").asString(""));
+            var found = workouts.findLastExercise(
+                    expected.get("name").asString(),
+                    LocalDate.parse(expected.get("before").asString()),
+                    exclude);
+            assertThat(found.map(last -> keys.get(last.workoutId())).orElse(null))
+                    .as("workout for %s", expected)
+                    .isEqualTo(text(expected.get("workout")));
+            List<Double> weights = new ArrayList<>();
+            expected.get("weights").forEach(weight -> weights.add(weight.asDouble()));
+            assertThat(found.map(last -> last.sets().stream()
+                                    .map(set -> set.weightKg().doubleValue())
+                                    .toList())
+                            .orElse(List.of()))
+                    .as("sets for %s", expected)
+                    .isEqualTo(weights);
+        }
+        for (JsonNode expected : contract.get("planLookups")) {
+            assertThat(plans.getForDate(
+                                    LocalDate.parse(expected.get("date").asString()), text(expected.get("workoutType")))
+                            .map(TrainingPlanResponse::title)
+                            .orElse(null))
+                    .as("plan for %s", expected)
+                    .isEqualTo(text(expected.get("title")));
+        }
+        for (JsonNode expected : contract.get("trainingDays")) {
+            ArrayNode days = mapper.createArrayNode();
+            var actual = workoutAnalytics.trainingDays(
+                    LocalDate.parse(text(expected.get("from"))), LocalDate.parse(text(expected.get("to"))));
+            for (var day : actual.days()) {
+                days.addObject()
+                        .put("date", day.date().toString())
+                        .put("sets", day.sets())
+                        .set("volumeKg", plain(day.volumeKg()));
+            }
+            assertThat(days).as("training days from %s", expected.get("from")).isEqualTo(expected.get("days"));
+            assertThat(actual.firstDate()).isEqualTo(LocalDate.of(2024, 2, 29));
+        }
+        var training = workoutAnalytics.summarizeWeek(LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 31));
+        ObjectNode volumes = mapper.createObjectNode();
+        training.workoutVolumes()
+                .forEach(volume -> volumes.set(keys.get(volume.workoutId()), plain(volume.totalVolume())));
+        assertThat(volumes).isEqualTo(contract.get("volumes"));
+        for (JsonNode expected : contract.get("heaviestSets")) {
+            var set = training.personalRecords().stream()
+                    .filter(records ->
+                            records.exerciseName().equals(expected.get("name").asString()))
+                    .findFirst()
+                    .orElseThrow()
+                    .highestWeight()
+                    .orElseThrow();
+            assertThat(keys.get(set.workoutId()))
+                    .isEqualTo(expected.get("workout").asString());
+            assertThat(set.weightKg()).isEqualByComparingTo(number(expected.get("weightKg")));
+            assertThat(set.reps()).isEqualTo(expected.get("reps").asInt());
+        }
+    }
+
+    private void load(JsonNode contract, Map<String, Long> ids, Map<Long, String> keys) {
+        assertThat(goals.activeTargetKg()).isEqualByComparingTo(number(contract.get("activeTargetKg")));
+        workoutRepository.deleteAll();
+        dailyLogRepository.deleteAll();
+        metricRepository.deleteAll();
+        jdbc.update("delete from schedule_changes");
+        jdbc.update("delete from routines");
+        for (JsonNode routine : contract.get("routines")) {
+            jdbc.update(
+                    "insert into routines (id, name, content_json, archived) values (?, ?, ?, ?)",
+                    UUID.fromString(text(routine.get("id"))),
+                    text(routine.get("name")),
+                    mapper.writeValueAsString(Map.of("title", text(routine.get("title")), "exercises", List.of())),
+                    routine.get("archived").asBoolean());
+        }
+        for (JsonNode change : contract.get("schedule")) {
+            String routine = text(change.get("routineId"));
+            jdbc.update(
+                    "insert into schedule_changes (day_of_week, starts_on, routine_id) values (?, ?, ?)",
+                    text(change.get("dayOfWeek")),
+                    LocalDate.parse(text(change.get("startsOn"))),
+                    routine == null ? null : UUID.fromString(routine));
+        }
+        for (JsonNode workout : contract.get("workouts")) {
+            ObjectNode body = ((ObjectNode) workout.deepCopy()).without("key");
+            Long id = workouts.create(mapper.convertValue(body, WorkoutRequest.class))
+                    .id();
+            ids.put(workout.get("key").asString(), id);
+            keys.put(id, workout.get("key").asString());
+        }
+        for (JsonNode log : contract.get("dailyLogs")) {
+            ObjectNode body = ((ObjectNode) log.deepCopy()).without("date");
+            dailyLogs.upsert(
+                    LocalDate.parse(log.get("date").asString()), mapper.convertValue(body, DailyLogRequest.class));
+        }
+        for (JsonNode metric : contract.get("bodyMetrics")) {
+            metrics.create(mapper.convertValue(metric, BodyMetricRequest.class));
+        }
+    }
+
+    /** The dashboard in the shape of the contract, with records named by their keys. */
+    private JsonNode dashboard(LocalDate today, Map<Long, String> keys) {
+        Clock clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        DashboardResponse actual = new DashboardService(
+                        clock, goals, metricRepository, dailyLogRepository, workoutRepository, workoutAnalytics, plans)
+                .getDashboard();
+        ObjectNode result = mapper.createObjectNode();
+        result.put("today", today.toString());
+        result.set("currentWeightKg", plain(actual.body().currentWeightKg()));
+        result.set("weightRemainingKg", plain(actual.body().weightRemainingKg()));
+        result.put("latestWorkout", key(actual.training().latestWorkout(), keys));
+        result.put("completedThisWeek", (int) actual.training().completedThisWeek());
+        result.put("missedThisWeek", (int) actual.training().missedThisWeek());
+        ArrayNode week = result.putArray("week");
+        for (DashboardResponse.Day day : actual.week()) {
+            ObjectNode node = week.addObject();
+            node.put("date", day.date().toString());
+            node.put("status", day.status().name());
+            node.put("plannedWorkoutType", day.plannedWorkoutType());
+            node.put("workoutType", day.workoutType());
+            node.put("session", key(day.session(), keys));
+            node.put("sleepMinutes", day.sleepMinutes());
+            node.put("steps", day.steps());
+            node.put("estimatedCalories", day.estimatedCalories());
+            node.set("weightKg", plain(day.weightKg()));
+        }
+        return result;
+    }
+
+    private static String key(WorkoutSummaryResponse workout, Map<Long, String> keys) {
+        return workout == null ? null : keys.get(workout.id());
+    }
+
+    /** Reads a number back as JSON would write it, so 84.50 equals 84.5. */
+    private JsonNode plain(BigDecimal value) {
+        return value == null
+                ? mapper.nullNode()
+                : mapper.readTree(value.stripTrailingZeros().toPlainString());
+    }
+
+    private static BigDecimal number(JsonNode node) {
+        return new BigDecimal(node.asString());
+    }
+
+    private static String text(JsonNode node) {
+        return node == null || node.isNull() ? null : node.asString();
+    }
+}

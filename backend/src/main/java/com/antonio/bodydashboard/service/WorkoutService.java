@@ -18,6 +18,7 @@ import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -100,6 +101,7 @@ public class WorkoutService {
         Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
         workout.setStatus(status);
+        workout.setEditedAt(Instant.now());
 
         return toResponse(workoutRepository.saveAndFlush(workout));
     }
@@ -117,7 +119,9 @@ public class WorkoutService {
         return toResponse(workoutRepository.save(workout));
     }
 
-    private void replaceDetails(Workout workout, WorkoutRequest request) {
+    /** Replaces everything except the status, which has its own update path. */
+    void replaceDetails(Workout workout, WorkoutRequest request) {
+        workout.setEditedAt(Instant.now());
         workout.getExercises().clear();
         workout.setDate(request.date());
         workout.setWorkoutType(request.workoutType());

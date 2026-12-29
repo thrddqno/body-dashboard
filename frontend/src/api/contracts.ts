@@ -24,8 +24,11 @@ export interface WorkoutInput {
   exercises: ExerciseInput[]
 }
 
+/** A UUID for workouts created in the phone app. */
+export type WorkoutId = number | string
+
 export interface LastExercise {
-  workoutId: number
+  workoutId: WorkoutId
   date: string
   sets: WorkoutExercise['sets']
 }
@@ -36,7 +39,7 @@ export interface WorkoutExercise extends Omit<ExerciseInput, 'sets'> {
 }
 
 export interface WorkoutSummary extends Omit<WorkoutInput, 'exercises'> {
-  id: number
+  id: WorkoutId
   createdAt: string
   updatedAt: string
 }
@@ -76,6 +79,39 @@ export interface TrainingPlan {
   optional: string[]
 }
 
+export interface RoutineInput {
+  /** Saved as the workout type of a session. UPPER_A and "Upper A" are the same name. */
+  name: string
+  exercises: PlanExercise[]
+  /** Deleted. Kept because past days may still point to it. */
+  archived: boolean
+}
+
+export interface Routine extends RoutineInput {
+  id: string
+  title: string
+  subtitle: string | null
+  warmup: string[]
+  guardrails: string[]
+  optional: string[]
+}
+
+export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+/** Routine IDs by weekday. Null means rest. */
+export type Schedule = Partial<Record<Weekday, string | null>>
+
+export interface TrainingDay {
+  date: string
+  sets: number
+  volumeKg: number
+}
+export interface TrainingDays {
+  /** The first completed training ever. */
+  firstDate: string | null
+  /** Oldest first. */
+  days: TrainingDay[]
+}
+
 export interface MeasurementInput {
   date: string
   weightKg: number
@@ -103,6 +139,8 @@ export interface DailyLog extends DailyLogInput {
   date: string
   createdAt: string
   updatedAt: string
+  /** Fields filled from Mi Fitness and not changed since. */
+  importedFields?: string[]
 }
 
 export interface DateRange {
@@ -153,6 +191,8 @@ export interface Dashboard {
 }
 
 export interface WeeklyAnalytics {
+  /** Set by the phone app, which shows these figures as of its last sync. */
+  syncedAt?: string
   period: { start: string; end: string }
   body: { latestWeightKg: number | null; weightChangeKg: number | null }
   recovery: {

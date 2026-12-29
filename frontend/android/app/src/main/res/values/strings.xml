@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Body Dashboard</string>
+    <string name="reminders">Daily reminders</string>
+    <string name="reminder_workout">Today’s workout is not logged yet</string>
+    <string name="reminder_log">Today’s daily log is missing</string>
+    <string name="reminder_text">Tap to open it</string>
+    <string name="live_workout">Workout in progress</string>
+    <string name="live_stop">Stop workout</string>
+    <string name="widget_today_name">Today’s workout</string>
+    <string name="widget_checklist_name">Daily checklist</string>
+    <string name="widget_week_name">Training week</string>
+    <string name="widget_today_about">Today’s workout, and a button to log.</string>
+    <string name="widget_checklist_about">What is still to log today.</string>
+    <string name="widget_week_about">This week’s workouts, and a button to log.</string>
+    <string name="widget_workout">Workout</string>
+    <string name="widget_weight">Weight</string>
+    <string name="widget_log">Daily log</string>
+    <string name="widget_add">Log something</string>
+</resources>

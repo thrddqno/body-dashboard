@@ -1,3 +1,4 @@
+import type { WorkoutId } from '../../api/contracts'
 import { Copy, Plus, Trash2 } from 'lucide-react'
 import { useDeferredValue, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -26,7 +27,7 @@ export function SetEditor({
   exercise: DraftExercise
   errors: Record<string, string>
   date: string
-  excludeId?: number
+  excludeId?: WorkoutId
   update: (exercise: DraftExercise) => void
   remove: () => void
 }) {

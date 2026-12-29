@@ -11,14 +11,17 @@ export function ModalForm({
   trigger,
   title,
   description,
+  className = '',
   children,
 }: {
   mobile: boolean
   open: boolean
   onOpenChange: (next: boolean) => void
-  trigger: ReactNode
+  /** Leave out when something else opens it. */
+  trigger?: ReactNode
   title: string
-  description: string
+  description?: string
+  className?: string
   children: ReactNode
 }) {
   const content = (heading: ReactNode, detail: ReactNode, close: ReactNode) => (
@@ -41,14 +44,16 @@ export function ModalForm({
   if (mobile)
     return (
       <Drawer.Root open={open} onOpenChange={onOpenChange} autoFocus repositionInputs={false}>
-        <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>
+        {trigger && <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>}
         <Drawer.Portal>
           <Drawer.Overlay className="overlay-backdrop" />
-          <Drawer.Content className="overlay-content bottom-sheet">
+          <Drawer.Content className={`overlay-content bottom-sheet ${className}`}>
             <div className="sheet-handle" aria-hidden="true" />
             {content(
               <Drawer.Title className="overlay-title">{title}</Drawer.Title>,
-              <Drawer.Description className="muted">{description}</Drawer.Description>,
+              <Drawer.Description className={description ? 'muted' : 'sr-only'}>
+                {description ?? title}
+              </Drawer.Description>,
               <Drawer.Close asChild>{closeButton}</Drawer.Close>,
             )}
           </Drawer.Content>
@@ -57,10 +62,10 @@ export function ModalForm({
     )
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-backdrop" />
-        <Dialog.Content className="overlay-content dialog">
+        <Dialog.Content className={`overlay-content dialog ${className}`}>
           {content(
             <Dialog.Title className="overlay-title">{title}</Dialog.Title>,
             <Dialog.Description className="muted">{description}</Dialog.Description>,

@@ -18,6 +18,11 @@ Base URL in local development: `http://localhost:8080`. All endpoints consume/pr
 | `PATCH /api/workouts/{id}/status` | `200` | Replace only workout status |
 | `GET /api/training-plans/{date}` | `200` | Get a persisted plan for an ISO date and optional workout type |
 | `GET /api/dashboard` | `200` | Get current dashboard snapshot |
+| `GET /api/routines` | `200` | List routines, deleted ones included with `archived: true` |
+| `PUT /api/routines/{id}` | `200` | Create or replace a routine. The caller chooses the UUID |
+| `GET /api/schedule` | `200` | Get the routine for each weekday from today on |
+| `PUT /api/schedule` | `200` | Change the routine for one or more weekdays |
+| `GET /api/analytics/training-days?from=&to=` | `200` | Get sets and kg per completed training day |
 | `GET /api/analytics/weekly` | `200` | Get current calendar-week facts |
 | `POST /api/ai-analysis/weekly` | `200` | Interpret structured facts or return insufficient-data output |
 
@@ -164,6 +169,35 @@ The application uses `ApiError` for the cases above. Unrecognized persistence fa
 
 ### `GET /api/training-plans/{date}`
 
-Returns the persisted recurring plan for an ISO `yyyy-MM-dd` date. By default, the date's weekday selects the template. An optional `workoutType` query parameter selects the complete persisted template for a planned override, for example `GET /api/training-plans/2026-09-01?workoutType=UPPER_B`.
+Returns the routine for an ISO `yyyy-MM-dd` date. By default the weekly schedule selects it. An optional `workoutType` query parameter selects a routine by name instead, for example `GET /api/training-plans/2026-09-01?workoutType=UPPER_B`. Names ignore capitals, spaces, `_` and `-`.
 
-The active schedule uses `UPPER_A`, `LOWER_A`, `REST`, `UPPER_B`, and `LOWER_B`; Wednesday through Friday are rest days. The response includes the requested date and weekday, canonical workout type, display content, exercises, warm-up, guardrails, and optional activities. Planned exercises may use `setPrescription` when the plan specifies sets without a rep target or uses a set range. Workout-type matching is case-insensitive. Retired split values resolve to the current weekday for compatibility with existing planned records. Invalid dates return `400`; an unconfigured weekday or unknown workout type returns `404`.
+## Routines and schedule
+
+`PUT /api/routines/{id}` takes `name`, `exercises` and an optional `archived`. An exercise has a `name` and optional `sets`, `setPrescription`, `reps`, `rir`, `rest` and `notes`. Names must be unique, and `Rest` is reserved. `archived: true` deletes the routine: its weekdays become rest from today. Past workouts keep the name they were saved with.
+
+`PUT /api/schedule` takes `{"MONDAY": "<routine id>", "FRIDAY": null}`. `null` means rest, and a missing day stays as it is. A change starts today, so earlier days keep what was planned for them.
+
+## Phone sync
+
+`POST /api/sync` applies changes made offline on the phone and returns everything it shows offline. It needs `Authorization: Bearer <SYNC_TOKEN>`: a wrong token gets 401, and with no token configured the endpoint answers 404.
+
+Each entry in `ops` has:
+
+- `id`: UUID of the change. Resending it returns the first result and changes nothing.
+- `type`: `SAVE_WORKOUT`, `SAVE_DAILY_LOG`, `SAVE_BODY_METRIC`, `SAVE_ROUTINE` (its ID goes in `clientId`) or `SAVE_SCHEDULE` (each weekday merges on its own).
+- `occurredAt`: when it was made on the phone. A time in the future counts as now.
+- `workoutId`, or `clientId` (UUID) for a workout created on the phone; `date` for a daily log.
+- `body`: the same body as the matching REST endpoint.
+- `base`: the version the phone started from, or null for a new record.
+
+An optional `health` list carries up to 31 days read from Mi Fitness, each with `date`, `steps` and `sleepMinutes`. After the `ops`, a number fills its daily log field only if the field is empty or still holds the last imported number, so a typed value always stays. Missing, zero or impossible numbers are skipped. An import is not an edit and never beats one. Daily logs list the fields still holding an imported number in `importedFields`.
+
+The server merges field by field. A field changed on one side keeps that change. If both sides changed it, the newer edit wins. A workout's whole exercise list, with its sets, is one field. The nightly job that marks workouts as missed does not count as an edit.
+
+| Result | Meaning |
+| --- | --- |
+| `APPLIED` | Everything the phone changed is stored. If it replaced a server edit, the old version is kept in `applied_sync_ops`. |
+| `SUPERSEDED` | A newer server edit was kept for the listed `fields`. Other changes in the same entry are stored. |
+| `REJECTED` | Nothing was stored. `message` says why. |
+
+`generatedAt` orders replies; the phone ignores one older than the last it applied.

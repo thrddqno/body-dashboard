@@ -1,0 +1,954 @@
+{
+  "description": "Fake data. Run by PhoneRulesContractTest (Java) and rules.test.ts (phone), so both versions of these rules must agree.",
+  "activeTargetKg": 82,
+  "routines": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "UPPER_A",
+      "title": "Monday upper",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "LOWER_A",
+      "title": "Tuesday lower",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "UPPER_B",
+      "title": "Friday upper",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "LOWER_B",
+      "title": "Saturday lower",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "FULLBODY",
+      "title": "Unscheduled full body",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Push day",
+      "title": "Push day",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Old arms",
+      "title": "Old arms",
+      "archived": true
+    }
+  ],
+  "schedule": [
+    {
+      "dayOfWeek": "MONDAY",
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "dayOfWeek": "TUESDAY",
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "dayOfWeek": "WEDNESDAY",
+      "startsOn": "1970-01-01",
+      "routineId": null
+    },
+    {
+      "dayOfWeek": "THURSDAY",
+      "startsOn": "1970-01-01",
+      "routineId": null
+    },
+    {
+      "dayOfWeek": "FRIDAY",
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "dayOfWeek": "SATURDAY",
+      "startsOn": "1970-01-01",
+      "routineId": "00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "dayOfWeek": "WEDNESDAY",
+      "startsOn": "2026-02-04",
+      "routineId": "00000000-0000-4000-8000-000000000007"
+    },
+    {
+      "dayOfWeek": "WEDNESDAY",
+      "startsOn": "2026-02-11",
+      "routineId": "00000000-0000-4000-8000-000000000006"
+    },
+    {
+      "dayOfWeek": "MONDAY",
+      "startsOn": "2026-02-11",
+      "routineId": null
+    },
+    {
+      "dayOfWeek": "MONDAY",
+      "startsOn": "2026-02-12",
+      "routineId": "00000000-0000-4000-8000-000000000006"
+    }
+  ],
+  "workouts": [
+    {
+      "key": "leapDay",
+      "date": "2024-02-29",
+      "workoutType": "Leap",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Leap press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 50,
+              "reps": 8,
+              "rir": 2,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "oldBench",
+      "date": "2025-12-22",
+      "workoutType": "UPPER_A",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Bench Press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 50,
+              "reps": 8,
+              "rir": 2,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "sundayBefore",
+      "date": "2026-01-04",
+      "workoutType": "LOWER_A",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Squat",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 80,
+              "reps": 5,
+              "rir": 1,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "monday",
+      "date": "2026-01-05",
+      "workoutType": "UPPER_A",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Rope Pressdown",
+          "orderIndex": 2,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 20,
+              "reps": 12,
+              "rir": 1,
+              "warmup": false
+            }
+          ]
+        },
+        {
+          "exerciseName": " bench press ",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 52.5,
+              "reps": 8,
+              "rir": 2,
+              "warmup": false
+            },
+            {
+              "setNumber": 2,
+              "weightKg": 52.5,
+              "reps": 7,
+              "rir": 1,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "tuesdayMissed",
+      "date": "2026-01-06",
+      "workoutType": "LOWER_A",
+      "status": "MISSED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Squat",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 100,
+              "reps": 5,
+              "rir": 0,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "tuesdayRest",
+      "date": "2026-01-06",
+      "workoutType": "Rest",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": []
+    },
+    {
+      "key": "wednesdayPlanned",
+      "date": "2026-01-07",
+      "workoutType": "UPPER_B",
+      "status": "PLANNED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Bench Press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 60,
+              "reps": 5,
+              "rir": null,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "thursdayFirst",
+      "date": "2026-01-08",
+      "workoutType": "UPPER_B",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Bench Press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 55,
+              "reps": 8,
+              "rir": 2,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "thursdaySecond",
+      "date": "2026-01-08",
+      "workoutType": "ARMS",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Bench Press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 57.5,
+              "reps": 6,
+              "rir": 1,
+              "warmup": false
+            }
+          ]
+        },
+        {
+          "exerciseName": "Curl",
+          "orderIndex": 2,
+          "sets": []
+        }
+      ]
+    },
+    {
+      "key": "fridayRest",
+      "date": "2026-01-09",
+      "workoutType": " rest ",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": []
+    },
+    {
+      "key": "sundayPlannedType",
+      "date": "2026-01-11",
+      "workoutType": "FULLBODY",
+      "status": "PLANNED",
+      "notes": null,
+      "exercises": []
+    },
+    {
+      "key": "nextWeek",
+      "date": "2026-01-13",
+      "workoutType": "UPPER_A",
+      "status": "COMPLETED",
+      "notes": null,
+      "exercises": [
+        {
+          "exerciseName": "Bench Press",
+          "orderIndex": 1,
+          "sets": [
+            {
+              "setNumber": 1,
+              "weightKg": 60,
+              "reps": 8,
+              "rir": 2,
+              "warmup": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dailyLogs": [
+    {
+      "date": "2026-01-05",
+      "sleepMinutes": 430,
+      "steps": 8000,
+      "estimatedCalories": null
+    },
+    {
+      "date": "2026-01-07",
+      "sleepMinutes": null,
+      "steps": null,
+      "estimatedCalories": 2100
+    }
+  ],
+  "bodyMetrics": [
+    {
+      "date": "2026-01-07",
+      "weightKg": 83.25
+    },
+    {
+      "date": "2026-01-05",
+      "weightKg": 84.5
+    }
+  ],
+  "dashboards": [
+    {
+      "today": "2026-01-07",
+      "currentWeightKg": 83.25,
+      "weightRemainingKg": 1.25,
+      "latestWorkout": "nextWeek",
+      "completedThisWeek": 3,
+      "missedThisWeek": 1,
+      "week": [
+        {
+          "date": "2026-01-05",
+          "status": "DONE",
+          "plannedWorkoutType": "UPPER_A",
+          "workoutType": "UPPER_A",
+          "session": "monday",
+          "sleepMinutes": 430,
+          "steps": 8000,
+          "estimatedCalories": null,
+          "weightKg": 84.5
+        },
+        {
+          "date": "2026-01-06",
+          "status": "MISSED",
+          "plannedWorkoutType": "LOWER_A",
+          "workoutType": "LOWER_A",
+          "session": "tuesdayMissed",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-07",
+          "status": "TODAY",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": "wednesdayPlanned",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": 2100,
+          "weightKg": 83.25
+        },
+        {
+          "date": "2026-01-08",
+          "status": "DONE",
+          "plannedWorkoutType": "REST",
+          "workoutType": "UPPER_B",
+          "session": "thursdayFirst",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-09",
+          "status": "REST",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": "fridayRest",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-10",
+          "status": "PLANNED",
+          "plannedWorkoutType": "LOWER_B",
+          "workoutType": "LOWER_B",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-11",
+          "status": "PLANNED",
+          "plannedWorkoutType": "FULLBODY",
+          "workoutType": "FULLBODY",
+          "session": "sundayPlannedType",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        }
+      ]
+    },
+    {
+      "today": "2026-01-10",
+      "currentWeightKg": 83.25,
+      "weightRemainingKg": 1.25,
+      "latestWorkout": "nextWeek",
+      "completedThisWeek": 3,
+      "missedThisWeek": 1,
+      "week": [
+        {
+          "date": "2026-01-05",
+          "status": "DONE",
+          "plannedWorkoutType": "UPPER_A",
+          "workoutType": "UPPER_A",
+          "session": "monday",
+          "sleepMinutes": 430,
+          "steps": 8000,
+          "estimatedCalories": null,
+          "weightKg": 84.5
+        },
+        {
+          "date": "2026-01-06",
+          "status": "MISSED",
+          "plannedWorkoutType": "LOWER_A",
+          "workoutType": "LOWER_A",
+          "session": "tuesdayMissed",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-07",
+          "status": "MISSED",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": "wednesdayPlanned",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": 2100,
+          "weightKg": 83.25
+        },
+        {
+          "date": "2026-01-08",
+          "status": "DONE",
+          "plannedWorkoutType": "REST",
+          "workoutType": "UPPER_B",
+          "session": "thursdayFirst",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-09",
+          "status": "REST",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": "fridayRest",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-10",
+          "status": "TODAY",
+          "plannedWorkoutType": "LOWER_B",
+          "workoutType": "LOWER_B",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-11",
+          "status": "PLANNED",
+          "plannedWorkoutType": "FULLBODY",
+          "workoutType": "FULLBODY",
+          "session": "sundayPlannedType",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        }
+      ]
+    },
+    {
+      "today": "2026-01-11",
+      "currentWeightKg": 83.25,
+      "weightRemainingKg": 1.25,
+      "latestWorkout": "nextWeek",
+      "completedThisWeek": 3,
+      "missedThisWeek": 1,
+      "week": [
+        {
+          "date": "2026-01-05",
+          "status": "DONE",
+          "plannedWorkoutType": "UPPER_A",
+          "workoutType": "UPPER_A",
+          "session": "monday",
+          "sleepMinutes": 430,
+          "steps": 8000,
+          "estimatedCalories": null,
+          "weightKg": 84.5
+        },
+        {
+          "date": "2026-01-06",
+          "status": "MISSED",
+          "plannedWorkoutType": "LOWER_A",
+          "workoutType": "LOWER_A",
+          "session": "tuesdayMissed",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-07",
+          "status": "MISSED",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": "wednesdayPlanned",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": 2100,
+          "weightKg": 83.25
+        },
+        {
+          "date": "2026-01-08",
+          "status": "DONE",
+          "plannedWorkoutType": "REST",
+          "workoutType": "UPPER_B",
+          "session": "thursdayFirst",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-09",
+          "status": "REST",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": "fridayRest",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-10",
+          "status": "MISSED",
+          "plannedWorkoutType": "LOWER_B",
+          "workoutType": "LOWER_B",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-11",
+          "status": "TODAY",
+          "plannedWorkoutType": "FULLBODY",
+          "workoutType": "FULLBODY",
+          "session": "sundayPlannedType",
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        }
+      ]
+    },
+    {
+      "today": "2026-01-19",
+      "currentWeightKg": 83.25,
+      "weightRemainingKg": 1.25,
+      "latestWorkout": "nextWeek",
+      "completedThisWeek": 0,
+      "missedThisWeek": 0,
+      "week": [
+        {
+          "date": "2026-01-19",
+          "status": "TODAY",
+          "plannedWorkoutType": "UPPER_A",
+          "workoutType": "UPPER_A",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-20",
+          "status": "PLANNED",
+          "plannedWorkoutType": "LOWER_A",
+          "workoutType": "LOWER_A",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-21",
+          "status": "REST",
+          "plannedWorkoutType": "REST",
+          "workoutType": "REST",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-22",
+          "status": "REST",
+          "plannedWorkoutType": "REST",
+          "workoutType": "REST",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-23",
+          "status": "PLANNED",
+          "plannedWorkoutType": "UPPER_B",
+          "workoutType": "UPPER_B",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-24",
+          "status": "PLANNED",
+          "plannedWorkoutType": "LOWER_B",
+          "workoutType": "LOWER_B",
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        },
+        {
+          "date": "2026-01-25",
+          "status": "NO_PLAN",
+          "plannedWorkoutType": null,
+          "workoutType": null,
+          "session": null,
+          "sleepMinutes": null,
+          "steps": null,
+          "estimatedCalories": null,
+          "weightKg": null
+        }
+      ]
+    }
+  ],
+  "lastExercises": [
+    {
+      "name": "Bench Press",
+      "before": "2026-01-05",
+      "exclude": null,
+      "workout": "oldBench",
+      "weights": [
+        50
+      ]
+    },
+    {
+      "name": "BENCH PRESS ",
+      "before": "2026-01-06",
+      "exclude": null,
+      "workout": "monday",
+      "weights": [
+        52.5,
+        52.5
+      ]
+    },
+    {
+      "name": "bench press",
+      "before": "2026-01-08",
+      "exclude": null,
+      "workout": "monday",
+      "weights": [
+        52.5,
+        52.5
+      ]
+    },
+    {
+      "name": "bench press",
+      "before": "2026-01-09",
+      "exclude": null,
+      "workout": "thursdaySecond",
+      "weights": [
+        57.5
+      ]
+    },
+    {
+      "name": "bench press",
+      "before": "2026-01-09",
+      "exclude": "thursdaySecond",
+      "workout": "thursdayFirst",
+      "weights": [
+        55
+      ]
+    },
+    {
+      "name": "squat",
+      "before": "2026-01-10",
+      "exclude": null,
+      "workout": "sundayBefore",
+      "weights": [
+        80
+      ]
+    },
+    {
+      "name": "curl",
+      "before": "2026-01-10",
+      "exclude": null,
+      "workout": null,
+      "weights": []
+    },
+    {
+      "name": "bench",
+      "before": "2026-01-10",
+      "exclude": null,
+      "workout": null,
+      "weights": []
+    }
+  ],
+  "planLookups": [
+    {
+      "date": "2026-01-05",
+      "workoutType": null,
+      "title": "Monday upper"
+    },
+    {
+      "date": "2026-01-11",
+      "workoutType": null,
+      "title": null
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": " lower_a ",
+      "title": "Tuesday lower"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "UPPER_B",
+      "title": "Friday upper"
+    },
+    {
+      "date": "2026-01-11",
+      "workoutType": "FULLBODY",
+      "title": "Unscheduled full body"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "PUSH",
+      "title": "Monday upper"
+    },
+    {
+      "date": "2026-01-11",
+      "workoutType": "PUSH",
+      "title": null
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "SWIMMING",
+      "title": null
+    },
+    {
+      "date": "2026-01-07",
+      "workoutType": null,
+      "title": "Rest"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "rest",
+      "title": "Rest"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "upper b",
+      "title": "Friday upper"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "push-day",
+      "title": "Push day"
+    },
+    {
+      "date": "2026-01-28",
+      "workoutType": null,
+      "title": "Rest"
+    },
+    {
+      "date": "2026-02-04",
+      "workoutType": null,
+      "title": "Old arms"
+    },
+    {
+      "date": "2026-02-11",
+      "workoutType": null,
+      "title": "Push day"
+    },
+    {
+      "date": "2026-01-05",
+      "workoutType": "Old arms",
+      "title": null
+    },
+    {
+      "date": "2026-02-09",
+      "workoutType": null,
+      "title": "Monday upper"
+    },
+    {
+      "date": "2026-02-16",
+      "workoutType": null,
+      "title": "Push day"
+    }
+  ],
+  "volumes": {
+    "oldBench": 400,
+    "sundayBefore": 400,
+    "monday": 1027.5,
+    "thursdayFirst": 440,
+    "thursdaySecond": 345,
+    "nextWeek": 480
+  },
+  "heaviestSets": [
+    {
+      "name": "Bench Press",
+      "weightKg": 60,
+      "reps": 8,
+      "workout": "nextWeek"
+    },
+    {
+      "name": "Rope Pressdown",
+      "weightKg": 20,
+      "reps": 12,
+      "workout": "monday"
+    },
+    {
+      "name": "Squat",
+      "weightKg": 80,
+      "reps": 5,
+      "workout": "sundayBefore"
+    }
+  ],
+  "trainingDays": [
+    {
+      "from": "2025-12-31",
+      "to": "2026-01-11",
+      "days": [
+        {
+          "date": "2026-01-04",
+          "sets": 1,
+          "volumeKg": 400
+        },
+        {
+          "date": "2026-01-05",
+          "sets": 3,
+          "volumeKg": 1027.5
+        },
+        {
+          "date": "2026-01-08",
+          "sets": 2,
+          "volumeKg": 785
+        }
+      ]
+    },
+    {
+      "from": "2024-01-01",
+      "to": "2024-12-31",
+      "days": [
+        {
+          "date": "2024-02-29",
+          "sets": 1,
+          "volumeKg": 400
+        }
+      ]
+    },
+    {
+      "from": "2023-01-01",
+      "to": "2023-12-31",
+      "days": []
+    }
+  ]
+}

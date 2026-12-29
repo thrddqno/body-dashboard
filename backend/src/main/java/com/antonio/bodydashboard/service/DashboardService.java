@@ -18,7 +18,6 @@ import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -84,7 +83,7 @@ public class DashboardService {
                 currentWeightKg,
                 fitnessGoals.activeTargetKg(),
                 weightRemainingKg(currentWeightKg),
-                toGoal(fitnessGoals),
+                getGoal(),
                 recentMetrics);
         DashboardResponse.Training trainingResponse = new DashboardResponse.Training(
                 workoutRepository
@@ -94,26 +93,28 @@ public class DashboardService {
                 trainingAnalytics.completedWorkoutsThisWeek(),
                 trainingAnalytics.missedWorkoutsThisWeek());
 
-        return new DashboardResponse(todayResponse, bodyResponse, trainingResponse, buildWeek(week, today));
+        return new DashboardResponse(todayResponse, bodyResponse, trainingResponse, getDays(weekStart, weekEnd));
     }
 
-    private List<DashboardResponse.Day> buildWeek(WeekRange week, LocalDate today) {
+    /** Status and recorded facts for each day from {@code start} to {@code end}, inclusive. */
+    @Transactional(readOnly = true)
+    public List<DashboardResponse.Day> getDays(LocalDate start, LocalDate end) {
+        LocalDate today = LocalDate.now(clock);
         Map<LocalDate, List<Workout>> workoutsByDate =
-                workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(week.start(), week.end()).stream()
+                workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(start, end).stream()
                         .collect(Collectors.groupingBy(Workout::getDate));
-        Map<LocalDate, DailyLog> logsByDate =
-                dailyLogRepository.findByDateBetweenOrderByDateAsc(week.start(), week.end()).stream()
-                        .collect(Collectors.toMap(DailyLog::getDate, Function.identity()));
+        Map<LocalDate, DailyLog> logsByDate = dailyLogRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
+                .collect(Collectors.toMap(DailyLog::getDate, Function.identity()));
         Map<LocalDate, BigDecimal> weightByDate =
-                bodyMetricRepository.findByDateBetweenOrderByDateAsc(week.start(), week.end()).stream()
+                bodyMetricRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
                         .filter(metric -> metric.getWeightKg() != null)
                         .collect(Collectors.toMap(BodyMetric::getDate, BodyMetric::getWeightKg));
-        Map<DayOfWeek, String> schedule = trainingPlanService.scheduledWorkoutTypes();
+        Map<LocalDate, String> schedule = trainingPlanService.scheduledWorkoutTypes(start, end);
 
         List<DashboardResponse.Day> days = new ArrayList<>();
-        for (LocalDate date = week.start(); !date.isAfter(week.end()); date = date.plusDays(1)) {
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
             List<Workout> records = workoutsByDate.getOrDefault(date, List.of());
-            String scheduledType = schedule.get(date.getDayOfWeek());
+            String scheduledType = schedule.get(date);
             Optional<Workout> plannedTraining = firstTraining(records, WorkoutStatus.PLANNED);
             Workout session = firstTraining(records, WorkoutStatus.COMPLETED)
                     .or(() -> firstTraining(records, WorkoutStatus.MISSED))
@@ -191,18 +192,19 @@ public class DashboardService {
         return currentWeightKg.subtract(fitnessGoals.activeTargetKg()).max(BigDecimal.ZERO);
     }
 
-    private DashboardResponse.Goal toGoal(FitnessGoals goals) {
+    public DashboardResponse.Goal getGoal() {
+        FitnessGoals goals = fitnessGoals;
         return new DashboardResponse.Goal(
-                FitnessGoals.BASELINE_DATE,
-                FitnessGoals.BASELINE_WEIGHT_KG,
+                goals.baselineDate(),
+                goals.baselineWeightKg(),
                 goals.activeTargetKg(),
                 goals.stage2MinKg(),
                 goals.stage2MaxKg(),
-                FitnessGoals.CALORIE_TARGET_KCAL,
-                FitnessGoals.ESTIMATED_MAINTENANCE_MIN_KCAL,
-                FitnessGoals.ESTIMATED_MAINTENANCE_MAX_KCAL,
-                FitnessGoals.MIN_WEIGHT_LOSS_KG_PER_WEEK,
-                FitnessGoals.MAX_WEIGHT_LOSS_KG_PER_WEEK);
+                goals.calorieTargetKcal(),
+                goals.estimatedMaintenanceMinKcal(),
+                goals.estimatedMaintenanceMaxKcal(),
+                goals.minWeightLossKgPerWeek(),
+                goals.maxWeightLossKgPerWeek());
     }
 
     private WorkoutSummaryResponse toWorkoutSummaryResponse(Workout workout) {

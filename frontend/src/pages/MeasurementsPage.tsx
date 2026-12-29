@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Ruler, Scale, ScanLine } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Measurement, MeasurementInput } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
@@ -28,7 +29,15 @@ const ranges = [
 ]
 const weightLimits = { min: 0.01, max: 9999.99, decimals: 2 }
 
-function MeasurementForm({ today, save }: { today: string; save: ReturnType<typeof useMeasurementSave> }) {
+function MeasurementForm({
+  today,
+  save,
+  mobile,
+}: {
+  today: string
+  save: ReturnType<typeof useMeasurementSave>
+  mobile: boolean
+}) {
   const [values, setValues] = useState({ date: today, weightKg: '', waistCm: '', bodyFatPercentage: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const pending = save.isPending
@@ -77,6 +86,7 @@ function MeasurementForm({ today, save }: { today: string; save: ReturnType<type
           <Input
             {...props}
             inputMode="decimal"
+            autoFocus={mobile}
             required
             value={values.weightKg}
             disabled={pending}
@@ -138,7 +148,7 @@ function MeasurementTiles({ history }: { history: Measurement[] }) {
           <section className="panel measure-tile" key={metric}>
             <h2>{metric}</h2>
             <Icon size={18} className="panel-icon" aria-hidden="true" />
-            <p className="measure-value">{formatValue(latest?.[field], unit)}</p>
+            <p className={`measure-value ${latest ? '' : 'measure-empty'}`}>{formatValue(latest?.[field], unit)}</p>
             {latest && (
               <time className="muted small" dateTime={latest.date}>
                 {recordDate(latest.date)}
@@ -151,12 +161,53 @@ function MeasurementTiles({ history }: { history: Measurement[] }) {
   )
 }
 
+/** One row per date. A phone is too narrow for a column per measurement. */
+function MeasurementRows({ history }: { history: Measurement[] }) {
+  const [shown, setShown] = useState(10)
+  return (
+    <>
+      <ul className="measure-rows" aria-label="Measurement history">
+        {history.slice(0, shown).map((item) => (
+          <li key={item.id}>
+            <span className="row-text">
+              {recordDate(item.date)}
+              {(item.waistCm != null || item.bodyFatPercentage != null) && (
+                <span className="muted small">
+                  {[
+                    item.waistCm != null && `Waist ${formatValue(item.waistCm, 'cm')}`,
+                    item.bodyFatPercentage != null && `Body fat ${formatValue(item.bodyFatPercentage, '%')}`,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+              )}
+            </span>
+            <strong>{formatValue(item.weightKg, 'kg')}</strong>
+          </li>
+        ))}
+      </ul>
+      {shown < history.length && (
+        <Button className="show-more" onClick={() => setShown(shown + 20)}>
+          Show more
+        </Button>
+      )}
+    </>
+  )
+}
+
 export function MeasurementsPage() {
   const history = useQuery(queries.measurements())
   const dashboard = useQuery(queries.dashboard())
   const [metric, setMetric] = useState<(typeof metrics)[number]>('Weight')
   const [range, setRange] = useState('30')
-  const [open, setOpen] = useState(false)
+  // Today and the log button open the form directly.
+  const [search, setSearch] = useSearchParams()
+  const [opened, setOpened] = useState(false)
+  const open = opened || search.has('new')
+  const setOpen = (next: boolean) => {
+    setOpened(next)
+    if (!next && search.has('new')) setSearch({}, { replace: true })
+  }
   const mobile = useMedia(mobileMedia)
   const today = dashboard.data?.today.date ?? localDate()
   const save = useMeasurementSave(() => setOpen(false))
@@ -168,6 +219,7 @@ export function MeasurementsPage() {
   return (
     <>
       <PageHeader
+        back="/progress"
         context="Body tracking"
         title="Measurements"
         description="Weight, waist and body fat over time."
@@ -185,11 +237,11 @@ export function MeasurementsPage() {
             trigger={
               <Button variant="primary">
                 <Plus size={17} />
-                Add measurement
+                <span className="action-label">Add measurement</span>
               </Button>
             }
           >
-            <MeasurementForm today={today} save={save} />
+            <MeasurementForm today={today} save={save} mobile={mobile} />
           </ModalForm>
         }
       />
@@ -222,7 +274,9 @@ export function MeasurementsPage() {
             </Segments>
           </Panel>
           <Panel title="Measurement history">
-            {all.length ? (
+            {all.length && mobile ? (
+              <MeasurementRows history={all} />
+            ) : all.length ? (
               <Table label="Measurement history">
                 <thead>
                   <tr>

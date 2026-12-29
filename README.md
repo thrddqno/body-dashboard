@@ -30,6 +30,41 @@ npm run build
 npm run lint
 ```
 
+## Android app
+
+The app works offline and syncs with your home server over Wi-Fi. To install it and get updates, add this
+repository's URL in [Obtainium](https://github.com/ImranR98/Obtainium).
+
+### Release a version
+
+Releases need a signing key, created once and used only for this app:
+
+```bash
+keytool -genkeypair -keystore ~/body-dashboard-release.jks -alias bodydashboard -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Body Dashboard"
+```
+
+Keep that file and its password somewhere safe, outside this repository. Android only installs updates signed with the
+same key, and losing it means uninstalling the app along with its photos and any records not yet synced. Add both as
+repository secrets:
+
+```bash
+base64 -w 0 ~/body-dashboard-release.jks | gh secret set ANDROID_KEYSTORE_BASE64
+```
+
+```bash
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Pushing a tag such as `v0.1.0` then builds the APK and publishes it as a GitHub release.
+
+### Build locally
+
+Requires JDK 21 and the Android SDK:
+
+```bash
+cd frontend && npm run build:app && cd android && ./gradlew assembleDebug
+```
+
 ## Backend
 
 The backend is a Java 21 Spring Boot Maven project in `backend/`.
@@ -237,3 +272,16 @@ Client configuration field names vary; select HTTP or Streamable HTTP rather tha
 
 Exercise guide photos use [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 under the Unlicense. See frontend/docs/licenses/free-exercise-db.txt.
+
+Exercise list and drawings: [Exercise data by RepDB (repdb.co)](https://repdb.co), cut out and
+recoloured under its free tier terms. They are not covered by this repository's license and may not be
+republished as a dataset. See frontend/docs/licenses/repdb.md.
+
+That is why the full list of 581 exercises is not in this repository. Download it once (about 20 MB)
+before building the website or the app:
+
+```bash
+uv run scripts/fetch-exercises.py
+```
+
+Without it everything still works, with your own exercise names and the few drawings already here.

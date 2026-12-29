@@ -1,44 +1,39 @@
 package com.antonio.bodydashboard.service;
 
+import com.antonio.bodydashboard.dto.RoutineResponse;
+import com.antonio.bodydashboard.dto.ScheduleChangeResponse;
 import com.antonio.bodydashboard.dto.TrainingPlanResponse;
-import com.antonio.bodydashboard.entity.TrainingPlan;
-import com.antonio.bodydashboard.repository.TrainingPlanRepository;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.Comparator;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
+/** Which routine a date holds, from the weekly schedule. */
 @Service
 public class TrainingPlanService {
-    private static final Set<String> RETIRED_WORKOUT_TYPES = Set.of("PUSH", "PULL", "LEGS", "UPPER", "LOWER");
+    private static final Set<String> RETIRED_WORKOUT_TYPES = Set.of("push", "pull", "legs", "upper", "lower");
 
-    private final TrainingPlanRepository repository;
-    private final ObjectMapper objectMapper;
+    private final RoutineService routineService;
 
-    public TrainingPlanService(TrainingPlanRepository repository, ObjectMapper objectMapper) {
-        this.repository = repository;
-        this.objectMapper = objectMapper;
+    public TrainingPlanService(RoutineService routineService) {
+        this.routineService = routineService;
     }
 
-    /** Weekday schedule as a map of day to workout type, read in one query. */
+    /** Workout type each date holds. Dates before any schedule are missing. */
     @Transactional(readOnly = true)
-    public Map<DayOfWeek, String> scheduledWorkoutTypes() {
-        Map<DayOfWeek, String> schedule = new EnumMap<>(DayOfWeek.class);
-        for (TrainingPlan plan : repository.findAll()) {
-            if (plan.getDayOfWeek() != null) {
-                schedule.put(plan.getDayOfWeek(), plan.getWorkoutType());
-            }
+    public Map<LocalDate, String> scheduledWorkoutTypes(LocalDate start, LocalDate end) {
+        List<RoutineResponse> routines = routineService.getAll();
+        List<ScheduleChangeResponse> changes = routineService.getScheduleChanges();
+        Map<LocalDate, String> types = new HashMap<>();
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+            LocalDate day = date;
+            scheduledOn(date, changes, routines).ifPresent(plan -> types.put(day, plan.workoutType()));
         }
-        return schedule;
+        return types;
     }
 
     @Transactional(readOnly = true)
@@ -46,60 +41,68 @@ public class TrainingPlanService {
         return getForDate(date, null);
     }
 
+    /** The routine called {@code workoutType}, or the scheduled one when it is blank. */
     @Transactional(readOnly = true)
     public Optional<TrainingPlanResponse> getForDate(LocalDate date, String workoutType) {
         if (date == null) {
             throw new IllegalArgumentException("Training plan date is required");
         }
-
-        Optional<TrainingPlan> scheduledPlan = repository.findByDayOfWeek(date.getDayOfWeek());
+        List<RoutineResponse> routines = routineService.getAll();
+        Optional<TrainingPlanResponse> scheduled = scheduledOn(date, routineService.getScheduleChanges(), routines);
         if (workoutType == null || workoutType.isBlank()) {
-            return scheduledPlan.map(plan -> toResponse(date, plan));
+            return scheduled;
         }
-
-        String normalizedWorkoutType = workoutType.trim().toUpperCase(Locale.ROOT);
-        if (scheduledPlan
-                .filter(plan -> plan.getWorkoutType().equals(normalizedWorkoutType))
+        String wanted = RoutineService.nameKey(workoutType);
+        if (scheduled
+                .filter(plan -> RoutineService.nameKey(plan.workoutType()).equals(wanted))
                 .isPresent()) {
-            return scheduledPlan.map(plan -> toResponse(date, plan));
+            return scheduled;
         }
-
-        Optional<TrainingPlanResponse> matchingPlan = repository.findByWorkoutType(normalizedWorkoutType).stream()
-                .min(Comparator.comparing(TrainingPlan::getDayOfWeek, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(plan -> toResponse(date, plan));
-
-        if (matchingPlan.isPresent() || !RETIRED_WORKOUT_TYPES.contains(normalizedWorkoutType)) {
-            return matchingPlan;
+        if (wanted.equals(RoutineService.REST)) {
+            return Optional.of(rest(date));
         }
-
-        return scheduledPlan.map(plan -> toResponse(date, plan));
+        Optional<TrainingPlanResponse> matching = routines.stream()
+                .filter(routine -> !routine.archived()
+                        && RoutineService.nameKey(routine.name()).equals(wanted))
+                .findFirst()
+                .map(routine -> plan(date, routine));
+        return matching.isPresent() || !RETIRED_WORKOUT_TYPES.contains(wanted) ? matching : scheduled;
     }
 
-    private TrainingPlanResponse toResponse(LocalDate date, TrainingPlan plan) {
-        try {
-            PlanContent content = objectMapper.readValue(plan.getContentJson(), PlanContent.class);
-            return new TrainingPlanResponse(
-                    date,
-                    date.getDayOfWeek(),
-                    plan.getWorkoutType(),
-                    content.type(),
-                    content.title(),
-                    content.subtitle(),
-                    content.warmup(),
-                    content.exercises(),
-                    content.guardrails(),
-                    content.optional());
-        } catch (JacksonException exception) {
-            throw new IllegalStateException("Stored training plan is invalid", exception);
-        }
+    private static Optional<TrainingPlanResponse> scheduledOn(
+            LocalDate date, List<ScheduleChangeResponse> changes, List<RoutineResponse> routines) {
+        return RoutineService.current(changes, date.getDayOfWeek(), date).map(change -> routines.stream()
+                .filter(routine -> routine.id().equals(change.routineId()))
+                .findFirst()
+                .map(routine -> plan(date, routine))
+                .orElseGet(() -> rest(date)));
     }
 
-    private record PlanContent(
-            String type,
-            String title,
-            String subtitle,
-            List<String> warmup,
-            List<TrainingPlanResponse.Exercise> exercises,
-            List<String> guardrails,
-            List<String> optional) {}
+    private static TrainingPlanResponse plan(LocalDate date, RoutineResponse routine) {
+        return new TrainingPlanResponse(
+                date,
+                date.getDayOfWeek(),
+                routine.name(),
+                "workout",
+                routine.title(),
+                routine.subtitle(),
+                routine.warmup(),
+                routine.exercises(),
+                routine.guardrails(),
+                routine.optional());
+    }
+
+    private static TrainingPlanResponse rest(LocalDate date) {
+        return new TrainingPlanResponse(
+                date,
+                date.getDayOfWeek(),
+                "REST",
+                "rest",
+                "Rest",
+                "Recovery day",
+                List.of(),
+                List.of(),
+                List.of("This is an intentional rest day."),
+                List.of());
+    }
 }

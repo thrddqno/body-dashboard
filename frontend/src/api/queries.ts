@@ -1,11 +1,13 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
-import { api, ApiError } from './client'
-import type { DateRange } from './contracts'
+import { api, ApiError, isApp } from './client'
+import type { DateRange, WorkoutId } from './contracts'
 
 export const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
+        // The phone app reads its own database, so being offline must not pause it.
+        networkMode: isApp ? 'always' : 'online',
         staleTime: 30_000,
         retry: (count, error) => count < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
         retryDelay: 400,
@@ -24,13 +26,16 @@ export const queryKeys = {
   plan: (date: string, type?: string) => ['plan', date, type] as const,
   workoutList: (range?: DateRange) => ['workouts', 'list', range] as const,
   workoutPage: (page: number, size: number) => ['workouts', 'page', page, size] as const,
-  lastExercise: (name: string, before: string, excludeId?: number) =>
+  lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId] as const,
   workout: (id: string) => ['workouts', 'detail', id] as const,
   measurementList: (range?: DateRange) => ['measurements', range] as const,
   dailyLogRange: (range: DateRange) => ['daily-logs', 'range', range] as const,
   dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
   generateAnalysis: ['analysis', 'generate'] as const,
+  trainingDays: (range: DateRange) => ['workouts', 'training-days', range] as const,
+  routines: ['routines'] as const,
+  schedule: ['schedule'] as const,
   settings: ['settings', 'ai'] as const,
   connectorStatus: ['settings', 'ai', 'status'] as const,
 }
@@ -44,6 +49,13 @@ export const queries = {
       queryFn: ({ signal }) => api.plan(date, type, signal),
       retry: false,
     }),
+  trainingDays: (range: DateRange) =>
+    queryOptions({
+      queryKey: queryKeys.trainingDays(range),
+      queryFn: ({ signal }) => api.trainingDays(range, signal),
+    }),
+  routines: () => queryOptions({ queryKey: queryKeys.routines, queryFn: ({ signal }) => api.routines(signal) }),
+  schedule: () => queryOptions({ queryKey: queryKeys.schedule, queryFn: ({ signal }) => api.schedule(signal) }),
   workouts: (range?: DateRange) =>
     queryOptions({
       queryKey: queryKeys.workoutList(range),
@@ -54,7 +66,7 @@ export const queries = {
       queryKey: queryKeys.workoutPage(page, size),
       queryFn: ({ signal }) => api.workoutPage(page, size, signal),
     }),
-  lastExercise: (name: string, before: string, excludeId?: number) =>
+  lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     queryOptions({
       queryKey: queryKeys.lastExercise(name, before, excludeId),
       queryFn: ({ signal }) => api.lastExercise(name.trim(), before, excludeId, signal),
@@ -84,6 +96,12 @@ export const queries = {
       queryKey: queryKeys.analysis,
       queryFn: ({ signal }) => api.latestAnalysis(signal),
     }),
+}
+
+/** Refresh everything that shows a routine or the week. */
+export function invalidatePlans(cache: QueryClient) {
+  for (const queryKey of [queryKeys.routines, queryKeys.schedule, ['plan'], queryKeys.dashboard])
+    void cache.invalidateQueries({ queryKey })
 }
 
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */
