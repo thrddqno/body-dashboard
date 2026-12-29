@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { exerciseGuidance } from '../features/session-guide/exerciseGuidance'
-import { cardSize, chooseSide, coverCard, mainMuscles } from './card'
-import { back, front, muscleHeat } from './muscles'
+import { cardSize, chooseSide, coverCard } from './card'
+import { back, front, mainMuscles, muscleHeat } from '../features/exercises/muscles'
 
 const face = (x: number, y: number) => ({ x, y, width: 0.2, height: 0.15 })
 const portrait = (faces: ReturnType<typeof face>[]) => ({ box: coverCard(1080, 1920, faces), faces })

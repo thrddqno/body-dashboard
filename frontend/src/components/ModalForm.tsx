@@ -11,6 +11,7 @@ export function ModalForm({
   trigger,
   title,
   description,
+  className = '',
   children,
 }: {
   mobile: boolean
@@ -20,6 +21,7 @@ export function ModalForm({
   trigger?: ReactNode
   title: string
   description?: string
+  className?: string
   children: ReactNode
 }) {
   const content = (heading: ReactNode, detail: ReactNode, close: ReactNode) => (
@@ -45,7 +47,7 @@ export function ModalForm({
         {trigger && <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>}
         <Drawer.Portal>
           <Drawer.Overlay className="overlay-backdrop" />
-          <Drawer.Content className="overlay-content bottom-sheet">
+          <Drawer.Content className={`overlay-content bottom-sheet ${className}`}>
             <div className="sheet-handle" aria-hidden="true" />
             {content(
               <Drawer.Title className="overlay-title">{title}</Drawer.Title>,
@@ -63,7 +65,7 @@ export function ModalForm({
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-backdrop" />
-        <Dialog.Content className="overlay-content dialog">
+        <Dialog.Content className={`overlay-content dialog ${className}`}>
           {content(
             <Dialog.Title className="overlay-title">{title}</Dialog.Title>,
             <Dialog.Description className="muted">{description}</Dialog.Description>,

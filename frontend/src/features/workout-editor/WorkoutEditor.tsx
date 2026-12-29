@@ -11,9 +11,10 @@ import { Button, Field, Input, SelectField } from '../../components/ui'
 import { usePlanSuggestions } from '../../hooks/usePlanSuggestions'
 import { useSave } from '../../hooks/useSave'
 import { recordDate } from '../../utils/format'
+import { ExercisePicker } from '../exercises/ExercisePicker'
 import { isRest } from '../workouts/rest'
 import { statusOptions } from '../workouts/status'
-import { workoutTypeOptions } from '../workouts/types'
+import { useWorkoutTypes } from '../workouts/types'
 import type { DraftExercise } from './draft'
 import { hasValues, initialExercises, newExercise, switchPlanExercises, validateSet, workoutPayload } from './draft'
 import { SetEditor } from './SetEditor'
@@ -50,6 +51,8 @@ export function WorkoutEditor({
   const cache = useQueryClient()
   const navigate = useNavigate()
   const rest = isRest(type)
+  const types = useWorkoutTypes([type])
+  const [picking, setPicking] = useState(false)
   const exercise = exercises.find((item) => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
   const saved = useSave({
@@ -99,12 +102,11 @@ export function WorkoutEditor({
     }
   }
 
-  function addExercise() {
-    const added = newExercise()
-    setExercises((current) => [...current, added])
-    setSelectedKey(added.key)
+  function addExercises(names: string[]) {
+    const added = names.map((name) => newExercise(name))
+    setExercises((current) => [...current, ...added])
+    setSelectedKey(added[0]?.key)
     if (saved.isError) saved.clear()
-    requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('.exercise-header input')?.focus())
   }
 
   function removeExercise() {
@@ -170,7 +172,7 @@ export function WorkoutEditor({
                   <option value="" disabled>
                     Select workout type
                   </option>
-                  {workoutTypeOptions([type]).map((option) => (
+                  {types.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -265,10 +267,16 @@ export function WorkoutEditor({
                   })}
                 </ul>
               )}
-              <Button onClick={addExercise}>
+              <Button onClick={() => setPicking(true)}>
                 <Plus size={16} />
                 Add exercise
               </Button>
+              <ExercisePicker
+                open={picking}
+                close={() => setPicking(false)}
+                taken={exercises.map((item) => item.name)}
+                onAdd={addExercises}
+              />
             </section>
             {exercise ? (
               <div className="exercise-workspace">

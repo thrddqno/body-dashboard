@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Ruler, Sparkles } from 'lucide-react'
+import { ChevronRight, Grid3x3, Ruler, Sparkles } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import type { Measurement, WeeklyAnalytics } from '../api/contracts'
 import { queries } from '../api/queries'
@@ -104,6 +104,16 @@ export function ProgressPage() {
         <Averages weekly={weekly.data} />
       )}
       <nav className="phone-list" aria-label="More progress">
+        <Link className="phone-row" to="/training-year">
+          <span className="row-icon">
+            <Grid3x3 size={20} aria-hidden="true" />
+          </span>
+          <span className="row-text">
+            <strong>Training year</strong>
+            <span className="muted small">Sets and kg, day by day</span>
+          </span>
+          <ChevronRight size={20} className="row-end" aria-hidden="true" />
+        </Link>
         <Link className="phone-row" to="/analysis">
           <span className="row-icon">
             <Sparkles size={20} aria-hidden="true" />

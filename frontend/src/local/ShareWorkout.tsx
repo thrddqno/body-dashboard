@@ -21,7 +21,7 @@ import {
   type Side,
   type Style,
 } from './card'
-import { muscleHeat } from './muscles'
+import { muscleHeat } from '../features/exercises/muscles'
 import { findFaces, openPicture, photosQuery, removePhoto, savePhoto, sendCard } from './photos'
 import { heaviestSet, newRecords, numberInWeek, workoutVolume } from './rules'
 

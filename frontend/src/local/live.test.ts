@@ -28,7 +28,7 @@ describe('live workout', () => {
       detail: '0 of 6 sets, 0 kg',
       total: 6,
       done: 0,
-      figure: 'lat-pulldown',
+      figure: 'figures/lat-pulldown',
       path: '/workouts?log=2026-01-05&type=UPPER_A',
     })
   })

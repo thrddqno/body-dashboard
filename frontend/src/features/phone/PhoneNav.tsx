@@ -10,8 +10,8 @@ import { isRest } from '../workouts/rest'
 
 const tabs = [
   { to: '/', label: 'Today', icon: CalendarDays, also: [] },
-  { to: '/workouts', label: 'Workouts', icon: Dumbbell, also: [] },
-  { to: '/progress', label: 'Progress', icon: ChartLine, also: ['/measurements', '/analysis'] },
+  { to: '/workouts', label: 'Workouts', icon: Dumbbell, also: ['/routines'] },
+  { to: '/progress', label: 'Progress', icon: ChartLine, also: ['/measurements', '/analysis', '/training-year'] },
   { to: '/more', label: 'More', icon: Menu, also: ['/settings', '/daily-log'] },
 ]
 

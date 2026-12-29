@@ -2,6 +2,7 @@ import { Check, ChevronRight, ExternalLink, type LucideIcon } from 'lucide-react
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ModalForm } from '../../components/ModalForm'
+import { mobileMedia, useMedia } from '../../hooks/useMedia'
 
 type Option = { value: string; label: string }
 
@@ -72,10 +73,11 @@ function TimeRow({ item }: { item: Extract<SettingsItem, { kind: 'time' }> }) {
 
 function SheetRow({ item }: { item: Extract<SettingsItem, { kind: 'choice' | 'edit' }> }) {
   const [open, setOpen] = useState(false)
+  const mobile = useMedia(mobileMedia)
   const close = () => setOpen(false)
   return (
     <ModalForm
-      mobile
+      mobile={mobile}
       open={open}
       onOpenChange={setOpen}
       title={item.kind === 'edit' ? item.title : item.label}

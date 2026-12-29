@@ -116,7 +116,7 @@ public class LiveWorkoutPlugin extends Plugin {
     /** The drawing the app shows for this exercise, from the app's own files. */
     private Bitmap figure(String name) {
         if (name == null) return null;
-        try (InputStream file = getContext().getAssets().open("public/exercises/figures/" + name + "-peak.webp")) {
+        try (InputStream file = getContext().getAssets().open("public/exercises/" + name + "-peak.webp")) {
             Bitmap full = BitmapFactory.decodeStream(file);
             if (full == null) return null;
             int size = Math.round(56 * getContext().getResources().getDisplayMetrics().density);

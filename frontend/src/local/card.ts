@@ -1,5 +1,5 @@
 import { dateLabel, formatValue, workoutType } from '../utils/format'
-import { back, bodyShape, front } from './muscles'
+import { back, bodyShape, front, mainMuscles } from '../features/exercises/muscles'
 import type { SetRecord } from './rules'
 
 export type Style = 'stats' | 'record' | 'list' | 'muscles' | 'plain'
@@ -23,14 +23,6 @@ const cool = [240, 190, 150]
 const hot = [176, 62, 22]
 const mix = (heat: number) => cool.map((from, i) => Math.round(from + (hot[i]! - from) * heat)).join(' ')
 
-const listed = new Intl.ListFormat('en', { type: 'conjunction' })
-/** The three hardest worked muscles, such as "Lats, biceps and triceps". */
-export function mainMuscles(heat: Record<string, number>) {
-  const names = Object.keys(heat).sort((a, b) => heat[b]! - heat[a]!)
-  const text = listed.format(names.slice(0, 3).map((name) => name.toLowerCase())).replace(', and', ' and')
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 /** The layout is drawn in these units and enlarged to 1080 by 1920, the size of a story. */
 export const cardSize = { width: 270, height: 480 }
 export const cardScale = 4
@@ -43,14 +35,16 @@ const paper = '#f2e0d3'
 const copper = '#8b442a'
 const gold = '#e0925f'
 const green = '#416448'
-const serif = 'Georgia, "Noto Serif", serif'
-const sans = 'system-ui, sans-serif'
+export const serif = 'Georgia, "Noto Serif", serif'
+export const sans = 'system-ui, sans-serif'
+/** For the month card. */
+export const cardColors = { ink, muted, cream, paper, copper }
 const shade = (opacity: number) => `rgba(15, 10, 7, ${opacity})`
 
 const trophy =
   'M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3M4 22h16M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1zM6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3'
 const check = 'M20 6 9 17l-5-5'
-const pulse = 'M10 32h12l6-18 10 36 6-18h10'
+export const pulse = 'M10 32h12l6-18 10 36 6-18h10'
 
 const listRows = 7
 const rowHeight = 25

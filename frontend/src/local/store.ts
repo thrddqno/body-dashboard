@@ -17,6 +17,7 @@ import type {
   WorkoutPage,
   WorkoutStatus,
 } from '../api/contracts'
+import { nameKey } from '../features/workouts/rest'
 import { localDate } from '../utils/format'
 import type { Db, Statement } from './db'
 import {
@@ -24,7 +25,6 @@ import {
   currentChange,
   dashboard,
   lastExercise,
-  nameKey,
   planFor,
   setDay,
   trainingDays,

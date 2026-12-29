@@ -1,4 +1,15 @@
-import { ClipboardList, Dumbbell, Moon, Plug, Ruler, Sparkles, SunMedium, Target } from 'lucide-react'
+import {
+  CalendarRange,
+  ClipboardList,
+  Dumbbell,
+  Grid3x3,
+  Moon,
+  Plug,
+  Ruler,
+  Sparkles,
+  SunMedium,
+  Target,
+} from 'lucide-react'
 import { Navigate, useOutletContext } from 'react-router-dom'
 import type { ShellContext, ThemePreference } from '../components/AppShell'
 import { SettingsList, type SettingsGroup, type SettingsItem } from '../features/settings/SettingsList'
@@ -16,6 +27,14 @@ const records: SettingsGroup = {
       icon: Ruler,
     },
     { kind: 'link', to: '/analysis', label: 'AI analysis', detail: 'Last saved weekly analysis', icon: Sparkles },
+  ],
+}
+
+const training: SettingsGroup = {
+  title: 'Training',
+  items: [
+    { kind: 'link', to: '/routines', label: 'Routines', detail: 'Your week and its exercises', icon: CalendarRange },
+    { kind: 'link', to: '/training-year', label: 'Training year', detail: 'Sets and kg, day by day', icon: Grid3x3 },
   ],
 }
 
@@ -62,6 +81,7 @@ export function MoreHub(props: {
   }
   const groups = [
     props.attention,
+    training,
     records,
     { ...props.computer, items: [...props.computer.items, goalsItem] },
     { title: 'Preferences', items: [appearance, ...(props.preferences ?? [])] },

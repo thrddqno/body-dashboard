@@ -1,20 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react'
-import type { FormEvent } from 'react'
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, isApp } from '../../api/client'
 import type { Workout } from '../../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
 import { ErrorState, Loading } from '../../components/shared'
-import { Button, Field, Input } from '../../components/ui'
+import { Stepper } from '../../components/Stepper'
+import { Button, Field } from '../../components/ui'
 import { useSave } from '../../hooks/useSave'
 import { formatValue, fullDate, shortDate, workoutType } from '../../utils/format'
 import { validateSet } from '../workout-editor/draft'
 import { workoutLogUrl } from '../workouts/links'
-import { ExerciseFigure } from '../phone/ExerciseFigure'
-import { isRest } from '../workouts/rest'
-import { workoutTypeOptions } from '../workouts/types'
+import { ExerciseFigure } from '../exercises/ExerciseFigure'
+import { ExercisePicker } from '../exercises/ExercisePicker'
+import { isRest, nameKey } from '../workouts/rest'
+import { useWorkoutTypes } from '../workouts/types'
 import type { Entry, LoggedSet, LoggerExercise, WorkoutDraft } from './draft'
 import { applyPlan, loggedSets, nextEntry, startDraft, targetSets, toWorkout } from './draft'
 import { draftQuery, saveDraft } from './draftStorage'
@@ -33,55 +34,6 @@ function guidance({ plan }: LoggerExercise) {
   ]
     .filter(Boolean)
     .join(', ')
-}
-
-function Stepper({
-  label,
-  unit,
-  value,
-  step,
-  min,
-  error,
-  onChange,
-}: {
-  label: string
-  unit: string
-  value: string
-  step: number
-  min: number
-  error?: string
-  onChange: (value: string) => void
-}) {
-  const move = (by: number) => onChange(String(Math.max(min, Math.round((Number(value || 0) + by) * 100) / 100)))
-  return (
-    <div className="stepper">
-      <button type="button" aria-label={`Less ${label}`} onClick={() => move(-step)}>
-        <Minus size={22} aria-hidden="true" />
-      </button>
-      <label>
-        <input
-          aria-label={label}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${label}-error` : undefined}
-          inputMode={step % 1 ? 'decimal' : 'numeric'}
-          value={value}
-          placeholder="–"
-          style={{ width: `${Math.max(1.5, value.length + 0.5)}ch` }}
-          onFocus={(event) => event.target.select()}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        <span className="muted">{unit}</span>
-      </label>
-      <button type="button" aria-label={`More ${label}`} onClick={() => move(step)}>
-        <Plus size={22} aria-hidden="true" />
-      </button>
-      {error && (
-        <p role="alert" className="field-error" id={`${label}-error`}>
-          {error}
-        </p>
-      )}
-    </div>
-  )
 }
 
 function ExerciseLogger({
@@ -283,15 +235,15 @@ function Overview({
 }) {
   const cache = useQueryClient()
   const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const [nameError, setNameError] = useState('')
+  const [picking, setPicking] = useState(false)
+  const types = useWorkoutTypes([draft.type])
   const [discarding, setDiscarding] = useState(false)
   const count = loggedSets(draft)
   const plan = useMutation({
     mutationFn: (type: string) => cache.fetchQuery(queries.plan(draft.date, type)),
     onSuccess: (found, type) => {
       // A type without a plan of its own can answer with another type's.
-      const exercises = applyPlan(draft.exercises, found?.workoutType === type ? found : null)
+      const exercises = applyPlan(draft.exercises, found && nameKey(found.workoutType) === nameKey(type) ? found : null)
       void change({ ...draft, type, exercises, current: 0 })
     },
   })
@@ -324,15 +276,9 @@ function Overview({
     },
   })
 
-  function add(event: FormEvent) {
-    event.preventDefault()
-    const added = name.trim()
-    if (!added || added.length > 255) {
-      setNameError(added ? 'Use 255 characters or fewer.' : 'Enter an exercise name.')
-      return
-    }
-    const exercises = [...draft.exercises, { name: added, plan: null, targets: [], sets: [] }]
-    void change({ ...draft, exercises, current: exercises.length - 1 })
+  function add(names: string[]) {
+    const exercises = [...draft.exercises, ...names.map((name) => ({ name, plan: null, targets: [], sets: [] }))]
+    void change({ ...draft, exercises, current: draft.exercises.length })
     back()
   }
 
@@ -369,7 +315,7 @@ function Overview({
             <option value="" disabled>
               Choose a workout
             </option>
-            {workoutTypeOptions([draft.type])
+            {types
               .filter((option) => !isRest(option.value))
               .map((option) => (
                 <option key={option.value} value={option.value}>
@@ -399,24 +345,16 @@ function Overview({
           ))}
         </ul>
       )}
-      <form className="add-exercise" noValidate onSubmit={add}>
-        <Field label="Add an exercise" error={nameError}>
-          {(props) => (
-            <Input
-              {...props}
-              autoComplete="off"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value)
-                setNameError('')
-              }}
-            />
-          )}
-        </Field>
-        <Button type="submit" className="icon-button" aria-label="Add exercise">
-          <Plus size={20} aria-hidden="true" />
-        </Button>
-      </form>
+      <Button onClick={() => setPicking(true)}>
+        <Plus size={20} aria-hidden="true" />
+        Add exercises
+      </Button>
+      <ExercisePicker
+        open={picking}
+        close={() => setPicking(false)}
+        taken={draft.exercises.map((exercise) => exercise.name)}
+        onAdd={add}
+      />
       <Field label="Notes" hint="Optional">
         {(props) => (
           <textarea

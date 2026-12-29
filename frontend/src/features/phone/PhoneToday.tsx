@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, CloudCheck, Dumbbell, Moon, Plus, Scale } from 'lucide-react'
+import { Check, ChevronRight, CloudCheck, Dumbbell, Grid3x3, Moon, Plus, Scale } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -15,8 +15,9 @@ import { DownloadGuide } from '../session-guide/DownloadGuide'
 import { loggedSets, type WorkoutDraft } from '../workout-logger/draft'
 import { draftQuery } from '../workout-logger/draftStorage'
 import { sessionUrl, workoutLogUrl } from '../workouts/links'
+import { monthRange, recapMonth } from '../training-year/squares'
 import { DayMark } from './DayMark'
-import { ExerciseFigure } from './ExerciseFigure'
+import { ExerciseFigure } from '../exercises/ExerciseFigure'
 
 function planSummary(plan: TrainingPlan) {
   const { exercises } = plan
@@ -174,6 +175,30 @@ function StillToLog({ data, draft }: { data: Dashboard; draft: WorkoutDraft | nu
   )
 }
 
+/** Only in the app, which can share pictures. */
+function MonthRecap({ today }: { today: string }) {
+  const month = isApp ? recapMonth(today) : null
+  const range = monthRange(month ?? today.slice(0, 7))
+  const days = useQuery({ ...queries.trainingDays(range), enabled: Boolean(month) }).data?.days
+  if (!month || !days?.length) return null
+  return (
+    <nav className="phone-list" aria-label="Month recap">
+      <Link className="phone-row" to={`/month/${month}?share`}>
+        <span className="row-icon">
+          <Grid3x3 size={20} aria-hidden="true" />
+        </span>
+        <span className="row-text">
+          <strong>Your {dateLabel(range.from, { month: 'long' })}</strong>
+          <span className="muted small">
+            {days.length} training {days.length === 1 ? 'day' : 'days'}. See and share it
+          </span>
+        </span>
+        <ChevronRight size={20} className="row-end" aria-hidden="true" />
+      </Link>
+    </nav>
+  )
+}
+
 export function PhoneToday({ data, weekly }: { data: Dashboard; weekly?: WeeklyAnalytics }) {
   const today = data.today.date
   const [selection, setSelection] = useState(today)
@@ -195,6 +220,7 @@ export function PhoneToday({ data, weekly }: { data: Dashboard; weekly?: WeeklyA
         )}
       </header>
       {day && <Session day={day} today={today} plan={plan} draft={draft} />}
+      <MonthRecap today={today} />
       <StillToLog data={data} draft={draft} />
       <div className="phone-week" role="group" aria-label="Training week">
         {data.week.map((item) => (

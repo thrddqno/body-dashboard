@@ -238,6 +238,15 @@ Client configuration field names vary; select HTTP or Streamable HTTP rather tha
 Exercise guide photos use [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 under the Unlicense. See frontend/docs/licenses/free-exercise-db.txt.
 
-Phone exercise drawings: [Exercise data by RepDB (repdb.co)](https://repdb.co), cut out and
+Exercise list and drawings: [Exercise data by RepDB (repdb.co)](https://repdb.co), cut out and
 recoloured under its free tier terms. They are not covered by this repository's license and may not be
 republished as a dataset. See frontend/docs/licenses/repdb.md.
+
+That is why the full list of 581 exercises is not in this repository. Download it once (about 20 MB)
+before building the website or the app:
+
+```bash
+uv run scripts/fetch-exercises.py
+```
+
+Without it everything still works, with your own exercise names and the few drawings already here.

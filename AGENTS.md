@@ -97,6 +97,11 @@ screen may show over the lock screen: `overLock` is on while it is open and must
 `Widgets.java` draws the home screen widgets from the days `Background` keeps. Those days say what was logged, never the
 numbers, because anyone who sees the phone can read a widget.
 
+#### Exercise List
+
+`scripts/fetch-exercises.py` writes the exercise list and drawings to `frontend/public/exercises/repdb/`. Their license
+forbids republishing them, so never commit that folder. Code must keep working when it is missing.
+
 ---
 
 ### Backend

@@ -1,7 +1,5 @@
-import { normalizeExerciseName } from '../../utils/exercises'
-
-// Drawings by RepDB, cut out and recoloured. Terms: docs/licenses/repdb.md. Credited on the More page.
-const figures: Record<string, string> = {
+// Names you already use, and the drawing for each. Drawings by RepDB, cut out and recoloured. Terms: docs/licenses/repdb.md. Credited on the More page.
+export const figures: Record<string, string> = {
   bulgariansplitsquat: 'bulgarian-split-squat',
   cablecurl: 'cable-curl',
   cablecurls: 'cable-curl',
@@ -37,5 +35,3 @@ const figures: Record<string, string> = {
   tricepspressdown: 'tricep-pushdown',
   tricepspushdown: 'tricep-pushdown',
 }
-
-export const figureFor = (name: string) => figures[normalizeExerciseName(name)]

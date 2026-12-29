@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { isApp } from '../api/client'
@@ -12,9 +12,9 @@ import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { DayMark } from '../features/phone/DayMark'
 import { WorkoutLogger } from '../features/workout-logger/WorkoutLogger'
 import { workoutLogUrl } from '../features/workouts/links'
-import { isRest } from '../features/workouts/rest'
+import { isRest, nameKey } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
-import { legacyWorkoutTypes, workoutTypeOptions } from '../features/workouts/types'
+import { legacyWorkoutTypes, useWorkoutTypes } from '../features/workouts/types'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { fullDate, isDate, localDate, recordDate, workoutType } from '../utils/format'
 
@@ -41,11 +41,16 @@ function History({ today }: { today: string }) {
   const paginated = useQuery({ ...queries.workoutPage(page, size), enabled: !filtered })
   const all = useQuery({ ...queries.workouts(), enabled: filtered })
   const result = filtered ? all : paginated
+  const types = useWorkoutTypes([
+    ...legacyWorkoutTypes,
+    ...(type === 'all' ? [] : [type]),
+    ...(all.data ?? paginated.data?.workouts ?? []).map((workout) => workout.workoutType),
+  ])
   const matches =
     all.data?.filter(
       (workout) =>
         (status === 'all' || workout.status === status) &&
-        (type === 'all' || workout.workoutType === type) &&
+        (type === 'all' || nameKey(workout.workoutType) === nameKey(type)) &&
         (!photosOnly || String(workout.id) in (photos.data ?? {})),
     ) ?? []
   const workouts = filtered ? matches.slice(page * size, (page + 1) * size) : (paginated.data?.workouts ?? [])
@@ -69,6 +74,20 @@ function History({ today }: { today: string }) {
           )
         }
       />
+      {mobile && (
+        <nav className="phone-list workouts-links" aria-label="Plan">
+          <Link className="phone-row" to="/routines">
+            <span className="row-icon">
+              <CalendarRange size={20} aria-hidden="true" />
+            </span>
+            <span className="row-text">
+              <strong>Routines</strong>
+              <span className="muted small">Your week and its exercises</span>
+            </span>
+            <ChevronRight size={20} className="row-end" aria-hidden="true" />
+          </Link>
+        </nav>
+      )}
       <Panel
         className="history-panel"
         title="Session history"
@@ -99,14 +118,7 @@ function History({ today }: { today: string }) {
                   setPage(0)
                   setType(value)
                 }}
-                options={[
-                  { value: 'all', label: 'All workout types' },
-                  ...workoutTypeOptions([
-                    ...legacyWorkoutTypes,
-                    ...(type === 'all' ? [] : [type]),
-                    ...(all.data ?? paginated.data?.workouts ?? []).map((workout) => workout.workoutType),
-                  ]),
-                ]}
+                options={[{ value: 'all', label: 'All workout types' }, ...types]}
               />
             )}
           </Field>

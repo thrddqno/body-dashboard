@@ -1,4 +1,5 @@
-import { findExerciseGuidance } from '../features/session-guide/exerciseGuidance'
+import { findExerciseGuidance } from '../session-guide/exerciseGuidance'
+import { exerciseFor } from './catalog'
 
 /** Paths in a 100 by 220 box. Only the right half is drawn; the left is its mirror image. */
 type Shapes = Record<string, string[]>
@@ -42,6 +43,7 @@ export const back: Shapes = {
   'Upper back': ['M51 37C54 38 55.5 41 60 43C64 44.5 67 45 69 46.5C67 52 62.5 57 58.5 63C56 68 53.5 72 51 77Z'],
   'Rear delts': ['M70.5 45.5C76 45.5 80 50 81 57C77.5 57.5 72.5 55.5 68 51.5C69 49.5 70 47.5 70.5 45.5Z'],
   Lats: ['M66.5 53.5C68.5 55.5 70.5 57 71 59C70 70 66 79 63.5 88C59.5 89 55 87 51.5 82C55 75 60 64 66.5 53.5Z'],
+  'Lower back': ['M51.2 85C54.5 88.5 59 91 62.8 91C63.5 93.5 64.8 96 66 98C61.5 95.6 56 94.6 51.2 96.6Z'],
   Triceps: ['M72.5 58C75.5 59.5 78.5 60 81 59.5C82 67 84.5 74 85.5 81C83 82.8 80 82 78.5 79C76 73 73 66 72.5 58Z'],
   Forearms: [
     'M79 84C81.5 85.5 84 85.5 86.7 84C88.5 90 90 97 90.8 103.5C89.5 104.8 87.5 104.8 86.2 103.8C83 97 80.5 91 79 84Z',
@@ -62,24 +64,88 @@ const sameAs: Record<string, string[]> = {
   'Mid back': ['Upper back'],
 }
 
+/** RepDB's names. Several share one muscle here, and not all of them are drawn. */
+const anatomical: Record<string, string> = {
+  pectoralis_major: 'Chest',
+  anterior_deltoid: 'Front delts',
+  lateral_deltoid: 'Side delts',
+  supraspinatus: 'Side delts',
+  posterior_deltoid: 'Rear delts',
+  infraspinatus_teres_minor: 'Rear delts',
+  trapezius: 'Upper back',
+  rhomboids: 'Upper back',
+  latissimus_dorsi: 'Lats',
+  erector_spinae: 'Lower back',
+  quadratus_lumborum: 'Lower back',
+  biceps_brachii: 'Biceps',
+  brachialis: 'Biceps',
+  triceps_brachii: 'Triceps',
+  brachioradialis: 'Forearms',
+  forearm_flexors: 'Forearms',
+  forearm_extensors: 'Forearms',
+  forearms: 'Forearms',
+  rectus_abdominis: 'Core',
+  transverse_abdominis: 'Core',
+  obliques: 'Obliques',
+  serratus_anterior: 'Serratus',
+  hip_flexors: 'Hip flexors',
+  gluteus_maximus: 'Glutes',
+  gluteus_medius: 'Glutes',
+  abductors: 'Glutes',
+  adductors: 'Inner thighs',
+  quadriceps: 'Quads',
+  hamstrings: 'Hamstrings',
+  gastrocnemius: 'Calves',
+  soleus: 'Calves',
+  tibialis_anterior: 'Shins',
+}
+
+/** The muscles an exercise works. The guide comes first, because it was written for your own exercises. */
+export function musclesOf(name: string): { main: string[]; helpers: string[] } | null {
+  const guide = findExerciseGuidance(name)
+  const listed = exerciseFor(name)
+  // The guide names the main muscle first.
+  const [first, ...others] = guide
+    ? guide.muscles.map((muscle) => sameAs[muscle] ?? [muscle])
+    : listed
+      ? [listed.muscles, listed.helpers].map((muscles) => muscles.map((muscle) => anatomical[muscle] ?? muscle))
+      : []
+  if (!first) return null
+  const main = [...new Set(first)]
+  return { main, helpers: [...new Set(others.flat())].filter((muscle) => !main.includes(muscle)) }
+}
+
+const listed = new Intl.ListFormat('en', { type: 'conjunction' })
+/** A sentence start, such as "Lats, biceps and triceps". */
+export function muscleText(names: string[]) {
+  const text = listed.format(names.map((name) => name.toLowerCase())).replace(', and', ' and')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The three hardest worked muscles. */
+export const mainMuscles = (heat: Record<string, number>) =>
+  muscleText(
+    Object.keys(heat)
+      .sort((a, b) => heat[b]! - heat[a]!)
+      .slice(0, 3),
+  )
+
 /**
- * How much each muscle did compared with the hardest worked one, from 0 to 1. The guide names the main muscle first:
- * each of its sets counts as one, and as a half for the others.
+ * How much each muscle did compared with the hardest worked one, from 0 to 1. Each set counts as one for the main
+ * muscles, and as a half for the others.
  */
 export function muscleHeat(exercises: { exerciseName: string; sets: { warmup: boolean }[] }[]) {
   const sets: Record<string, number> = {}
   const unknown: string[] = []
   for (const { exerciseName, sets: done } of exercises) {
-    const guide = findExerciseGuidance(exerciseName)
-    if (!guide) {
+    const muscles = musclesOf(exerciseName)
+    if (!muscles) {
       if (!unknown.includes(exerciseName)) unknown.push(exerciseName)
       continue
     }
     const working = done.filter((set) => !set.warmup).length
-    const muscles = guide.muscles.map((name) => sameAs[name] ?? [name])
-    const main = muscles[0] ?? []
-    for (const muscle of new Set(muscles.flat()))
-      sets[muscle] = (sets[muscle] ?? 0) + working * (main.includes(muscle) ? 1 : 0.5)
+    for (const muscle of muscles.main) sets[muscle] = (sets[muscle] ?? 0) + working
+    for (const muscle of muscles.helpers) sets[muscle] = (sets[muscle] ?? 0) + working / 2
   }
   const most = Math.max(...Object.values(sets), 0)
   const heat = Object.fromEntries(

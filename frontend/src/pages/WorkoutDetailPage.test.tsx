@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import type { TrainingPlan, Workout } from '../api/contracts'
+import type { Routine, TrainingPlan, Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { WorkoutDetailPage } from './WorkoutDetailPage'
 const workout = {
@@ -21,6 +21,8 @@ function setup() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   cache.setQueryData(queries.workout('1').queryKey, workout)
   cache.setQueryData(queries.workouts().queryKey, [])
+  const routines = ['LOWER_A', 'LOWER_B'].map((name) => ({ id: name, name, exercises: [], archived: false }))
+  cache.setQueryData(queries.routines().queryKey, routines as unknown as Routine[])
   render(
     <QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={['/workouts/1']}>

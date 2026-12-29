@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core'
-import { figureFor } from '../features/phone/figures'
+import { exercisesLoaded, figureFor } from '../features/exercises/catalog'
 import { loggedSets, targetSets, toWorkout, type WorkoutDraft } from '../features/workout-logger/draft'
 import { workoutLogUrl } from '../features/workouts/links'
 import { formatValue, workoutType } from '../utils/format'
@@ -56,7 +56,8 @@ let shown = ''
 /** Losing the card must never get in the way of logging, so its errors are only reported. */
 const report = (error: unknown) => console.warn('The workout card could not be updated', error)
 
-export function showLive(draft: WorkoutDraft) {
+export async function showLive(draft: WorkoutDraft) {
+  await exercisesLoaded()
   const live = liveWorkout(draft)
   if (!live) return hideLive()
   const next = JSON.stringify(live)

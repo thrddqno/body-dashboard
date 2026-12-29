@@ -56,6 +56,11 @@ PLAN_EXERCISES = [
 ]
 WEEK_TYPES = ["UPPER_A", "LOWER_A", "REST", "UPPER_B", "LOWER_B", "REST", "REST"]
 PLAN_TITLES = dict(UPPER_A="Upper body A", UPPER_B="Upper body B", LOWER_A="Lower body A", LOWER_B="Lower body B", REST="Rest day")
+ROUTINES = [
+    {"id": f"00000000-0000-4000-8000-00000000000{i}", "name": name, "exercises": PLAN_EXERCISES, "archived": False, "editedAt": STAMP}
+    for i, name in enumerate(["UPPER_A", "LOWER_A", "UPPER_B", "LOWER_B"], 1)
+]
+DAY_NAMES = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
 ANALYSIS = {
     "summary": "Your weight is moving gradually toward your target. Keep the next upper-body session steady and prioritize a full night of sleep before increasing load.",
     "knownFacts": ["Latest weight: 72.6 kg", "Average sleep: 7.4 hours", "Completed workouts: 1", "Adherence: 100%"],
@@ -77,6 +82,9 @@ class MockApi:
         self.workouts = [dict(row) for row in WORKOUTS]
         self.metrics = [dict(row) for row in METRICS]
         self.daily = {TODAY: dict(DAILY)}
+        self.routines = [dict(row) for row in ROUTINES]
+        ids = {row["name"]: row["id"] for row in ROUTINES}
+        self.schedule = {day: ids.get(kind) for day, kind in zip(DAY_NAMES, WEEK_TYPES)}
 
     def handle(self, route):
         request = route.request
@@ -112,6 +120,12 @@ class MockApi:
             elif path == "/api/workouts/8" and method == "PUT":
                 result = next(row for row in self.workouts if row["id"] == 8)
                 result.update({key: value for key, value in data.items() if key != "status"})
+            elif path.startswith("/api/routines/"):
+                result = dict(data, id=path.rsplit("/", 1)[-1], editedAt=STAMP)
+                self.routines = [row for row in self.routines if row["id"] != result["id"]] + [result]
+            elif path == "/api/schedule":
+                self.schedule.update(data)
+                result = self.schedule
             elif path == "/api/ai-analysis/weekly":
                 assert data == {}
                 result = ANALYSIS
@@ -158,6 +172,13 @@ class MockApi:
                 "exercises": [] if is_rest else PLAN_EXERCISES,
                 "guardrails": [], "optional": [],
             }
+        elif path == "/api/routines":
+            result = self.routines
+        elif path == "/api/schedule":
+            result = self.schedule
+        elif path == "/api/analytics/training-days":
+            days = [{"date": "2026-12-07", "sets": 2, "volumeKg": 425}, {"date": "2026-11-30", "sets": 6, "volumeKg": 1200}]
+            result = {"firstDate": "2026-11-30", "days": sorted(self.filter_dates(days, params), key=lambda row: row["date"])}
         elif path == "/api/settings/ai":
             result = {"config": {"provider": "NONE", "claudeModel": "", "codexModel": "", "apiModel": "", "apiBaseUrl": "https://api.example.com/v1", "apiTimeoutSeconds": 30, "cliTimeoutSeconds": 180}, "apiKeyConfigured": False, "source": "environment"}
         elif path == "/api/settings/ai/status":
@@ -212,6 +233,10 @@ ROUTES = [
     (f"/daily-log/{TODAY}", "Thursday, December 10, 2026", "Recovery"),
     ("/analysis", "AI analysis", "Recorded facts"),
     ("/settings", "Settings", "AI connector"),
+    ("/routines", "Routines", "Your week"),
+    ("/routines/new", "New routine", "Exercises"),
+    (f"/routines/{ROUTINES[0]['id']}", "Edit routine", "Exercises"),
+    ("/training-year", "Training year", None),
     ("/unknown-path", "Page not found", None),
     (f"/workouts?log={TODAY}", "Log workout", "Exercises"),
 ]
@@ -323,9 +348,11 @@ def verify_workflows(browser):
     page.get_by_role("button", name="Add set", exact=True).click()
     expect(page.get_by_label("Set 3 Load (kg)", exact=True)).to_be_focused()
     page.get_by_role("button", name="Add exercise").click()
-    name = page.get_by_label("Exercise name")
-    expect(name).to_be_focused()
-    name.fill("Cable row")
+    picker = page.get_by_role("dialog", name="Add exercises")
+    picker.get_by_label("Search exercises").fill("Cable row")
+    picker.get_by_role("button", name="Use “Cable row”").click()
+    picker.get_by_role("button", name="Add Cable row").click()
+    expect(picker).to_be_hidden()
     page.get_by_role("button", name="Save workout", exact=True).click()
     expect(page.get_by_role("heading", level=1, name="Upper B")).to_be_visible()
     recorded = mock.writes[-1][2]
@@ -481,9 +508,72 @@ def verify_workflows(browser):
     print("Mobile workflows: log chooser, set logging that survives a reload, touch targets, rest-day write, sheet Escape, focus restore and mocked save passed")
 
 
+def verify_routines(browser):
+    for width in (1280, 390):
+        phone = width < 768
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, reduced_motion="reduce", timezone_id="Asia/Manila",
+                                  has_touch=phone, is_mobile=phone)
+        mock = MockApi()
+        install_mock(ctx, mock)
+        page = ctx.new_page()
+        page.goto(BASE + "/routines", wait_until="networkidle")
+        page.get_by_role("link", name="New routine").click()
+        page.get_by_role("button", name="Save routine").click()
+        expect(page.get_by_text("Enter a name.")).to_be_visible()
+        page.get_by_label("Name", exact=True).fill("upper a")
+        expect(page.get_by_text("You already have a routine with this name.")).to_be_visible()
+        page.get_by_label("Name", exact=True).fill("Push day")
+        page.get_by_role("button", name="Add exercises").click()
+        picker = page.get_by_role("dialog", name="Add exercises")
+        for name in ("lateral raise", "incline dumbbell press"):
+            picker.get_by_label("Search exercises").fill(name)
+            picker.locator(".exercise-row .phone-row").first.click()
+        picker.get_by_role("button", name="Add 2 exercises").click()
+        expect(picker).to_be_hidden()
+        page.get_by_role("button", name=re.compile("^Dumbbell lateral raise", re.I)).click()
+        sheet = page.get_by_role("dialog")
+        sheet.get_by_role("button", name="More sets").click()
+        sheet.get_by_role("button", name="10 to 15").click()
+        sheet.get_by_role("button", name="Add rest").click()
+        sheet.get_by_label("Rest between sets").fill("1 min")
+        sheet.get_by_role("button", name="Next exercise").click()
+        sheet = page.get_by_role("dialog", name="Incline dumbbell press")
+        sheet.get_by_role("button", name="Move up").click()
+        sheet.get_by_role("button", name="Done").click()
+        expect(sheet).to_be_hidden()
+        page.get_by_role("link", name="Workouts", exact=True).last.click()
+        leaving = page.get_by_role("dialog", name="Leave without saving?")
+        leaving.get_by_role("button", name="Cancel").click()
+        check_width(page)
+        page.get_by_role("button", name="Save routine").click()
+        expect(page.get_by_text("Routine saved.")).to_be_visible()
+        expect(page.get_by_text("Routine saved.")).to_be_hidden(timeout=10000)
+        saved = mock.writes[-1][2]
+        assert [(row["name"], row["sets"], row["reps"], row["rest"]) for row in saved["exercises"]] == [
+            ("Incline dumbbell press", 2, "8-10", None), ("Dumbbell lateral raise", 4, "10-15", "1 min")], saved
+
+        page.get_by_role("button", name="Monday").click()
+        page.get_by_role("radio", name="Push day").click()
+        expect(page.get_by_role("button", name=re.compile("^Monday.*Push day"))).to_be_visible()
+        assert mock.writes[-1][1:] == ("/api/schedule", {"MONDAY": mock.routines[-1]["id"]}), mock.writes[-1]
+
+        page.get_by_role("link", name="Push day").click()
+        page.get_by_role("button", name="Duplicate").click()
+        expect(page.get_by_label("Name", exact=True)).to_have_value("Push day copy")
+        page.go_back()
+        page.get_by_role("button", name="Delete").click()
+        expect(page.get_by_text("Monday will become a rest day.")).to_be_visible()
+        page.get_by_role("button", name="Delete routine").click()
+        expect(page.get_by_text("Routine deleted.")).to_be_visible()
+        assert mock.writes[-1][2]["archived"] is True
+        ctx.close()
+    print("Routines: create, name checks, sets and reps, order, unsaved changes, schedule, duplicate and delete passed at PC and phone width")
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("BODY_DASHBOARD_TEST_CHROMIUM"))
         verify_matrix(browser)
         verify_workflows(browser)
+        verify_routines(browser)
         browser.close()

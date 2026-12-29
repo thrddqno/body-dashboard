@@ -19,3 +19,6 @@ frontend/.eslintcache
 /artifacts/
 
 __pycache__/
+
+# Exercise drawings from scripts/fetch-exercises.py. The licence does not allow publishing them here.
+frontend/public/exercises/repdb/

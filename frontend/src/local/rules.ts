@@ -17,7 +17,7 @@ import type {
   WorkoutStatus,
   WorkoutSummary,
 } from '../api/contracts'
-import { isRest } from '../features/workouts/rest'
+import { isRest, nameKey } from '../features/workouts/rest'
 import { shiftDate } from '../utils/format'
 
 /** What a weekday holds from a date until the next change. No routine means rest. */
@@ -193,9 +193,6 @@ export function trainingDays(workouts: Workout[], from: string, to: string): Tra
   }
   return { firstDate: all[0]?.date ?? null, days }
 }
-
-/** RoutineService.nameKey: UPPER_A, "Upper A" and "upper-a" are the same routine. */
-export const nameKey = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
 
 /** RoutineService.current: the last change for the weekday that started on or before the date. */
 export const currentChange = (schedule: ScheduleChange[], day: Weekday, date: string) =>

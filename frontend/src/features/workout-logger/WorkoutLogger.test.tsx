@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
-import type { TrainingPlan, Workout } from '../../api/contracts'
+import type { Routine, TrainingPlan, Workout } from '../../api/contracts'
 import { makeQueryClient } from '../../api/queries'
 import { WorkoutLogger } from './WorkoutLogger'
 
@@ -39,6 +39,9 @@ beforeEach(() => {
   localStorage.clear()
   window.scrollTo = vi.fn()
   vi.spyOn(api, 'lastExercise').mockResolvedValue(null)
+  vi.spyOn(api, 'routines').mockResolvedValue([
+    { id: '1', name: 'LOWER_A', exercises: [], archived: false },
+  ] as unknown as Routine[])
   vi.spyOn(api, 'plan').mockImplementation((_, type) =>
     Promise.resolve(type === 'LOWER_A' ? plan('LOWER_A', 'Squat') : plan('UPPER_B', 'Press')),
   )
@@ -114,6 +117,7 @@ it('switches to another workout’s exercises and keeps what was logged', async 
   open()
   await press20()
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)
+  await screen.findByRole('option', { name: 'Lower A' })
   fireEvent.change(screen.getByLabelText('Workout type'), { target: { value: 'LOWER_A' } })
   expect(await screen.findByRole('heading', { name: 'Lower A' })).toBeVisible()
   expect(screen.getByRole('button', { name: /Press ?20 × 8/ })).toBeVisible()

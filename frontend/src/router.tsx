@@ -9,6 +9,7 @@ import { TodayPage } from './pages/TodayPage'
 const settings: RouteObject[] = isApp
   ? [
       { path: 'more', lazy: async () => ({ Component: (await import('./local/PhoneMore')).PhoneMore }) },
+      { path: 'month/:month', lazy: async () => ({ Component: (await import('./local/ShareMonth')).ShareMonth }) },
       { path: 'settings', loader: () => redirect('/more') },
       {
         path: 'settings/sync',
@@ -50,6 +51,15 @@ export const router = createBrowserRouter([
       {
         path: 'workouts/:id',
         lazy: async () => ({ Component: (await import('./pages/WorkoutDetailPage')).WorkoutDetailPage }),
+      },
+      { path: 'routines', lazy: async () => ({ Component: (await import('./pages/RoutinesPage')).RoutinesPage }) },
+      {
+        path: 'routines/:id',
+        lazy: async () => ({ Component: (await import('./pages/RoutinePage')).RoutinePage }),
+      },
+      {
+        path: 'training-year',
+        lazy: async () => ({ Component: (await import('./pages/TrainingYearPage')).TrainingYearPage }),
       },
       {
         path: 'measurements',

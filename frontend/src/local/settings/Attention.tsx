@@ -1,11 +1,15 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { WorkoutInput } from '../../api/contracts'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { PlanExercise, Routine, WorkoutInput } from '../../api/contracts'
+import { queries } from '../../api/queries'
 import { Button } from '../../components/ui'
+import { planText } from '../../features/routines/prescription'
 import { formatValue, minutesToHours, recordDate, workoutType } from '../../utils/format'
 import { phoneStore } from '../app'
 import type { Attention, Fields } from '../store'
 
 const fieldLabels: Record<string, string> = {
+  name: 'Name',
+  archived: 'Deleted',
   date: 'Date',
   workoutType: 'Workout',
   status: 'Status',
@@ -30,7 +34,16 @@ const units: Record<string, string> = {
   bodyFatPercentage: '%',
 }
 
-function fieldText(field: string, value: unknown): string {
+function fieldText({ op }: Attention, field: string, value: unknown, routines: Routine[]): string {
+  if (op.type === 'SAVE_SCHEDULE') {
+    const routine = routines.find((item) => item.id === value)
+    return routine ? workoutType(routine.name) : value ? 'Deleted routine' : 'Rest'
+  }
+  if (op.type === 'SAVE_ROUTINE' && value != null) {
+    if (field === 'archived') return value ? 'Yes' : 'No'
+    if (field === 'exercises')
+      return (value as PlanExercise[]).map((item) => `${item.name}: ${planText(item)}`).join('; ') || 'None'
+  }
   if (value == null) return 'Not recorded'
   if (field === 'exercises') {
     const exercises = value as WorkoutInput['exercises']
@@ -49,6 +62,8 @@ function fieldText(field: string, value: unknown): string {
 }
 
 function attentionTitle({ op }: Attention) {
+  if (op.type === 'SAVE_SCHEDULE') return 'Your week'
+  if (op.type === 'SAVE_ROUTINE') return `${workoutType(op.body.name as string)} routine`
   if (op.type === 'SAVE_WORKOUT')
     return `${workoutType(op.body.workoutType as string)}, ${recordDate(op.body.date as string)}`
   return op.type === 'SAVE_DAILY_LOG'
@@ -59,6 +74,7 @@ function attentionTitle({ op }: Attention) {
 /** A change the server did not take, with both versions to choose from. */
 export function AttentionItem({ item }: { item: Attention & { current: Fields | null } }) {
   const cache = useQueryClient()
+  const routines = useQuery(queries.routines()).data ?? []
   const resolve = useMutation({
     mutationFn: async (useMine: boolean) => (await phoneStore()).resolve(item, useMine),
     onSuccess: () => cache.invalidateQueries(),
@@ -74,10 +90,10 @@ export function AttentionItem({ item }: { item: Attention & { current: Fields | 
       <dl className="stat-rows">
         {item.fields.map((field) => (
           <div key={field}>
-            <dt>{fieldLabels[field] ?? field}</dt>
+            <dt>{fieldLabels[field] ?? workoutType(field)}</dt>
             <dd>
-              <div>Phone: {fieldText(field, item.op.body[field])}</div>
-              <div className="muted">Server: {fieldText(field, item.current?.[field])}</div>
+              <div>Phone: {fieldText(item, field, item.op.body[field], routines)}</div>
+              <div className="muted">Server: {fieldText(item, field, item.current?.[field], routines)}</div>
             </dd>
           </div>
         ))}
