@@ -131,7 +131,9 @@ function Picker({ taken, onAdd }: { taken: string[]; onAdd: (names: string[]) =>
     setShown(item)
   }
   // Details start at the top, and Back returns to the same place in the list.
-  useLayoutEffect(() => sheet()?.scrollTo(0, shown ? 0 : place.current), [shown])
+  useLayoutEffect(() => {
+    sheet()?.scrollTo(0, shown ? 0 : place.current)
+  }, [shown])
 
   if (!ready) return <Loading label="Loading exercises" />
   if (shown) {

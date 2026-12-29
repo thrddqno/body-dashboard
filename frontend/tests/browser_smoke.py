@@ -527,7 +527,11 @@ def verify_routines(browser):
         picker = page.get_by_role("dialog", name="Add exercises")
         for name in ("lateral raise", "incline dumbbell press"):
             picker.get_by_label("Search exercises").fill(name)
-            picker.locator(".exercise-row .phone-row").first.click()
+            # The list follows the typing a moment later.
+            picker.locator(".exercise-row .phone-row").filter(has_text=re.compile(name, re.I)).first.click()
+        picker.get_by_role("button", name=re.compile("^About ")).first.click()
+        expect(picker.get_by_text("Works", exact=True)).to_be_visible()
+        picker.get_by_role("button", name="All exercises").click()
         picker.get_by_role("button", name="Add 2 exercises").click()
         expect(picker).to_be_hidden()
         page.get_by_role("button", name=re.compile("^Dumbbell lateral raise", re.I)).click()
