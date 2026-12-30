@@ -126,8 +126,6 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
       unsaved={unsaved}
     />
   )
-  const allDone = isToday && day?.status === 'DONE' && !running && checkedIn(log)
-  const advice = isToday && <NextUp key="next-up" />
   return (
     <div className="today">
       <DayHeader date={date} today={today} mobile={mobile} />
@@ -152,16 +150,13 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
       ) : (
         <Loading label="Loading week" />
       )}
-      <div className="today-cards">
-        {!mobile || workoutFirst ? [workout, checkIn] : [checkIn, workout]}
-        {!allDone && advice}
-      </div>
-      {allDone && (
+      <div className="today-cards">{!mobile || workoutFirst ? [workout, checkIn] : [checkIn, workout]}</div>
+      {isToday && day?.status === 'DONE' && !running && checkedIn(log) && (
         <p className="muted all-done">
           {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}
         </p>
       )}
-      {allDone && advice}
+      {isToday && <NextUp />}
       {unsaved.question}
     </div>
   )
