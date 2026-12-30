@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
 import { isApp } from '../api/client'
 import { queries } from '../api/queries'
+import { progressTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Badge, Button } from '../components/ui'
 import { AnalysisMarkdown } from '../features/analysis/AnalysisMarkdown'
@@ -22,9 +23,8 @@ export function AnalysisPage() {
   return (
     <>
       <PageHeader
-        back="/progress"
-        context="Coaching"
-        title="AI analysis"
+        title="Progress"
+        tabs={progressTabs}
         description={result && <time dateTime={result.generatedAt}>Generated {timestamp(result.generatedAt)}</time>}
         action={
           !isApp && (

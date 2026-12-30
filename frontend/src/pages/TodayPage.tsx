@@ -1,32 +1,183 @@
 import { useQuery } from '@tanstack/react-query'
+import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell } from 'lucide-react'
+import { lazy, Suspense, useCallback, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { isApp } from '../api/client'
+import type { Dashboard } from '../api/contracts'
 import { queries } from '../api/queries'
-import { ErrorState, Loading, PageHeader } from '../components/shared'
+import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
+import { Button } from '../components/ui'
+import { CheckIn } from '../features/today/CheckIn'
+import { dayUrl } from '../features/today/links'
+import { checkedIn, dayName, nextWorkout } from '../features/today/model'
+import { NextUp } from '../features/today/NextUp'
+import { WeekStrip } from '../features/today/WeekStrip'
+import { WorkoutCard } from '../features/today/WorkoutCard'
+import { weekday } from '../features/training-year/squares'
+import { draftQuery } from '../features/workout-logger/draftStorage'
+import { workoutLogUrl } from '../features/workouts/links'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
-import { fullDate } from '../utils/format'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
+import { dateLabel, isDate, shiftDate, shortDate, workoutType } from '../utils/format'
 
-import { DashboardContent } from '../features/dashboard/DashboardContent'
-import { PhoneToday } from '../features/phone/PhoneToday'
+const WaitingChanges = isApp ? lazy(() => import('../local/WaitingChanges')) : null
+
+/** The title opens a calendar, and the arrows change the week. */
+function DayHeader({ date, today, mobile }: { date: string; today: string; mobile: boolean }) {
+  const navigate = useNavigate()
+  const arrow = (days: number, label: string, Icon: typeof ChevronLeft) => (
+    <Button asChild variant="ghost" className="icon-button">
+      <Link replace to={dayUrl(shiftDate(date, days), today)} aria-label={label}>
+        <Icon size={22} aria-hidden="true" />
+      </Link>
+    </Button>
+  )
+  return (
+    <header className="page-header day-header">
+      <div className="page-heading">
+        <div className="day-title">
+          <h1>
+            {date === today && <span className="sr-only">Today, </span>}
+            {dateLabel(
+              date,
+              !mobile
+                ? { weekday: 'long', month: 'long', day: 'numeric' }
+                : date === today
+                  ? { weekday: 'long' }
+                  : { weekday: 'short', month: 'short', day: 'numeric' },
+            )}
+          </h1>
+          <CalendarDays size={18} aria-hidden="true" />
+          <input
+            type="date"
+            aria-label="Choose a day"
+            value={date}
+            onClick={(event) => event.currentTarget.showPicker()}
+            onChange={(event) =>
+              isDate(event.target.value) && void navigate(dayUrl(event.target.value, today), { replace: true })
+            }
+          />
+        </div>
+        {WaitingChanges && (
+          <Suspense>
+            <WaitingChanges />
+          </Suspense>
+        )}
+      </div>
+      <div className="day-steps">
+        {date !== today && (
+          <Button asChild>
+            <Link replace to="/">
+              Today
+            </Link>
+          </Button>
+        )}
+        {arrow(-7, 'Previous week', ChevronLeft)}
+        {arrow(7, 'Next week', ChevronRight)}
+      </div>
+    </header>
+  )
+}
+
+function Day({ data, date }: { data: Dashboard; date: string }) {
+  const mobile = useMedia(mobileMedia)
+  const today = data.today.date
+  const monday = shiftDate(date, -weekday(date))
+  const thisWeek = data.week.some((item) => item.date === date)
+  const other = useQuery({ ...queries.days({ from: monday, to: shiftDate(monday, 6) }), enabled: !thisWeek })
+  const week = thisWeek ? data.week : other.data
+  const day = week?.find((item) => item.date === date)
+  const isToday = date === today
+  const coming =
+    useQuery({ ...queries.days({ from: shiftDate(today, 1), to: shiftDate(today, 7) }), enabled: isToday }).data ?? []
+  const log = useQuery({ ...queries.dailyLog(date), enabled: date <= today }).data
+  const draft = useQuery(draftQuery).data ?? null
+
+  const [dirty, setDirty] = useState({ checkIn: false, note: false })
+  const checkInDirty = useCallback((checkIn: boolean) => setDirty((current) => ({ ...current, checkIn })), [])
+  const noteDirty = useCallback((note: boolean) => setDirty((current) => ({ ...current, note })), [])
+  const unsaved = useUnsavedChanges(dirty.checkIn || dirty.note, 'What you entered for this day will be lost.')
+
+  const next = nextWorkout(coming)
+  const running = draft?.date === date
+  const workoutFirst = running || day?.status === 'TODAY' || day?.status === 'MISSED' || date > today
+  const workout = day && (
+    <WorkoutCard
+      key="workout"
+      day={day}
+      today={today}
+      week={data.week}
+      coming={coming}
+      draft={draft}
+      mobile={mobile}
+      onDirty={noteDirty}
+      ask={unsaved.ask}
+    />
+  )
+  const checkIn = date <= today && (
+    <CheckIn
+      key="check-in"
+      date={date}
+      today={today}
+      recent={data.body.recentMetrics}
+      primary={!workoutFirst}
+      mobile={mobile}
+      onDirty={checkInDirty}
+      unsaved={unsaved}
+    />
+  )
+  return (
+    <div className="today">
+      <DayHeader date={date} today={today} mobile={mobile} />
+      {draft && !running && (
+        <section className="phone-list" aria-label="Unfinished workout">
+          <Link className="phone-row" to={workoutLogUrl(draft.date)}>
+            <span className="row-icon row-todo">
+              <Dumbbell size={20} aria-hidden="true" />
+            </span>
+            <span className="row-text">
+              <strong>Unfinished {workoutType(draft.type || 'workout')}</strong>
+              <span className="muted small">{shortDate(draft.date)}</span>
+            </span>
+            <ChevronRight size={20} className="row-end" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+      {week ? (
+        <WeekStrip days={week} today={today} selected={date} />
+      ) : other.isError ? (
+        <ErrorState error={other.error} retry={() => void other.refetch()} />
+      ) : (
+        <Loading label="Loading week" />
+      )}
+      <div className="today-cards">{!mobile || workoutFirst ? [workout, checkIn] : [checkIn, workout]}</div>
+      {isToday && day?.status === 'DONE' && !running && checkedIn(log) && (
+        <p className="muted all-done">
+          {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}
+        </p>
+      )}
+      {isToday && <NextUp />}
+      {unsaved.question}
+    </div>
+  )
+}
+
 export function TodayPage() {
   const dashboard = useQuery(queries.dashboard())
-  const weekly = useQuery(queries.weekly())
-  const mobile = useMedia(mobileMedia)
-  const date = dashboard.data?.today.date
-  if (mobile && dashboard.data)
-    return <PhoneToday key={dashboard.data.today.date} data={dashboard.data} weekly={weekly.data} />
-  return (
-    <>
-      <PageHeader
-        context="Training journal"
-        title="Today"
-        description={date && <time dateTime={date}>{fullDate(date)}</time>}
-      />
-      {dashboard.isPending ? (
-        <Loading label="Loading dashboard" />
-      ) : dashboard.isError ? (
-        <ErrorState error={dashboard.error} retry={() => void dashboard.refetch()} />
-      ) : (
-        <DashboardContent key={dashboard.data.today.date} data={dashboard.data} weekly={weekly} />
-      )}
-    </>
-  )
+  const [search] = useSearchParams()
+  const chosen = search.get('date')
+  if (chosen && !isDate(chosen)) return <NotFound title="Date not found" message="Choose a valid date." />
+  if (!dashboard.data)
+    return (
+      <>
+        <PageHeader title="Today" />
+        {dashboard.isError ? (
+          <ErrorState error={dashboard.error} retry={() => void dashboard.refetch()} />
+        ) : (
+          <Loading label="Loading today" />
+        )}
+      </>
+    )
+  const date = chosen ?? dashboard.data.today.date
+  return <Day key={date} data={dashboard.data} date={date} />
 }

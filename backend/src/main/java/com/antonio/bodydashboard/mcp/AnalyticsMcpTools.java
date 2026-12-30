@@ -24,7 +24,8 @@ public class AnalyticsMcpTools {
 
     @McpTool(
             name = "get_weekly_workout_summary",
-            description = "Retrieve deterministic factual workout analytics for a Monday-to-Sunday week.",
+            description =
+                    "Retrieve deterministic factual workout analytics for a Monday-to-Sunday week. completedWorkouts counts scheduled workouts done, on their day or made up later that week. missedWorkouts still includes the made-up ones, and madeUpWorkouts says how many. extraWorkouts are beyond the schedule and not in completedWorkouts. adherencePercentage leaves out days still to come.",
             generateOutputSchema = true,
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false))
     public WeeklyWorkoutSummaryResult getWeeklyWorkoutSummary(
@@ -56,6 +57,8 @@ public class AnalyticsMcpTools {
             LocalDate weekEnd,
             long completedWorkouts,
             long missedWorkouts,
+            long madeUpWorkouts,
+            long extraWorkouts,
             BigDecimal adherencePercentage,
             List<WorkoutAnalyticsSummary.WorkoutVolume> workoutVolumes,
             List<WorkoutAnalyticsSummary.ExercisePersonalRecords> personalRecords) {
@@ -66,6 +69,8 @@ public class AnalyticsMcpTools {
                     summary.weekEnd(),
                     summary.completedWorkoutsThisWeek(),
                     summary.missedWorkoutsThisWeek(),
+                    summary.madeUpWorkoutsThisWeek(),
+                    summary.extraWorkoutsThisWeek(),
                     summary.adherencePercentage().orElse(null),
                     summary.workoutVolumes(),
                     summary.personalRecords());

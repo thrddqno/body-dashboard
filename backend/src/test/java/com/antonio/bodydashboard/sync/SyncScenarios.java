@@ -2,7 +2,9 @@ package com.antonio.bodydashboard.sync;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.antonio.bodydashboard.dto.BodyMetricChanges;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
+import com.antonio.bodydashboard.dto.DailyLogChanges;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.RoutineRequest;
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
@@ -89,6 +92,7 @@ abstract class SyncScenarios {
         dailyLogRepository.deleteAll();
         metricRepository.deleteAll();
         jdbc.update("delete from applied_sync_ops");
+        jdbc.update("delete from deleted_records");
         jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         jdbc.update("delete from routines where id not in"
                 + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
@@ -186,6 +190,58 @@ abstract class SyncScenarios {
     }
 
     @Test
+    void correctionsFromBothSidesMeet() throws Exception {
+        var metric = metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.60"), null, null));
+        metrics.correct(
+                metric.id(),
+                new BodyMetricChanges(
+                        new BodyMetricRequest(DAY, new BigDecimal("71"), null, null),
+                        new BodyMetricRequest(DAY, new BigDecimal("72.6"), null, null)));
+        var finished = workouts.create(workoutRequest(WorkoutStatus.COMPLETED, "20", 8));
+
+        // Both were made on the phone before it saw the corrected weight.
+        Map<String, Object> waist = Map.of("date", DAY.toString(), "weightKg", 72.6, "waistCm", 80);
+        Map<String, Object> opened = Map.of("date", DAY.toString(), "weightKg", 72.6);
+        JsonNode reply = sync(
+                op("SAVE_BODY_METRIC", waist, opened, Instant.now()),
+                workout(
+                        finished.id(),
+                        null,
+                        workoutBody("COMPLETED", "22.5", 8),
+                        workoutBody("COMPLETED", "20", 8),
+                        Instant.now()));
+
+        assertThat(reply.path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+        var saved = reply.path("bodyMetrics").get(0);
+        assertThat(saved.path("weightKg").asDouble()).isEqualTo(71);
+        assertThat(saved.path("waistCm").asDouble()).isEqualTo(80);
+        var corrected = workouts.getById(finished.id());
+        assertThat(corrected.status()).isEqualTo(WorkoutStatus.COMPLETED);
+        assertThat(corrected.exercises().getFirst().sets().getFirst().weightKg())
+                .isEqualByComparingTo("22.5");
+    }
+
+    @Test
+    void aLaterWebSaveBeatsAnOlderPhoneEditOfTheSameField() throws Exception {
+        dailyLogs.upsert(DAY, logRequest(null, 5000, null));
+        dailyLogs.saveChanges(DAY, new DailyLogChanges(logRequest(null, 9000, null), logRequest(null, 5000, null)));
+
+        // Made on the phone before that save, and sent after it. Only the steps are in conflict.
+        JsonNode reply = sync(log(
+                Map.of("steps", 7000, "sleepMinutes", 450),
+                Map.of("steps", 5000),
+                Instant.now().minusSeconds(3600)));
+
+        assertThat(status(reply)).isEqualTo("SUPERSEDED");
+        assertThat(reply.path("results").get(0).path("fields").get(0).asString())
+                .isEqualTo("steps");
+        assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(9000);
+        assertThat(dailyLogs.getByDate(DAY).sleepMinutes()).isEqualTo(450);
+    }
+
+    @Test
     void newerPhoneEditWinsAndTheReplacedVersionIsKept() throws Exception {
         dailyLogs.upsert(DAY, logRequest(null, 9000, null));
         setEditedAt("daily_logs", Instant.now().minusSeconds(3600));
@@ -270,6 +326,22 @@ abstract class SyncScenarios {
                         .getFirst()
                         .weightKg())
                 .isEqualByComparingTo("25");
+    }
+
+    @Test
+    void anAppWithoutDurationsDoesNotEraseThem() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var timed = new HashMap<>(workoutBody("COMPLETED", "20", 8));
+        timed.put("durationMinutes", 55);
+        var first = sync(workout(null, clientId, timed, null, Instant.now().minusSeconds(60)));
+        assertThat(first.path("workouts").get(0).path("durationMinutes").asInt())
+                .isEqualTo(55);
+
+        var older = sync(workout(
+                null, clientId, workoutBody("COMPLETED", "25", 8), workoutBody("COMPLETED", "20", 8), Instant.now()));
+        assertThat(status(older)).isEqualTo("APPLIED");
+        assertThat(older.path("workouts").get(0).path("durationMinutes").asInt())
+                .isEqualTo(55);
     }
 
     @Test
@@ -370,6 +442,40 @@ abstract class SyncScenarios {
                 Instant.now());
         assertThat(status(sync(form))).isEqualTo("APPLIED");
         assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(7000);
+    }
+
+    /** The phone shows readings by the same rule before they are synced. Its rules.test.ts runs these cases too. */
+    @Test
+    void healthCasesSharedWithThePhoneHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        for (JsonNode expected : contract.get("healthImports")) {
+            dailyLogRepository.deleteAll();
+            JsonNode imported = expected.get("imported");
+            if (!imported.isNull()) {
+                importHealth(number(imported, "steps"), number(imported, "sleepMinutes"));
+            }
+            JsonNode typed = expected.get("typed");
+            if (!typed.isNull()) {
+                dailyLogs.upsert(DAY, logRequest(number(typed, "sleepMinutes"), number(typed, "steps"), null));
+            }
+            JsonNode reading = expected.get("reading");
+            JsonNode log = importHealth(number(reading, "steps"), number(reading, "sleepMinutes"));
+
+            JsonNode result = expected.get("expected");
+            String name = expected.get("name").asString();
+            assertThat(log.isMissingNode()).as(name).isEqualTo(result.isNull());
+            if (!result.isNull()) {
+                assertThat(number(log, "steps")).as(name).isEqualTo(number(result, "steps"));
+                assertThat(number(log, "sleepMinutes")).as(name).isEqualTo(number(result, "sleepMinutes"));
+                assertThat(log.get("importedFields"))
+                        .as(name)
+                        .containsExactlyInAnyOrderElementsOf(result.get("importedFields"));
+            }
+        }
+    }
+
+    private static Integer number(JsonNode node, String field) {
+        return node.path(field).isNumber() ? node.path(field).asInt() : null;
     }
 
     /** Returns the day's log as the phone receives it. */
@@ -487,6 +593,136 @@ abstract class SyncScenarios {
         assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, null);
     }
 
+    @Test
+    void aDeletionReachesTheServerOnceAndRemembersWhatWasDeleted() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var body = workoutBody("COMPLETED", "22.5", 10);
+        sync(workout(null, clientId, body, null, Instant.now()));
+        metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.60"), null, null));
+        var workout = deleteWorkout(null, clientId, body);
+        var metric = deleteMetric(metricBody("72.6"), Instant.now());
+
+        JsonNode reply = sync(workout, metric);
+        assertThat(reply.path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+        assertThat(reply.path("workouts")).isEmpty();
+        assertThat(reply.path("bodyMetrics")).isEmpty();
+        assertThat(reply.path("deletedWorkouts").get(0).asString()).isEqualTo(clientId.toString());
+        assertThat(jdbc.queryForList("select contents_json from deleted_records order by id", String.class))
+                .satisfiesExactly(
+                        contents -> assertThat(contents).contains("UPPER_B", "22.5"),
+                        contents -> assertThat(contents).contains(DAY.toString(), "72.6"));
+
+        // Again under the same ID, and as another change from a phone that did not know.
+        sync(workout, metric);
+        assertThat(sync(deleteWorkout(null, clientId, body), deleteMetric(metricBody("72.6"), Instant.now()))
+                        .path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+        assertThat(jdbc.queryForObject("select count(*) from deleted_records", Long.class))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void anEditNeverBringsBackAWorkoutDeletedOnTheServer() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var body = workoutBody("COMPLETED", "22.5", 10);
+        sync(workout(null, clientId, body, null, Instant.now()));
+        Long fromPhone = workoutRepository.findAll().getFirst().getId();
+        Long fromWebsite = workouts.create(workoutRequest(WorkoutStatus.COMPLETED, "22.5", 10))
+                .id();
+        assertThat(delete("/api/workouts/" + fromPhone, body)).isEqualTo(204);
+        assertThat(delete("/api/workouts/" + fromWebsite, body)).isEqualTo(204);
+
+        var edit = workoutBody("COMPLETED", "25", 10);
+        JsonNode reply = sync(
+                workout(null, clientId, edit, body, Instant.now()),
+                workout(fromWebsite, null, edit, body, Instant.now()));
+        assertThat(reply.path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("DELETED"));
+        assertThat(reply.path("workouts")).isEmpty();
+
+        // "Restore it with my edit" is a new record.
+        assertThat(sync(workout(null, UUID.randomUUID(), edit, null, Instant.now()))
+                        .path("workouts"))
+                .hasSize(1);
+    }
+
+    @Test
+    void aWeighInFromBeforeTheDeletionNeedsADecisionAndALaterOneIsNew() throws Exception {
+        Instant before = Instant.now();
+        Long id = metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.6"), new BigDecimal("80"), null))
+                .id();
+        assertThat(delete("/api/body-metrics/" + id, metricBody("72.6"))).isEqualTo(409);
+        assertThat(delete("/api/body-metrics/" + id, Map.of("date", DAY.toString(), "weightKg", 72.6, "waistCm", 80)))
+                .isEqualTo(204);
+
+        assertThat(status(sync(op("SAVE_BODY_METRIC", metricBody("72"), null, before))))
+                .isEqualTo("DELETED");
+        assertThat(status(sync(op("SAVE_BODY_METRIC", metricBody("72"), metricBody("72.6"), Instant.now()))))
+                .isEqualTo("DELETED");
+        assertThat(metricRepository.count()).isZero();
+
+        assertThat(status(sync(op("SAVE_BODY_METRIC", metricBody("71"), null, Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(metrics.getAll()).singleElement().satisfies(metric -> {
+            assertThat(metric.weightKg()).isEqualByComparingTo("71");
+            assertThat(metric.waistCm()).isNull();
+        });
+    }
+
+    @Test
+    void aDeletionWaitsWhenTheServerHasAnEditItDidNotKnow() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var seen = workoutBody("COMPLETED", "22.5", 10);
+        sync(workout(null, clientId, seen, null, Instant.now()));
+        var edited = workoutBody("COMPLETED", "25", 10);
+        sync(workout(null, clientId, edited, seen, Instant.now()));
+        metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.6"), new BigDecimal("80"), null));
+
+        // Even when the deletion is the newer of the two.
+        var deletion = deleteWorkout(null, clientId, seen);
+        JsonNode reply = sync(deletion, deleteMetric(metricBody("72"), Instant.now()));
+        assertThat(reply.path("results").get(0).path("status").asString()).isEqualTo("SUPERSEDED");
+        assertThat(reply.path("results").get(0).path("fields").toString()).isEqualTo("[\"exercises\"]");
+        assertThat(reply.path("results").get(1).path("status").asString()).isEqualTo("SUPERSEDED");
+        assertThat(reply.path("results").get(1).path("fields").toString()).isEqualTo("[\"weightKg\",\"waistCm\"]");
+        assertThat(reply.path("workouts")).hasSize(1);
+        assertThat(reply.path("bodyMetrics")).hasSize(1);
+        assertThat(reply.path("deletedWorkouts")).isEmpty();
+        assertThat(status(sync(deletion))).isEqualTo("SUPERSEDED");
+
+        // "Delete it anyway" carries the version it now knows.
+        assertThat(sync(deleteWorkout(null, clientId, edited)).path("workouts")).isEmpty();
+    }
+
+    private static Map<String, Object> deleteWorkout(Long id, UUID clientId, Map<String, Object> seen) {
+        var op = workout(id, clientId, Map.of(), seen, Instant.now());
+        op.put("type", "DELETE_WORKOUT");
+        return op;
+    }
+
+    private static Map<String, Object> deleteMetric(Map<String, Object> seen, Instant at) {
+        var op = op("DELETE_BODY_METRIC", Map.of(), seen, at);
+        op.put("date", DAY.toString());
+        return op;
+    }
+
+    private static Map<String, Object> metricBody(String weight) {
+        return Map.of("date", DAY.toString(), "weightKg", new BigDecimal(weight));
+    }
+
+    private int delete(String path, Object seen) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .method("DELETE", BodyPublishers.ofString(mapper.writeValueAsString(seen)));
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request.build(), BodyHandlers.discarding()).statusCode();
+        }
+    }
+
     static final UUID UPPER_A = UUID.fromString("00000000-0000-4000-8000-000000000001");
     static final UUID LOWER_A = UUID.fromString("00000000-0000-4000-8000-000000000002");
 
@@ -558,7 +794,7 @@ abstract class SyncScenarios {
     private static WorkoutRequest workoutRequest(WorkoutStatus status, String weight, int reps) {
         var set = new ExerciseSetRequest(1, new BigDecimal(weight), reps, null, false);
         return new WorkoutRequest(
-                DAY, "UPPER_B", status, null, List.of(new WorkoutExerciseRequest("Press", 1, List.of(set))));
+                DAY, "UPPER_B", status, null, List.of(new WorkoutExerciseRequest("Press", 1, List.of(set))), null);
     }
 
     private static DailyLogRequest logRequest(Integer sleep, Integer steps, Integer calories) {

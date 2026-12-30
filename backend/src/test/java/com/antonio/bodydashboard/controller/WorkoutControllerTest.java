@@ -17,7 +17,9 @@ import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -118,6 +122,19 @@ class WorkoutControllerTest {
                 .andExpect(jsonPath("$.exercises[0].sets[0].warmup").value(true))
                 .andExpect(jsonPath("$.exercises[0].sets[1].setNumber").value(2))
                 .andExpect(jsonPath("$.exercises[0].sets[1].warmup").value(false));
+    }
+
+    @Test
+    void rejectsADurationOutsideOneDay() throws Exception {
+        for (int minutes : List.of(0, 1441)) {
+            var request =
+                    new WorkoutRequest(LocalDate.of(2026, 8, 26), "PULL", WorkoutStatus.COMPLETED, null, null, minutes);
+            mockMvc.perform(post("/api/workouts")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(workoutRepository.count()).isZero();
     }
 
     @Test
@@ -400,7 +417,8 @@ class WorkoutControllerTest {
                 "UPPER",
                 WorkoutStatus.PLANNED,
                 "Bench press focus",
-                List.of(exerciseRequest("Bench Press", 1, List.of(setRequest(1, "60.00", 8, 1, false)))));
+                List.of(exerciseRequest("Bench Press", 1, List.of(setRequest(1, "60.00", 8, 1, false)))),
+                55);
         Long workoutId = createWorkout(request);
 
         mockMvc.perform(patch("/api/workouts/{id}/status", workoutId)
@@ -412,6 +430,7 @@ class WorkoutControllerTest {
                 .andExpect(jsonPath("$.workoutType").value("UPPER"))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.notes").value("Bench press focus"))
+                .andExpect(jsonPath("$.durationMinutes").value(55))
                 .andExpect(jsonPath("$.exercises", hasSize(1)))
                 .andExpect(jsonPath("$.exercises[0].exerciseName").value("Bench Press"))
                 .andExpect(jsonPath("$.exercises[0].orderIndex").value(1))
@@ -440,7 +459,8 @@ class WorkoutControllerTest {
                 "Updated notes",
                 List.of(
                         exerciseRequest("Incline Press", 1, List.of(setRequest(1, "50.00", 10, 2, true))),
-                        exerciseRequest("Dumbbell Fly", 2, List.of(setRequest(1, "15.00", 12, 3, false)))));
+                        exerciseRequest("Dumbbell Fly", 2, List.of(setRequest(1, "15.00", 12, 3, false)))),
+                null);
 
         mockMvc.perform(put("/api/workouts/{id}", workoutId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -472,6 +492,59 @@ class WorkoutControllerTest {
                         .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot update a workout that is already completed"));
+    }
+
+    @Test
+    void correctsACompletedWorkoutAndKeepsItCompleted() throws Exception {
+        LocalDate date = LocalDate.of(2026, 8, 30);
+        WorkoutRequest opened = new WorkoutRequest(
+                date, "UPPER", WorkoutStatus.COMPLETED, "Old", List.of(exerciseRequest("Press", 1, List.of())), 60);
+        Long workoutId = createWorkout(new WorkoutRequest(
+                date, "UPPER", WorkoutStatus.COMPLETED, "Changed elsewhere", opened.exercises(), 60));
+        WorkoutRequest values = new WorkoutRequest(
+                date, "UPPER", WorkoutStatus.PLANNED, "Old", List.of(exerciseRequest("Row", 1, List.of())), 60);
+
+        correct(workoutId, values, opened)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.notes").value("Changed elsewhere"))
+                .andExpect(jsonPath("$.durationMinutes").value(60))
+                .andExpect(jsonPath("$.exercises", hasSize(1)))
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Row"));
+        correct(workoutId + 1, values, opened).andExpect(status().isNotFound());
+        correct(workoutId, values, null).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions correct(Long id, WorkoutRequest values, WorkoutRequest base) throws Exception {
+        Map<String, Object> body = new HashMap<>(Map.of("values", values));
+        body.put("base", base);
+        return mockMvc.perform(patch("/api/workouts/{id}/correction", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    @Test
+    void deletesAFinishedWorkoutWithItsSetsAndDoesNoHarmTwice() throws Exception {
+        WorkoutRequest seen = workoutRequest(
+                LocalDate.of(2026, 8, 26),
+                "PULL",
+                WorkoutStatus.COMPLETED,
+                List.of(exerciseRequest("Lat Pulldown", 1, List.of(setRequest(1, "50.00", 12, 2, false)))));
+        Long id = createWorkout(seen);
+        delete(id, workoutRequest(seen.date(), "PULL", WorkoutStatus.COMPLETED, List.of()))
+                .andExpect(status().isConflict());
+        assertThat(workoutRepository.count()).isEqualTo(1);
+
+        delete(id, seen).andExpect(status().isNoContent());
+        assertThat(workoutRepository.count()).isZero();
+        delete(id, seen).andExpect(status().isNoContent());
+        delete(id + 1, seen).andExpect(status().isNotFound());
+    }
+
+    private ResultActions delete(Long id, WorkoutRequest seen) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.delete("/api/workouts/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(seen)));
     }
 
     @Test
@@ -556,7 +629,7 @@ class WorkoutControllerTest {
 
     private WorkoutRequest workoutRequest(
             LocalDate date, String workoutType, WorkoutStatus status, List<WorkoutExerciseRequest> exercises) {
-        return new WorkoutRequest(date, workoutType, status, null, exercises);
+        return new WorkoutRequest(date, workoutType, status, null, exercises, null);
     }
 
     private WorkoutExerciseRequest exerciseRequest(

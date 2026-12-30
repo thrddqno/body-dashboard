@@ -3,7 +3,7 @@ import { Check, Copy, Plug, RefreshCw } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { toast } from 'sonner'
 import { Button, Badge } from '../components/ui'
-import { Empty, ErrorState, Loading, Panel } from '../components/shared'
+import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { checkMcpConnection, mcpEndpoint } from '../features/mcp/client'
 import { assistants, assistantSetup } from '../features/mcp/assistantSetup'
 import { timestamp } from '../utils/format'
@@ -49,16 +49,17 @@ export function McpPage() {
 
   return (
     <>
-      <div className="settings-section-heading">
-        <div>
-          <h2>MCP connections</h2>
-          <p className="muted">Connect an AI assistant to read and update your training records.</p>
-        </div>
-        <Button variant="primary" onClick={() => void connection.refetch()} disabled={connection.isFetching}>
-          <RefreshCw size={16} aria-hidden="true" />
-          {connection.isFetching ? 'Checking…' : 'Check connection'}
-        </Button>
-      </div>
+      <PageHeader
+        back="/you"
+        title="Assistants"
+        description="Connect an AI assistant to read and update your training records."
+        action={
+          <Button variant="primary" onClick={() => void connection.refetch()} disabled={connection.isFetching}>
+            <RefreshCw size={16} aria-hidden="true" />
+            <span className="action-label">{connection.isFetching ? 'Checking…' : 'Check connection'}</span>
+          </Button>
+        }
+      />
       <div className="mcp-grid">
         <div className="page-stack">
           <Panel

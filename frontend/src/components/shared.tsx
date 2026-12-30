@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowRight, CircleAlert, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import type { WorkoutStatus } from '../api/contracts'
+import type { Tab } from '../app/navigation'
 import { statusOptions } from '../features/workouts/status'
 import { Badge, Button } from './ui'
 
@@ -30,24 +31,36 @@ export function PageHeader({
   context,
   title,
   description,
+  tabs,
   action,
 }: {
-  /** The parent screen. Phones show a back button to it. */
+  /** The parent screen, for a back button. */
   back?: string
-  context: string
+  context?: string
   title: string
   description?: ReactNode
+  /** The section's equal views, under its title. */
+  tabs?: readonly Tab[]
   action?: ReactNode
 }) {
   return (
     <header className="page-header">
       {back && <BackButton to={back} />}
       <div className="page-heading">
-        <p className="eyebrow">{context}</p>
+        {context && <p className="eyebrow">{context}</p>}
         <h1>{title}</h1>
         {description && <div className="page-description">{description}</div>}
       </div>
       {action && <div className="page-action">{action}</div>}
+      {tabs && (
+        <nav className="section-tabs" aria-label={`${title} views`}>
+          {tabs.map(({ to, label }) => (
+            <NavLink key={to} to={to} end>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
     </header>
   )
 }

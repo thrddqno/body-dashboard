@@ -16,5 +16,6 @@ public record WeeklyAnalyticsResponse(
     public record Recovery(
             BigDecimal averageSleepHours, Integer averageSteps, long sleepDaysLogged, long stepsDaysLogged) {}
 
-    public record Training(long completedWorkouts, long missedWorkouts, BigDecimal adherencePercentage) {}
+    public record Training(
+            long completedWorkouts, long missedWorkouts, BigDecimal adherencePercentage, long extraWorkouts) {}
 }

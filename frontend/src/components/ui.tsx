@@ -181,9 +181,16 @@ export function Table({ label, children, className = '' }: { label: string; chil
   )
 }
 
-export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+export function Disclosure({
+  label,
+  children,
+  ...props
+}: { label: string; children: ReactNode } & Pick<
+  ComponentProps<typeof Collapsible.Root>,
+  'open' | 'defaultOpen' | 'onOpenChange'
+>) {
   return (
-    <Collapsible.Root className="disclosure">
+    <Collapsible.Root className="disclosure" {...props}>
       <Collapsible.Trigger className="disclosure-trigger">
         {label}
         <ChevronDown size={16} />

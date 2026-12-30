@@ -12,6 +12,7 @@ import type {
   TrainingDays,
   TrainingPlan,
   Weekday,
+  WeeklyAnalytics,
   Workout,
   WorkoutInput,
   WorkoutStatus,
@@ -45,7 +46,7 @@ export function weekOf(date: string) {
   return { start, end: shiftDate(start, 6) }
 }
 
-/** DashboardService.scheduledStatus */
+/** WorkoutWeek.status */
 function dayStatus(date: string, today: string, scheduled: string | null, records: Workout[]): DashboardDay['status'] {
   const has = (status: WorkoutStatus) => records.some((item) => !isRest(item.workoutType) && item.status === status)
   if (has('COMPLETED')) return 'DONE'
@@ -91,13 +92,43 @@ export function days(records: Records, start: string, end: string, today: string
   return result
 }
 
+/** WorkoutWeek.count. A made-up day is in both `done` and `missed`. */
+function weekCounts(records: Records, week: DashboardDay[]) {
+  const open: string[] = []
+  let [onTheirDay, missed, madeUp, extra] = [0, 0, 0, 0]
+  for (const day of week) {
+    if (day.status === 'MISSED') {
+      missed++
+      open.push(nameKey(day.workoutType ?? ''))
+    }
+    const finished = records.workouts
+      .filter((item) => item.date === day.date && item.status === 'COMPLETED' && !isRest(item.workoutType))
+      .map((item) => nameKey(item.workoutType))
+    if (finished.length && day.plannedWorkoutType != null && !isRest(day.plannedWorkoutType)) {
+      onTheirDay++
+      finished.splice(Math.max(0, finished.indexOf(nameKey(day.plannedWorkoutType))), 1)
+    }
+    for (const routine of finished) {
+      const missedDay = open.indexOf(routine)
+      if (missedDay < 0) extra++
+      else {
+        open.splice(missedDay, 1)
+        madeUp++
+      }
+    }
+  }
+  const due = onTheirDay + missed
+  const done = onTheirDay + madeUp
+  // Rounded in two steps, as on the server.
+  const percentDone = due ? Math.round(Math.round((done * 10_000) / due) / 10) / 10 : null
+  return { done, missed, extra, percentDone }
+}
+
 /** DashboardService.getDashboard */
 export function dashboard(records: Records, goal: Dashboard['body']['goal'], today: string): Dashboard {
   const { start, end } = weekOf(today)
-  const thisWeek = records.workouts.filter(
-    (item) => item.date >= start && item.date <= end && !isRest(item.workoutType),
-  )
-  const count = (status: WorkoutStatus) => thisWeek.filter((item) => item.status === status).length
+  const week = days(records, start, end, today)
+  const { done, missed } = weekCounts(records, week)
   const recentMetrics = [...records.bodyMetrics].sort(byDate).reverse().slice(0, 30)
   const current = recentMetrics[0]?.weightKg ?? null
   const latest = [...records.workouts].sort(byDate).at(-1)
@@ -112,12 +143,88 @@ export function dashboard(records: Records, goal: Dashboard['body']['goal'], tod
     },
     training: {
       latestWorkout: latest ? summary(latest) : null,
-      completedThisWeek: count('COMPLETED'),
-      missedThisWeek: count('MISSED'),
+      completedThisWeek: done,
+      missedThisWeek: missed,
     },
-    week: days(records, start, end, today),
+    week,
   }
 }
+
+/** WeeklyAnalyticsService.getCurrentWeekSummary, except the verdict. Rounded in two steps, as on the server. */
+export function weekly(records: Records, today: string): Omit<WeeklyAnalytics, 'decision'> {
+  const period = weekOf(today)
+  const inWeek = <T extends { date: string }>(items: T[]) =>
+    items.filter((item) => item.date >= period.start && item.date <= period.end)
+  const logs = inWeek(records.dailyLogs)
+  const recorded = (values: (number | null | undefined)[]) => values.filter((value) => value != null)
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+  const sleep = recorded(logs.map((log) => log.sleepMinutes))
+  const steps = recorded(logs.map((log) => log.steps))
+  const weights = inWeek(records.bodyMetrics)
+    .sort(byDate)
+    .map((metric) => metric.weightKg)
+  const { done, missed, extra, percentDone } = weekCounts(records, days(records, period.start, period.end, today))
+  return {
+    period,
+    body: {
+      latestWeightKg: weights.at(-1) ?? null,
+      weightChangeKg: weights.length < 2 ? null : Math.round((weights.at(-1)! - weights[0]!) * 100) / 100,
+    },
+    recovery: {
+      averageSleepHours: sleep.length ? Math.round(Math.round(average(sleep) * 100) / 600) / 10 : null,
+      averageSteps: steps.length ? Math.round(average(steps)) : null,
+      sleepDaysLogged: sleep.length,
+      stepsDaysLogged: steps.length,
+    },
+    training: {
+      completedWorkouts: done,
+      missedWorkouts: missed,
+      adherencePercentage: percentDone,
+      extraWorkouts: extra,
+    },
+  }
+}
+
+/** One day read from Health Connect. */
+export type HealthDay = { date: string; steps?: number; sleepMinutes?: number }
+const healthLimits = { sleepMinutes: 1440, steps: 200_000 }
+
+/** SyncService.importHealth: fills what nobody typed. */
+export function fillHealth(logs: DailyLog[], health: HealthDay[]): DailyLog[] {
+  const result = [...logs]
+  for (const day of health) {
+    const index = result.findIndex((log) => log.date === day.date)
+    const log = result[index]
+    const fields = (['sleepMinutes', 'steps'] as const).filter((field) => {
+      const value = day[field]
+      const free = log?.[field] == null || log.importedFields?.includes(field)
+      return value != null && value > 0 && value <= healthLimits[field] && free && value !== log?.[field]
+    })
+    if (!fields.length) continue
+    const filled = {
+      ...(log ?? blankLog(day.date)),
+      ...Object.fromEntries(fields.map((field) => [field, day[field]])),
+      importedFields: [...new Set([...(log?.importedFields ?? []), ...fields])],
+    }
+    if (log) result[index] = filled
+    else result.push(filled)
+  }
+  return result
+}
+
+const blankLog = (date: string): DailyLog => ({
+  id: 0,
+  date,
+  sleepMinutes: null,
+  steps: null,
+  energy: null,
+  painNotes: null,
+  recoveryNotes: null,
+  estimatedCalories: null,
+  estimatedProteinGrams: null,
+  createdAt: `${date}T00:00:00`,
+  updatedAt: `${date}T00:00:00`,
+})
 
 /** WorkoutService.findLastExercise */
 export function lastExercise(
@@ -172,6 +279,26 @@ export function newRecords(workouts: Workout[], workout: Workout): SetRecord[] {
     const before = heaviestSet(earlier, name)
     return best && before && beats(best, before) ? [best] : []
   })
+}
+
+/** WorkoutService.toResponses: what each workout came to. Counts the same records as `newRecords`, in one pass. */
+export function withTotals(workouts: Workout[]): Workout[] {
+  const best = new Map<string, SetRecord>()
+  const counts = new Map<Workout['id'], number>()
+  for (const workout of training(workouts).sort(byDate))
+    for (const name of new Set(workout.exercises.map((exercise) => exercise.exerciseName))) {
+      const set = heaviestSet([workout], name)
+      const before = best.get(name)
+      if (!set || (before && !beats(set, before))) continue
+      best.set(name, set)
+      if (before) counts.set(workout.id, (counts.get(workout.id) ?? 0) + 1)
+    }
+  return workouts.map((workout) => ({
+    ...workout,
+    sets: workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0),
+    volumeKg: workoutVolume(workout),
+    newRecords: counts.get(workout.id) ?? 0,
+  }))
 }
 
 /** Which completed workout of its week this is, counting from 1. */

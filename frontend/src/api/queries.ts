@@ -18,6 +18,7 @@ export const makeQueryClient = () =>
 
 export const queryKeys = {
   dashboard: ['dashboard'] as const,
+  days: ['days'] as const,
   weekly: ['weekly'] as const,
   workouts: ['workouts'] as const,
   measurements: ['measurements'] as const,
@@ -42,6 +43,11 @@ export const queryKeys = {
 
 export const queries = {
   dashboard: () => queryOptions({ queryKey: queryKeys.dashboard, queryFn: ({ signal }) => api.dashboard(signal) }),
+  days: (range: DateRange) =>
+    queryOptions({
+      queryKey: [...queryKeys.days, range] as const,
+      queryFn: ({ signal }) => api.days(range, signal),
+    }),
   weekly: () => queryOptions({ queryKey: queryKeys.weekly, queryFn: ({ signal }) => api.weekly(signal) }),
   plan: (date: string, type?: string) =>
     queryOptions({
@@ -100,12 +106,12 @@ export const queries = {
 
 /** Refresh everything that shows a routine or the week. */
 export function invalidatePlans(cache: QueryClient) {
-  for (const queryKey of [queryKeys.routines, queryKeys.schedule, ['plan'], queryKeys.dashboard])
+  for (const queryKey of [queryKeys.routines, queryKeys.schedule, ['plan'], queryKeys.dashboard, queryKeys.days])
     void cache.invalidateQueries({ queryKey })
 }
 
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */
 export function invalidateRecordViews(cache: QueryClient, records: readonly unknown[]) {
-  for (const queryKey of [records, queryKeys.dashboard, queryKeys.weekly, queryKeys.analysis])
+  for (const queryKey of [records, queryKeys.dashboard, queryKeys.days, queryKeys.weekly, queryKeys.analysis])
     void cache.invalidateQueries({ queryKey })
 }

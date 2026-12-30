@@ -5,11 +5,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+/** See {@link WorkoutWeek.Counts} for what each count holds. */
 public record WorkoutAnalyticsSummary(
         LocalDate weekStart,
         LocalDate weekEnd,
         long completedWorkoutsThisWeek,
         long missedWorkoutsThisWeek,
+        long madeUpWorkoutsThisWeek,
+        long extraWorkoutsThisWeek,
         Optional<BigDecimal> adherencePercentage,
         List<WorkoutVolume> workoutVolumes,
         List<ExercisePersonalRecords> personalRecords) {

@@ -44,7 +44,7 @@ class RecordMcpToolsTest {
     private final LocalDate date = LocalDate.of(2020, 1, 2);
 
     private WorkoutRequest workout(WorkoutStatus status, List<WorkoutExerciseRequest> exercises) {
-        return new WorkoutRequest(date, "Upper", status, "Test", exercises);
+        return new WorkoutRequest(date, "Upper", status, "Test", exercises, null);
     }
 
     @Test
@@ -65,7 +65,8 @@ class RecordMcpToolsTest {
 
     @Test
     void supportsRestDayAndRejectsMissingId() {
-        var rest = tools.createWorkout(new WorkoutRequest(date, "Rest", WorkoutStatus.COMPLETED, null, List.of()));
+        var rest =
+                tools.createWorkout(new WorkoutRequest(date, "Rest", WorkoutStatus.COMPLETED, null, List.of(), null));
         assertThat(rest.exercises()).isEmpty();
         assertThatThrownBy(() ->
                         tools.updateWorkoutStatus(Long.MAX_VALUE, new WorkoutStatusUpdateRequest(WorkoutStatus.MISSED)))
@@ -75,14 +76,36 @@ class RecordMcpToolsTest {
     }
 
     @Test
-    void replacesDailyRecordAndPreservesNullVersusZero() {
-        tools.saveDailyLog(date.toString(), new DailyLogRequest(420, 5000, null, null, "Recovered", 2000, 120));
-        tools.saveDailyLog(date.toString(), new DailyLogRequest(null, 0, null, null, null, null, null));
-        var logs = tools.getDailyLogs(date.toString(), date.toString());
-        assertThat(logs).hasSize(1);
-        assertThat(logs.getFirst().sleepMinutes()).isNull();
-        assertThat(logs.getFirst().steps()).isZero();
-        assertThat(logs.getFirst().recoveryNotes()).isNull();
+    void keepsDailyFieldsItWasNotGivenAndEmptiesOnlyNamedOnes() {
+        String day = date.plusDays(10).toString();
+        tools.saveDailyLog(day, new DailyLogRequest(420, 5000, null, null, "Recovered", 2000, 120), null);
+
+        var kept = tools.saveDailyLog(day, new DailyLogRequest(null, 0, null, null, " ", null, null), null);
+        assertThat(kept.sleepMinutes()).isEqualTo(420);
+        assertThat(kept.steps()).isZero();
+        assertThat(kept.recoveryNotes()).isEqualTo("Recovered");
+        assertThat(kept.estimatedCalories()).isEqualTo(2000);
+
+        var cleared = tools.saveDailyLog(
+                day,
+                new DailyLogRequest(null, null, null, null, null, 1900, null),
+                List.of("sleepMinutes", "recoveryNotes"));
+        assertThat(cleared.sleepMinutes()).isNull();
+        assertThat(cleared.recoveryNotes()).isNull();
+        assertThat(cleared.steps()).isZero();
+        assertThat(cleared.estimatedCalories()).isEqualTo(1900);
+        assertThat(cleared.estimatedProteinGrams()).isEqualTo(120);
+    }
+
+    @Test
+    void refusesUnclearDailyFieldsWithoutWriting() {
+        String day = date.plusDays(11).toString();
+        var steps = new DailyLogRequest(null, 5000, null, null, null, null, null);
+        assertThatThrownBy(() -> tools.saveDailyLog(day, steps, List.of("steps")))
+                .hasMessageContaining("both set and cleared");
+        assertThatThrownBy(() -> tools.saveDailyLog(day, steps, List.of("sleep")))
+                .hasMessageContaining("Unknown field in 'clear': sleep");
+        assertThat(tools.getDailyLogs(day, day)).isEmpty();
     }
 
     @Test
@@ -101,7 +124,7 @@ class RecordMcpToolsTest {
                         WorkoutStatus.PLANNED, List.of(new WorkoutExerciseRequest("Press", 1, List.of(invalidSet))))))
                 .hasMessageContaining("reps");
         assertThatThrownBy(() -> tools.saveDailyLog(
-                        date.toString(), new DailyLogRequest(-1, null, null, null, null, null, null)))
+                        date.toString(), new DailyLogRequest(-1, null, null, null, null, null, null), null))
                 .hasMessageContaining("sleepMinutes");
         assertThatThrownBy(() -> tools.getDailyLogs("bad", date.toString())).hasMessageContaining("YYYY-MM-DD");
         assertThatThrownBy(() ->
@@ -147,6 +170,15 @@ class RecordMcpToolsTest {
             assertThat(call(client, session, """
                 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"save_daily_log","arguments":{"date":"2040-01-01","request":{"steps":-1}}}}
                 """)).contains("isError", "steps");
+            call(client, session, """
+                {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"save_daily_log","arguments":{"date":"2040-01-02","request":{"steps":5000,"sleepMinutes":400}}}}
+                """);
+            assertThat(call(client, session, """
+                {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"save_daily_log","arguments":{"date":"2040-01-02","request":{},"clear":["sleepMinutes"]}}}
+                """))
+                    .contains("5000")
+                    .doesNotContain("400,")
+                    .doesNotContain("\"isError\":true");
         } finally {
             client.send(
                     HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))

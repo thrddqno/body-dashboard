@@ -42,13 +42,13 @@ function setup() {
   cache.setQueryData(queries.analysis().queryKey, null)
   render(
     <QueryClientProvider client={cache}>
-      <MemoryRouter initialEntries={['/analysis']}>
+      <MemoryRouter initialEntries={['/progress/analysis']}>
         <nav>
-          <Link to="/analysis">Analysis</Link>
+          <Link to="/progress/analysis">Analysis</Link>
           <Link to="/elsewhere">Elsewhere</Link>
         </nav>
         <Routes>
-          <Route path="/analysis" element={<AnalysisPage />} />
+          <Route path="/progress/analysis" element={<AnalysisPage />} />
           <Route path="/elsewhere" element={<p>Another page</p>} />
         </Routes>
         <Toaster />

@@ -85,17 +85,28 @@ Do not independently redesign existing components.
 Build the APK with `./gradlew assembleDebug` in `frontend/android/`.
 
 While the app is closed, `SyncWorker` syncs and `Reminders` notifies. They share `Background.java` with the app and
-must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync; which of them to
-keep is decided only by `SyncService`. A change that may have been sent must not be edited in place; see `takeBack`.
+must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync, and the app
+also keeps them (`Store.setHealth`) to show them before the server has them. `SyncService` and `fillHealth` share the rule
+for which to keep: only what nobody typed. Readings never become changes in the outbox. A change that may have been sent must not be edited in place; see `takeBack`.
+
+Deleting a workout or weigh-in is its own change (`DELETE_…` in the outbox). It carries the version that was on screen, and
+is refused or waits for a decision when the record has changed since. `DeletedRecords` remembers each one, so an old copy
+never brings a record back; section 9 of `docs/ux-plan.md` has the rules. A photo is removed only for a workout the server
+lists as deleted, never for one that is merely missing.
 
 Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
 location or other metadata is kept.
 
-`local/live.ts` drives the workout card (`LiveWorkoutPlugin`) and the bar above the bottom nav bar. Only the logging
+Both apps log workouts in `features/workout-logger/`. The workout in progress is one draft (`draftStorage.ts`): in the
+phone's database, or in the browser's storage on the website. `liveWorkout.ts` says what the bar at the bottom of the
+screen shows, and in the app `local/live.ts` sends the same to the workout card (`LiveWorkoutPlugin`). Only the logging
 screen may show over the lock screen: `overLock` is on while it is open and must go off with it.
 
 `Widgets.java` draws the home screen widgets from the days `Background` keeps. Those days say what was logged, never the
 numbers, because anyone who sees the phone can read a widget.
+
+A check-in is done once sleep and energy are recorded. `checkedIn` in `features/today/model.ts` and `Background.java`
+both decide this, so change them together.
 
 #### Exercise List
 
@@ -296,13 +307,18 @@ Prefer predictable endpoints such as:
 ```text
 GET  /api/body-metrics
 POST /api/body-metrics
+PATCH /api/body-metrics/{id}
+DELETE /api/body-metrics/{id}
 
 GET  /api/workouts
 GET  /api/workouts/{id}
 POST /api/workouts
+PATCH /api/workouts/{id}/correction
+DELETE /api/workouts/{id}
 
 GET /api/daily-logs/{date}
 PUT /api/daily-logs/{date}
+PATCH /api/daily-logs/{date}
 
 GET /api/dashboard
 ```
@@ -357,8 +373,10 @@ Analytics logic should be testable without an AI provider.
 ### Phone app exception
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
-status, completed and missed counts, latest weight and distance to target, the last time an exercise was done,
-which routine applies to a date, a workout's volume, each exercise's heaviest set, and sets and volume per training day.
+status, workouts done, missed and extra (`WorkoutWeek`), latest weight and distance to target, the last time an exercise was done,
+which routine applies to a date, a workout's sets, volume and new records, each exercise's heaviest set, sets and
+volume per training day,
+this week's averages (not the readiness verdict), and which health readings to keep.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 

@@ -69,6 +69,7 @@ class AnalysisContextBuilderTest {
                 12);
         saveWorkout(LocalDate.of(2026, 8, 28), "PUSH", WorkoutStatus.MISSED, null, "Bench Press", "0.00", 10);
 
+        // The schedule the database starts with has Monday, Tuesday, Saturday and Sunday. Today is Sunday.
         AnalysisContext context = analysisContextBuilder.buildCurrentDashboardContext();
 
         assertThat(context.generatedAt()).isEqualTo(Instant.parse("2026-08-30T12:00:00Z"));
@@ -79,9 +80,10 @@ class AnalysisContextBuilderTest {
         assertThat(context.body().thirtyDayWeightChangeKg()).isEqualByComparingTo("-3.50");
         assertThat(context.recovery().averageSleepHours()).isEqualByComparingTo("7.5");
         assertThat(context.recovery().averageSteps()).isEqualTo(8000);
-        assertThat(context.training().completedWorkoutsThisWeek()).isEqualTo(1);
-        assertThat(context.training().missedWorkoutsThisWeek()).isEqualTo(1);
-        assertThat(context.training().adherencePercentage()).isEqualByComparingTo("50.00");
+        assertThat(context.training().completedWorkoutsThisWeek()).isZero();
+        assertThat(context.training().missedWorkoutsThisWeek()).isEqualTo(4);
+        assertThat(context.training().extraWorkoutsThisWeek()).isEqualTo(1);
+        assertThat(context.training().adherencePercentage()).isEqualByComparingTo("0");
         assertThat(context.training().workoutVolumes()).singleElement().satisfies(volume -> {
             assertThat(volume.workoutType()).isEqualTo("PULL");
             assertThat(volume.totalVolume()).isEqualByComparingTo("600.00");
@@ -107,13 +109,12 @@ class AnalysisContextBuilderTest {
 
         assertThat(context.body().latestWeightKg()).isNull();
         assertThat(context.recovery().averageSleepHours()).isNull();
-        assertThat(context.training().adherencePercentage()).isNull();
         assertThat(context.dataGaps())
                 .extracting(DataGap::code)
                 .contains(
                         DataGap.Code.NO_BODY_WEIGHT,
                         DataGap.Code.AVERAGE_SLEEP_UNAVAILABLE,
-                        DataGap.Code.ADHERENCE_UNAVAILABLE);
+                        DataGap.Code.NO_RECENT_WORKOUTS);
         assertThat(context.dataGaps()).extracting(DataGap::message).contains("No body weight metrics are available.");
     }
 

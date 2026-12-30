@@ -1,10 +1,11 @@
-import { Activity, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { Activity, Moon, Sun } from 'lucide-react'
 import { Tooltip } from 'radix-ui'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { isApp } from '../api/client'
-import { destinations } from '../app/navigation'
+import { inSection, sections } from '../app/navigation'
 import { PhoneNav } from '../features/phone/PhoneNav'
+import { LiveWorkoutBar } from '../features/workout-logger/LiveWorkoutBar'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { Notifications } from './Notifications'
 import { QuickActions } from './QuickActions'
@@ -12,7 +13,6 @@ import { Button, Hint } from './ui'
 
 /** In the phone app, asks to pair before showing any screen. */
 const PhoneGate = isApp ? lazy(() => import('../local/Pairing').then((x) => ({ default: x.PhoneGate }))) : null
-const LiveWorkoutBar = isApp ? lazy(() => import('../local/LiveWorkoutBar')) : null
 
 type Theme = 'light' | 'dark'
 export type ThemePreference = Theme | 'system'
@@ -32,12 +32,10 @@ export function AppShell() {
   const [preference, setSaved] = useState(readTheme)
   const systemDark = useMedia('(prefers-color-scheme: dark)')
   const theme = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('body-dashboard-sidebar') === 'collapsed')
   const { pathname, search } = useLocation()
   const query = new URLSearchParams(search)
   // Logging a workout and sharing it use the whole phone screen.
-  const logging =
-    (pathname === '/workouts' && query.has('log')) || ['done', 'camera', 'share'].some((step) => query.has(step))
+  const logging = pathname.startsWith('/workout/') || ['done', 'camera', 'share'].some((step) => query.has(step))
   const lastPath = useRef(pathname)
   const main = useRef<HTMLElement>(null)
 
@@ -60,30 +58,12 @@ export function AppShell() {
     setSaved(next)
   }
 
-  function toggleSidebar() {
-    localStorage.setItem('body-dashboard-sidebar', collapsed ? 'expanded' : 'collapsed')
-    setCollapsed(!collapsed)
-  }
-
   const context: ShellContext = { theme, preference, setPreference }
   const ThemeIcon = theme === 'dark' ? Sun : Moon
-  const SidebarIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const switchLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-  const themeButton = (
-    <Button
-      variant="ghost"
-      className="theme-button"
-      onClick={() => setPreference(theme === 'dark' ? 'light' : 'dark')}
-      aria-label={switchLabel}
-    >
-      <ThemeIcon size={18} aria-hidden="true" />
-      <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
-    </Button>
-  )
-
   return (
     <Tooltip.Provider delayDuration={350}>
-      <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''} ${logging ? 'logging' : ''}`}>
+      <div className={`app-shell ${logging ? 'logging' : ''}`}>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
@@ -100,35 +80,26 @@ export function AppShell() {
         </header>
         <aside className="sidebar" aria-label="Workspace">
           <nav aria-label="Main navigation">
-            {destinations.map(({ to, label, icon: Icon }) => {
-              const link = (
-                <NavLink to={to} end={to === '/'} aria-label={label}>
+            {sections.map((section) => {
+              const { to, label, icon: Icon } = section
+              return (
+                <Link key={to} to={to} aria-current={inSection(section, pathname) ? 'page' : undefined}>
                   <Icon size={19} aria-hidden="true" />
-                  <span>{label}</span>
-                </NavLink>
-              )
-              return collapsed ? (
-                <Hint key={to} label={label}>
-                  {link}
-                </Hint>
-              ) : (
-                <div key={to}>{link}</div>
+                  {label}
+                </Link>
               )
             })}
           </nav>
           <div className="sidebar-tools">
-            {!mobile && <QuickActions collapsed={collapsed} />}
-            {collapsed ? <Hint label={switchLabel}>{themeButton}</Hint> : themeButton}
-            <Hint label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            {!mobile && <QuickActions />}
+            <Hint label={switchLabel}>
               <Button
                 variant="ghost"
-                className="theme-button"
-                onClick={toggleSidebar}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                aria-expanded={!collapsed}
+                className="icon-button"
+                onClick={() => setPreference(theme === 'dark' ? 'light' : 'dark')}
+                aria-label={switchLabel}
               >
-                <SidebarIcon size={18} aria-hidden="true" />
-                <span>Collapse sidebar</span>
+                <ThemeIcon size={18} aria-hidden="true" />
               </Button>
             </Hint>
           </div>
@@ -144,11 +115,7 @@ export function AppShell() {
             <Outlet context={context} />
           )}
         </main>
-        {LiveWorkoutBar && !logging && (
-          <Suspense>
-            <LiveWorkoutBar />
-          </Suspense>
-        )}
+        {!logging && <LiveWorkoutBar />}
         {mobile && <PhoneNav />}
         <Notifications theme={theme} mobile={mobile} />
       </div>

@@ -1,26 +1,27 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { WorkoutSummary } from '../api/contracts'
+import type { Workout } from '../api/contracts'
+import { workoutFacts } from '../features/workouts/facts'
 import { recordDate, workoutType } from '../utils/format'
 import { Status } from './shared'
 import { Table } from './ui'
 
-export function WorkoutTable({ workouts, recent = false }: { workouts: WorkoutSummary[]; recent?: boolean }) {
+export function WorkoutTable({ workouts }: { workouts: Workout[] }) {
   return (
-    <Table label={recent ? 'Recent sessions' : 'Workout history'} className={recent ? 'recent-table' : 'history-table'}>
+    <Table label="Workout history" className="history-table">
       <thead>
         <tr>
           <th scope="col">Session</th>
           <th scope="col">Date</th>
           <th scope="col">Status</th>
-          {!recent && <th scope="col">Logged volume</th>}
+          <th scope="col">Result</th>
         </tr>
       </thead>
       <tbody>
         {workouts.map((workout) => (
           <tr key={workout.id}>
             <th scope="row">
-              <Link className="table-link" to={`/workouts/${workout.id}`}>
+              <Link className="table-link" to={`/training/workouts/${workout.id}`}>
                 {workoutType(workout.workoutType)}
                 <ArrowUpRight size={13} aria-hidden="true" />
               </Link>
@@ -31,7 +32,7 @@ export function WorkoutTable({ workouts, recent = false }: { workouts: WorkoutSu
             <td>
               <Status status={workout.status} />
             </td>
-            {!recent && <td className="muted">Unavailable</td>}
+            <td className="muted">{workoutFacts(workout).join(', ') || '–'}</td>
           </tr>
         ))}
       </tbody>

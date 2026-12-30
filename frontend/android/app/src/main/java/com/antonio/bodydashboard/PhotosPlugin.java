@@ -74,6 +74,23 @@ public class PhotosPlugin extends Plugin {
         }
     }
 
+    /** For a restored workout, which gets a new ID. */
+    @PluginMethod
+    public void copy(PluginCall call) {
+        try {
+            File from = photo(call.getString("id", ""));
+            File to = photo(call.getString("to", ""));
+            if (from.exists()) {
+                File part = new File(folder(), "new.part");
+                Files.copy(from.toPath(), part.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                Files.move(part.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            call.resolve();
+        } catch (IOException e) {
+            call.reject("The photo could not be kept. Check that the phone has free space.", e);
+        }
+    }
+
     /** Where faces are, as fractions of the photo. Android's detector needs faces that are upright and look forward. */
     @PluginMethod
     public void faces(PluginCall call) {
@@ -180,7 +197,10 @@ public class PhotosPlugin extends Plugin {
     }
 
     private File photo(PluginCall call) {
-        String id = call.getString("id", "");
+        return photo(call.getString("id", ""));
+    }
+
+    private File photo(String id) {
         if (!id.matches("[0-9a-f-]{1,36}")) throw new IllegalArgumentException("Not a workout ID");
         return new File(folder(), id + ".jpg");
     }

@@ -7,6 +7,7 @@ const Photos = registerPlugin<{
   list(): Promise<{ photos: { id: string; path: string; modified: number }[] }>
   save(photo: { id: string; data: string }): Promise<void>
   remove(photo: { id: string }): Promise<void>
+  copy(photo: { id: string; to: string }): Promise<void>
   faces(photo: { id: string }): Promise<{ faces: Box[] }>
   share(card: SharedImage): Promise<void>
   saveToGallery(card: SharedImage): Promise<void>
@@ -61,6 +62,8 @@ const base64 = (blob: Blob) =>
   })
 
 export const removePhoto = (id: string) => Photos.remove({ id })
+/** Does nothing for a workout without a photo. */
+export const copyPhoto = (id: string, to: string) => Photos.copy({ id, to })
 export const findFaces = async (id: string) => (await Photos.faces({ id })).faces
 export const sendCard = async (
   action: 'share' | 'saveToGallery',

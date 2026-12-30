@@ -14,8 +14,13 @@ import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import jakarta.validation.Validator;
+import java.lang.reflect.RecordComponent;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -24,6 +29,10 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 // Return normal DTO JSON without generated output schemas: nullable fields must
 // remain null, and range reads return arrays rather than schema-required objects.
 public class RecordMcpTools {
+    private static final Set<String> DAILY_LOG_FIELDS = Arrays.stream(DailyLogRequest.class.getRecordComponents())
+            .map(RecordComponent::getName)
+            .collect(Collectors.toUnmodifiableSet());
+
     private final WorkoutService workouts;
     private final DailyLogService dailyLogs;
     private final BodyMetricService metrics;
@@ -94,7 +103,7 @@ public class RecordMcpTools {
     @McpTool(
             name = "save_daily_log",
             description =
-                    "Create or replace the entire daily log for YYYY-MM-DD. Read the existing log first to preserve fields. Omitted optional fields are cleared. Sleep is in minutes.",
+                    "Create or change the daily log for YYYY-MM-DD. Only the fields you give are changed. Omitted, null and blank fields keep their saved value. To empty a field, name it in clear. Sleep is in minutes.",
             generateOutputSchema = false,
             annotations =
                     @McpTool.McpAnnotations(
@@ -104,9 +113,23 @@ public class RecordMcpTools {
                             openWorldHint = false))
     public DailyLogResponse saveDailyLog(
             @McpToolParam(description = "Date in YYYY-MM-DD format", required = true) String date,
-            @McpToolParam(description = "Full record using existing field names and units", required = true)
-                    DailyLogRequest request) {
-        return invoke("save_daily_log", () -> dailyLogs.upsert(McpToolSupport.parseDate(date, "date"), valid(request)));
+            @McpToolParam(description = "Only the fields to change, using existing names and units", required = true)
+                    DailyLogRequest request,
+            @McpToolParam(
+                            description =
+                                    "Fields to empty: sleepMinutes, steps, energy, painNotes, recoveryNotes, estimatedCalories, estimatedProteinGrams",
+                            required = false)
+                    List<String> clear) {
+        return invoke("save_daily_log", () -> {
+            Set<String> emptied = clear == null ? Set.of() : new LinkedHashSet<>(clear);
+            Optional<String> unknown = emptied.stream()
+                    .filter(field -> !DAILY_LOG_FIELDS.contains(field))
+                    .findFirst();
+            if (unknown.isPresent()) {
+                throw new IllegalArgumentException("Unknown field in 'clear': " + unknown.get());
+            }
+            return dailyLogs.setFields(McpToolSupport.parseDate(date, "date"), valid(request), emptied);
+        });
     }
 
     @McpTool(

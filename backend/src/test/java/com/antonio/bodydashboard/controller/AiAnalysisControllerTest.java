@@ -37,6 +37,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -45,6 +46,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AiAnalysisControllerTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private MockMvc mockMvc;
@@ -67,6 +71,7 @@ class AiAnalysisControllerTest {
     @BeforeEach
     void setUp() {
         weeklyAiAnalysisRepository.deleteAll();
+        jdbcTemplate.update("delete from deleted_records");
         workoutRepository.deleteAll();
         dailyLogRepository.deleteAll();
         bodyMetricRepository.deleteAll();
@@ -87,8 +92,8 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath(
                         "$.knownFacts", hasItem("Analysis period: Monday, Aug 24, 2026 to Sunday, Aug 30, 2026")))
                 .andExpect(jsonPath("$.knownFacts", hasItem("Average sleep: 6.0 hours")))
-                .andExpect(jsonPath("$.knownFacts", hasItem("Completed workouts: 1")))
-                .andExpect(jsonPath("$.knownFacts", hasItem("Missed workouts: 1")))
+                .andExpect(jsonPath("$.knownFacts", hasItem("Scheduled workouts done: 1")))
+                .andExpect(jsonPath("$.knownFacts", hasItem("Missed workouts: 3")))
                 .andExpect(jsonPath(
                         "$.interpretation",
                         hasItem("Training adherence is mixed because one workout was completed and one was missed.")))
@@ -106,7 +111,7 @@ class AiAnalysisControllerTest {
         assertThat(aiProvider.capturedContext.training().completedWorkoutsThisWeek())
                 .isEqualTo(1);
         assertThat(aiProvider.capturedContext.training().missedWorkoutsThisWeek())
-                .isEqualTo(1);
+                .isEqualTo(3);
         assertThat(weeklyAiAnalysisRepository.count()).isEqualTo(1);
     }
 
@@ -143,6 +148,12 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath("$.dataGaps[1].message").value("A retired gap message."))
                 .andExpect(jsonPath("$.freshness.previousWeek").value(false))
                 .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(false));
+
+        // Deleting a record changes what the analysis was about too.
+        jdbcTemplate.update("insert into deleted_records (kind, record_id, record_date, contents_json, deleted_at)"
+                + " values ('WORKOUT', 1, date '2026-08-26', '{}', timestamp '2026-08-29 08:00:00')");
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+                .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
     }
 
     @Test
@@ -187,7 +198,7 @@ class AiAnalysisControllerTest {
                                         "Log body metrics, daily recovery data, and workout outcomes before requesting weekly AI analysis.")))
                 .andExpect(jsonPath("$.dataGaps[*].code", hasItem("NO_BODY_WEIGHT")))
                 .andExpect(jsonPath("$.dataGaps[*].message", hasItem("No body weight metrics are available.")))
-                .andExpect(jsonPath("$.dataGaps[*].code", hasItem("ADHERENCE_UNAVAILABLE")));
+                .andExpect(jsonPath("$.dataGaps[*].code", hasItem("NO_RECENT_WORKOUTS")));
 
         assertThat(aiProvider.analysisCallCount).isZero();
     }

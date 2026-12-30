@@ -1,5 +1,5 @@
 {
-  "description": "Fake data. Run by PhoneRulesContractTest (Java) and rules.test.ts (phone), so both versions of these rules must agree.",
+  "description": "Fake data. Run by PhoneRulesContractTest and SyncScenarios (Java) and rules.test.ts (phone), so both versions of these rules must agree.",
   "activeTargetKg": 82,
   "routines": [
     {
@@ -358,6 +358,18 @@
       "sleepMinutes": null,
       "steps": null,
       "estimatedCalories": 2100
+    },
+    {
+      "date": "2026-01-08",
+      "sleepMinutes": 445,
+      "steps": 8001,
+      "estimatedCalories": null
+    },
+    {
+      "date": "2026-01-19",
+      "sleepMinutes": 393,
+      "steps": null,
+      "estimatedCalories": null
     }
   ],
   "bodyMetrics": [
@@ -376,7 +388,7 @@
       "currentWeightKg": 83.25,
       "weightRemainingKg": 1.25,
       "latestWorkout": "nextWeek",
-      "completedThisWeek": 3,
+      "completedThisWeek": 1,
       "missedThisWeek": 1,
       "week": [
         {
@@ -418,8 +430,8 @@
           "plannedWorkoutType": "REST",
           "workoutType": "UPPER_B",
           "session": "thursdayFirst",
-          "sleepMinutes": null,
-          "steps": null,
+          "sleepMinutes": 445,
+          "steps": 8001,
           "estimatedCalories": null,
           "weightKg": null
         },
@@ -463,8 +475,8 @@
       "currentWeightKg": 83.25,
       "weightRemainingKg": 1.25,
       "latestWorkout": "nextWeek",
-      "completedThisWeek": 3,
-      "missedThisWeek": 1,
+      "completedThisWeek": 2,
+      "missedThisWeek": 2,
       "week": [
         {
           "date": "2026-01-05",
@@ -505,8 +517,8 @@
           "plannedWorkoutType": "REST",
           "workoutType": "UPPER_B",
           "session": "thursdayFirst",
-          "sleepMinutes": null,
-          "steps": null,
+          "sleepMinutes": 445,
+          "steps": 8001,
           "estimatedCalories": null,
           "weightKg": null
         },
@@ -550,8 +562,8 @@
       "currentWeightKg": 83.25,
       "weightRemainingKg": 1.25,
       "latestWorkout": "nextWeek",
-      "completedThisWeek": 3,
-      "missedThisWeek": 1,
+      "completedThisWeek": 2,
+      "missedThisWeek": 3,
       "week": [
         {
           "date": "2026-01-05",
@@ -592,8 +604,8 @@
           "plannedWorkoutType": "REST",
           "workoutType": "UPPER_B",
           "session": "thursdayFirst",
-          "sleepMinutes": null,
-          "steps": null,
+          "sleepMinutes": 445,
+          "steps": 8001,
           "estimatedCalories": null,
           "weightKg": null
         },
@@ -646,7 +658,7 @@
           "plannedWorkoutType": "UPPER_A",
           "workoutType": "UPPER_A",
           "session": null,
-          "sleepMinutes": null,
+          "sleepMinutes": 393,
           "steps": null,
           "estimatedCalories": null,
           "weightKg": null
@@ -884,6 +896,20 @@
       "title": "Push day"
     }
   ],
+  "newRecords": {
+    "leapDay": 0,
+    "oldBench": 0,
+    "sundayBefore": 0,
+    "monday": 0,
+    "tuesdayMissed": 0,
+    "tuesdayRest": 0,
+    "wednesdayPlanned": 0,
+    "thursdayFirst": 1,
+    "thursdaySecond": 1,
+    "fridayRest": 0,
+    "sundayPlannedType": 0,
+    "nextWeek": 1
+  },
   "volumes": {
     "oldBench": 400,
     "sundayBefore": 400,
@@ -949,6 +975,390 @@
       "from": "2023-01-01",
       "to": "2023-12-31",
       "days": []
+    }
+  ],
+  "weeks": [
+    {
+      "today": "2026-01-10",
+      "start": "2026-01-05",
+      "end": "2026-01-11",
+      "latestWeightKg": 83.25,
+      "weightChangeKg": -1.25,
+      "averageSleepHours": 7.3,
+      "averageSteps": 8001,
+      "sleepDaysLogged": 2,
+      "stepsDaysLogged": 2,
+      "completedWorkouts": 2,
+      "missedWorkouts": 2,
+      "adherencePercentage": 66.7,
+      "extraWorkouts": 1
+    },
+    {
+      "today": "2026-01-13",
+      "start": "2026-01-12",
+      "end": "2026-01-18",
+      "latestWeightKg": null,
+      "weightChangeKg": null,
+      "averageSleepHours": null,
+      "averageSteps": null,
+      "sleepDaysLogged": 0,
+      "stepsDaysLogged": 0,
+      "completedWorkouts": 1,
+      "missedWorkouts": 1,
+      "adherencePercentage": 50,
+      "extraWorkouts": 0
+    },
+    {
+      "today": "2026-01-19",
+      "start": "2026-01-19",
+      "end": "2026-01-25",
+      "latestWeightKg": null,
+      "weightChangeKg": null,
+      "averageSleepHours": 6.6,
+      "averageSteps": null,
+      "sleepDaysLogged": 1,
+      "stepsDaysLogged": 0,
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "adherencePercentage": null,
+      "extraWorkouts": 0
+    }
+  ],
+  "healthImports": [
+    {
+      "name": "fills a day without a log",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "steps": 5000,
+        "sleepMinutes": 430
+      },
+      "expected": {
+        "steps": 5000,
+        "sleepMinutes": 430,
+        "importedFields": [
+          "sleepMinutes",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "refreshes what it filled before",
+      "imported": {
+        "steps": 5000,
+        "sleepMinutes": 430
+      },
+      "typed": null,
+      "reading": {
+        "steps": 7000,
+        "sleepMinutes": 430
+      },
+      "expected": {
+        "steps": 7000,
+        "sleepMinutes": 430,
+        "importedFields": [
+          "sleepMinutes",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "keeps a typed number and refreshes the other",
+      "imported": {
+        "steps": 5000,
+        "sleepMinutes": 430
+      },
+      "typed": {
+        "steps": 6000,
+        "sleepMinutes": 430
+      },
+      "reading": {
+        "steps": 7000,
+        "sleepMinutes": 440
+      },
+      "expected": {
+        "steps": 6000,
+        "sleepMinutes": 440,
+        "importedFields": [
+          "sleepMinutes"
+        ]
+      }
+    },
+    {
+      "name": "fills only the blank field",
+      "imported": null,
+      "typed": {
+        "steps": null,
+        "sleepMinutes": 400
+      },
+      "reading": {
+        "steps": 8000,
+        "sleepMinutes": 450
+      },
+      "expected": {
+        "steps": 8000,
+        "sleepMinutes": 400,
+        "importedFields": [
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "ignores impossible readings",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "steps": 0,
+        "sleepMinutes": 1441
+      },
+      "expected": null
+    }
+  ],
+  "weekCounts": [
+    {
+      "name": "Monday missed, done on Wednesday, a rest day",
+      "today": "2026-01-28",
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "upper-a",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 1,
+      "missedWorkouts": 2,
+      "adherencePercentage": 50,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "Monday missed, Wednesday does Monday's workout and its own",
+      "today": "2026-02-04",
+      "workouts": [
+        {
+          "date": "2026-02-04",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-02-04",
+          "workoutType": "Old arms",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 2,
+      "missedWorkouts": 2,
+      "adherencePercentage": 66.7,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "Monday missed, a different routine on a rest day",
+      "today": "2026-01-28",
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "ARMS",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "adherencePercentage": 0,
+      "extraWorkouts": 1
+    },
+    {
+      "name": "Monday missed, made up twice",
+      "today": "2026-01-29",
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-29",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 1,
+      "missedWorkouts": 2,
+      "adherencePercentage": 50,
+      "extraWorkouts": 1
+    },
+    {
+      "name": "every scheduled workout done, plus one more",
+      "today": "2026-02-01",
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-27",
+          "workoutType": "LOWER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-28",
+          "workoutType": "FULLBODY",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-30",
+          "workoutType": "UPPER_B",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-31",
+          "workoutType": "LOWER_B",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 4,
+      "missedWorkouts": 0,
+      "adherencePercentage": 100,
+      "extraWorkouts": 1
+    },
+    {
+      "name": "Monday missed, done the next week: this week",
+      "today": "2026-02-01",
+      "workouts": [
+        {
+          "date": "2026-02-02",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-02-03",
+          "workoutType": "LOWER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-02-05",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 0,
+      "missedWorkouts": 4,
+      "adherencePercentage": 0,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "Monday missed, done the next week: next week",
+      "today": "2026-02-05",
+      "workouts": [
+        {
+          "date": "2026-02-02",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-02-03",
+          "workoutType": "LOWER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-02-05",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 2,
+      "missedWorkouts": 1,
+      "adherencePercentage": 66.7,
+      "extraWorkouts": 1
+    },
+    {
+      "name": "planned for today and later, not done",
+      "today": "2026-01-26",
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "PLANNED"
+        },
+        {
+          "date": "2026-01-29",
+          "workoutType": "ARMS",
+          "status": "PLANNED"
+        }
+      ],
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "adherencePercentage": null,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "missed with a saved record and without one",
+      "today": "2026-01-28",
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "MISSED"
+        }
+      ],
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "adherencePercentage": 0,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "done before its day, then missed on it",
+      "today": "2026-01-31",
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-27",
+          "workoutType": "LOWER_A",
+          "status": "COMPLETED"
+        },
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_B",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 2,
+      "missedWorkouts": 1,
+      "adherencePercentage": 66.7,
+      "extraWorkouts": 1
+    },
+    {
+      "name": "a scheduled day does another day's workout",
+      "today": "2026-01-27",
+      "workouts": [
+        {
+          "date": "2026-01-27",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 1,
+      "missedWorkouts": 1,
+      "adherencePercentage": 50,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a scheduled day turned into a rest day",
+      "today": "2026-01-27",
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "REST",
+          "status": "COMPLETED"
+        }
+      ],
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "adherencePercentage": null,
+      "extraWorkouts": 0
     }
   ]
 }

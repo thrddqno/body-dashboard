@@ -4,9 +4,10 @@ import { toast } from 'sonner'
 import type { DailyLog, DashboardDay, Routine } from '../api/contracts'
 import { localDate, shiftDate } from '../utils/format'
 import { openPhoneDb } from './db'
+import { copyPhoto, listPhotos, removePhoto } from './photos'
 import { days, weekOf } from './rules'
 import { Store } from './store'
-import { applySavedReply, batchSize, syncOnce, type Server } from './sync'
+import { applySavedReply, batchSize, changesText, countChanges, pending, syncOnce, type Server } from './sync'
 
 export type ReminderKind = 'WORKOUT' | 'LOG'
 type Reminder = { on: boolean; time: string }
@@ -45,10 +46,11 @@ export function phoneStore() {
   opened ??= openPhoneDb().then((db) => {
     const store = new Store(db)
     store.takeBack = async () => (await Phone.takeBack()).sent
+    store.copyPhoto = copyPhoto
     store.onChange = async () => {
       // Awaited, so a change is with the background worker even if the app is closed right after saving.
       await handOver(store)
-      void quietSync()
+      void autoSync()
     }
     return store
   })
@@ -83,13 +85,31 @@ async function handOver(store: Store) {
   }
 }
 
+/** A workout's photo goes with the workout. Whatever is left over goes next time. */
+async function removeOldPhotos(store: Store) {
+  try {
+    for (const id of await store.photosToRemove(Object.keys(await listPhotos()))) await removePhoto(id)
+  } catch (error) {
+    console.warn('Photos of deleted workouts could not be removed', error)
+  }
+}
+
+/** So today's steps and sleep show without the server. Without an answer, the last ones stay. */
+async function readHealth(store: Store) {
+  try {
+    const { connected, days: read } = await Phone.getHealth()
+    await store.setHealth((connected && read) || [])
+  } catch (error) {
+    console.warn('Health Connect could not be read', error)
+  }
+}
+
 /** Takes in what the worker fetched while the app was closed. This works offline too. */
 async function applyBackgroundReply(store: Store) {
   const { number, body } = await Phone.savedReply()
-  if (number === undefined || !body) return 0
-  const refused = await applySavedReply(store, body)
+  if (number === undefined || !body) return
+  await applySavedReply(store, body)
   await Phone.dropReply({ number })
-  return refused
 }
 
 export async function phoneRequest(path: string, method: string, body?: unknown, base?: unknown) {
@@ -100,7 +120,20 @@ let client: QueryClient | undefined
 let running: Promise<void> | undefined
 let again = false
 
-const warnRefused = () => toast.warning('A change needs your attention. Open More, then Sync.', { duration: 10_000 })
+// One toast each, so a new result replaces the last one.
+const failedToast = 'sync-failed'
+const refusedToast = 'sync-refused'
+let openPath: (path: string) => void = () => {}
+
+class SyncFailure extends Error {
+  constructor(
+    cause: unknown,
+    public failed: number,
+    public total: number,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause })
+  }
+}
 
 /** Resolves once synced; rejects with the reason when the server cannot be used. */
 export function syncNow(): Promise<void> {
@@ -110,32 +143,54 @@ export function syncNow(): Promise<void> {
   }
   running = (async () => {
     const store = await phoneStore()
+    const before = await pending(store)
+    let failure: { cause: unknown } | undefined
     try {
-      const missed = await applyBackgroundReply(store)
-      if (missed) warnRefused()
+      await applyBackgroundReply(store)
+      await readHealth(store)
       // Show those records now: the sync below can take a while to fail when away from home.
       await client?.invalidateQueries()
       do {
         again = false
-        if (await syncOnce(store, (server, body) => Phone.post({ ...server, body }))) warnRefused()
+        await syncOnce(store, (server, body) => Phone.post({ ...server, body }))
       } while (again)
-    } finally {
-      await handOver(store)
-      await client?.invalidateQueries()
+    } catch (cause) {
+      failure = { cause }
     }
+    const { failed, refused, total } = countChanges(before, await pending(store))
+    if (refused)
+      toast.warning(`${changesText(refused, total)} ${refused === 1 ? 'needs' : 'need'} your attention`, {
+        id: refusedToast,
+        duration: 10_000,
+        action: { label: 'Review', onClick: () => openPath('/you/data') },
+      })
+    await removeOldPhotos(store)
+    await handOver(store)
+    await client?.invalidateQueries()
+    if (failure) throw new SyncFailure(failure.cause, failed, total)
+    toast.dismiss(failedToast)
   })().finally(() => {
     running = undefined
     // A change saved while this run was wrapping up.
     if (again) {
       again = false
-      void quietSync()
+      void autoSync()
     }
   })
   return running
 }
 
-/** Being away from home is normal, so automatic attempts fail quietly. Sync settings show when it last worked. */
-const quietSync = () => syncNow().catch(() => {})
+/** For syncs nobody is watching. The sync screen shows its own errors, and other screens show if the phone's data fails. */
+export const autoSync = () =>
+  syncNow().catch((error: unknown) => {
+    if (!(error instanceof SyncFailure)) return
+    const { failed, total, message } = error
+    toast.error(failed ? `${changesText(failed, total)} not synced` : 'Not synced. Nothing is waiting to send.', {
+      id: failedToast,
+      description: failed ? `Saved on this phone. ${message}` : message,
+      action: { label: 'Retry', onClick: () => void autoSync() },
+    })
+  })
 
 /** The status bar icons must contrast with the theme chosen in the app, not the system one. */
 export const matchSystemBars = (theme: 'light' | 'dark') =>
@@ -143,11 +198,12 @@ export const matchSystemBars = (theme: 'light' | 'dark') =>
 
 export function startPhoneApp(queryClient: QueryClient, navigate: (path: string) => void) {
   client = queryClient
+  openPath = navigate
   if (!Capacitor.isNativePlatform()) return
   void Phone.addListener('open', ({ path }) => navigate(path))
-  void quietSync()
-  window.addEventListener('online', () => void quietSync())
+  void autoSync()
+  window.addEventListener('online', () => void autoSync())
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void quietSync()
+    if (document.visibilityState === 'visible') void autoSync()
   })
 }

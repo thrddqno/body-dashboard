@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Routine, TrainingPlan, Workout } from '../api/contracts'
@@ -17,19 +17,22 @@ const workout = {
 } as unknown as Workout
 const plan = { workoutType: 'UPPER_B', exercises: [{ name: 'Cable Curl', sets: 2 }] } as TrainingPlan
 afterEach(() => vi.restoreAllMocks())
-function setup() {
+function setup(record = workout) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-  cache.setQueryData(queries.workout('1').queryKey, workout)
+  cache.setQueryData(queries.workout('1').queryKey, record)
   cache.setQueryData(queries.workouts().queryKey, [])
   const routines = ['LOWER_A', 'LOWER_B'].map((name) => ({ id: name, name, exercises: [], archived: false }))
   cache.setQueryData(queries.routines().queryKey, routines as unknown as Routine[])
+  const router = createMemoryRouter(
+    [
+      { path: '/training/workouts/:id', element: <WorkoutDetailPage /> },
+      { path: '/training/history', element: <p>History</p> },
+    ],
+    { initialEntries: ['/training/workouts/1'] },
+  )
   render(
     <QueryClientProvider client={cache}>
-      <MemoryRouter initialEntries={['/workouts/1']}>
-        <Routes>
-          <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   )
   return userEvent.setup()
@@ -118,4 +121,66 @@ it('ignores a late plan response after switching again', async () => {
   resolve({ ...plan, workoutType: 'LOWER_A' })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled())
   expect(screen.getByRole('textbox', { name: 'Exercise name' })).toHaveValue('Calf Raise')
+})
+
+it('asks before an edited workout is left or cancelled, and not when nothing changed', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue(plan)
+  const user = setup()
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel edit' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.type(await screen.findByLabelText('Session notes'), 'Tired')
+  await user.click(screen.getByRole('button', { name: 'Cancel edit' }))
+  await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+  expect(screen.getByLabelText('Session notes')).toHaveValue('Tired')
+
+  await user.click(screen.getByRole('link', { name: 'Back' }))
+  await user.click(await screen.findByRole('button', { name: 'Leave' }))
+  expect(await screen.findByText('History')).toBeInTheDocument()
+})
+
+it('corrects a finished workout, and sends sets nobody touched as they were', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue(plan)
+  const set = { id: 5, setNumber: 1, weightKg: 20, reps: 8, rir: null, warmup: false }
+  // Records from other tools can count from 0.
+  const finished = {
+    ...workout,
+    status: 'COMPLETED',
+    durationMinutes: 60,
+    exercises: [{ id: 3, exerciseName: 'Cable Curl', orderIndex: 0, sets: [set] }],
+  } as Workout
+  const correct = vi.spyOn(api, 'correctWorkout').mockResolvedValue(finished)
+  const update = vi.spyOn(api, 'updateWorkout')
+  const user = setup(finished)
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.type(await screen.findByLabelText('Session notes'), 'Tired')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(correct).toHaveBeenCalled())
+  expect(correct).toHaveBeenCalledWith(
+    '1',
+    expect.objectContaining({ notes: 'Tired', durationMinutes: 60, exercises: finished.exercises }),
+    finished,
+  )
+  expect(update).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: 'Edit workout' })).toBeVisible()
+})
+
+it('deletes a workout only after asking, also with unsaved edits, and goes to the history', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue(plan)
+  const remove = vi.spyOn(api, 'deleteWorkout').mockResolvedValue()
+  const user = setup()
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.type(await screen.findByLabelText('Session notes'), 'Tired')
+  await user.click(screen.getByRole('button', { name: 'Delete workout' }))
+  expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(/Upper B.*Dec 12.*photo.*cannot be undone/)
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(remove).not.toHaveBeenCalled()
+
+  await user.click(await screen.findByRole('button', { name: 'Delete workout' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'Delete workout' }))
+  expect(await screen.findByText('History')).toBeVisible()
+  expect(remove).toHaveBeenCalledExactlyOnceWith(workout)
 })

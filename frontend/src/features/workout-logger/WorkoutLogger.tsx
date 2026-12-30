@@ -1,26 +1,45 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, isApp } from '../../api/client'
 import type { Workout } from '../../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
 import { ErrorState, Loading } from '../../components/shared'
 import { Stepper } from '../../components/Stepper'
-import { Button, Field } from '../../components/ui'
+import { Button, Field, Input } from '../../components/ui'
+import { mobileMedia, useMedia } from '../../hooks/useMedia'
 import { useSave } from '../../hooks/useSave'
-import { formatValue, fullDate, shortDate, workoutType } from '../../utils/format'
+import { formatValue, fullDate, localDate, shortDate, workoutType } from '../../utils/format'
+import { numberError, numberFrom } from '../../utils/validation'
 import { validateSet } from '../workout-editor/draft'
+import { dayUrl } from '../today/links'
+import { counted } from '../workouts/facts'
 import { workoutLogUrl } from '../workouts/links'
 import { ExerciseFigure } from '../exercises/ExerciseFigure'
 import { ExercisePicker } from '../exercises/ExercisePicker'
 import { isRest, nameKey } from '../workouts/rest'
 import { useWorkoutTypes } from '../workouts/types'
 import type { Entry, LoggedSet, LoggerExercise, WorkoutDraft } from './draft'
-import { applyPlan, loggedSets, nextEntry, startDraft, targetSets, toWorkout } from './draft'
-import { draftQuery, saveDraft } from './draftStorage'
+import {
+  applyPlan,
+  forgotten,
+  loggedSets,
+  maxMinutes,
+  minutesSince,
+  nextEntry,
+  startDraft,
+  targetSets,
+  toWorkout,
+  withExercises,
+} from './draft'
+import { draftQuery, saveDraft, useOtherTabs } from './draftStorage'
+import { DiscardWorkout } from './DiscardWorkout'
+import { Elapsed } from './Elapsed'
 
 const setText = (set: LoggedSet) => `${formatValue(set.weightKg)} × ${set.reps}`
+/** Where a workout in progress is kept. */
+const here = isApp ? 'on this phone' : 'in this browser'
 const toText = (value: number | null) => (value == null ? '' : String(value))
 
 function guidance({ plan }: LoggerExercise) {
@@ -40,12 +59,14 @@ function ExerciseLogger({
   exercise,
   date,
   excludeId,
+  wide,
   change,
   next,
 }: {
   exercise: LoggerExercise
   date: string
   excludeId?: Workout['id']
+  wide: boolean
   change: (sets: LoggedSet[]) => void
   next: { label: string; go: () => void }
 }) {
@@ -88,8 +109,17 @@ function ExerciseLogger({
   }
 
   const chips = Math.max(target, sets.length, index + (finished ? 0 : 1))
+  const screen = useRef<HTMLDivElement>(null)
+  // Every set can be typed and logged with Enter. On a phone this would open its keyboard over the screen.
+  useEffect(() => {
+    if (!wide || last.isPending) return
+    const frame = requestAnimationFrame(() =>
+      screen.current?.querySelector<HTMLElement>('.stepper input, .log-set')?.focus(),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [wide, last.isPending, index, finished])
   return (
-    <>
+    <div ref={screen} className="exercise-logger">
       <header className="exercise-heading">
         <ExerciseFigure name={exercise.name} moving />
         <h1>{exercise.name}</h1>
@@ -145,7 +175,11 @@ function ExerciseLogger({
       ) : (
         <form
           className="set-entry"
+          aria-label={`${exercise.name}, set ${index + 1}`}
           noValidate
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && selected != null) leave()
+          }}
           onSubmit={(event) => {
             event.preventDefault()
             log()
@@ -218,17 +252,34 @@ function ExerciseLogger({
           )}
         </form>
       )}
-    </>
+    </div>
   )
 }
 
+/** Leaves the workout running. */
+const Minimize = () => (
+  <Button asChild variant="ghost" aria-label="Minimize workout">
+    <Link to="/" replace>
+      <ChevronDown size={22} aria-hidden="true" />
+    </Link>
+  </Button>
+)
+
+/** The workout before it starts, and its last step once it has. */
 function Overview({
   draft,
+  started,
+  start,
+  end,
   change,
   open,
   back,
 }: {
   draft: WorkoutDraft
+  started: boolean
+  start: () => void
+  /** Clears the workout in progress. False when that failed. */
+  end: () => Promise<boolean>
   change: (draft: WorkoutDraft) => Promise<void>
   open: (index: number) => void
   back: () => void
@@ -239,6 +290,12 @@ function Overview({
   const types = useWorkoutTypes([draft.type])
   const [discarding, setDiscarding] = useState(false)
   const count = loggedSets(draft)
+  const timed = Boolean(draft.startedAt)
+  // Follows the timer until it is corrected, for when finishing was forgotten.
+  const [typedMinutes, setTypedMinutes] = useState<string | null>(null)
+  const running = draft.startedAt && !forgotten(draft.startedAt) ? draft.startedAt : null
+  const minutes = () => typedMinutes ?? (running ? String(minutesSince(running)) : '')
+  const minutesError = numberError(minutes(), { min: 1, max: maxMinutes })
   const plan = useMutation({
     mutationFn: (type: string) => cache.fetchQuery(queries.plan(draft.date, type)),
     onSuccess: (found, type) => {
@@ -250,7 +307,7 @@ function Overview({
 
   const save = useSave({
     save: async (finished: WorkoutDraft) => {
-      const body = toWorkout(finished)
+      const body = toWorkout(finished, numberFrom(minutes()))
       const planned = finished.workout
       if (planned) {
         const id = String(planned.id)
@@ -270,22 +327,20 @@ function Overview({
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
-      void change({ ...draft, exercises: [], notes: '' }).then(() =>
-        navigate(`/workouts/${result.id}${isApp ? '?done' : ''}`, { replace: true }),
-      )
+      const next = isApp ? `/training/workouts/${result.id}?done` : dayUrl(draft.date, localDate())
+      void end().then(() => navigate(next, { replace: true }))
     },
   })
 
   function add(names: string[]) {
-    const exercises = [...draft.exercises, ...names.map((name) => ({ name, plan: null, targets: [], sets: [] }))]
-    void change({ ...draft, exercises, current: draft.exercises.length })
-    back()
+    void change(withExercises(draft, names, started ? draft.exercises.length : 0))
+    if (started) back()
   }
 
   return (
     <div className="phone-page workout-overview">
       <header className="logger-bar">
-        {draft.exercises.length > 0 ? (
+        {started && draft.exercises.length > 0 ? (
           <Button variant="ghost" onClick={back}>
             <ChevronLeft size={20} aria-hidden="true" />
             Back to sets
@@ -298,10 +353,12 @@ function Overview({
             </Link>
           </Button>
         )}
+        {started && draft.startedAt && <Elapsed since={draft.startedAt} />}
       </header>
       <h1>{draft.type ? workoutType(draft.type) : 'Log workout'}</h1>
       <p className="muted">
-        {fullDate(draft.date)}. {count} {count === 1 ? 'set' : 'sets'} logged.
+        {fullDate(draft.date)}.{' '}
+        {started ? `${counted(count, 'set')} logged.` : `${counted(draft.exercises.length, 'exercise')}.`}
       </p>
       <Field label="Workout type">
         {(props) => (
@@ -329,20 +386,33 @@ function Overview({
       {plan.isError && <ErrorState error={plan.error} retry={() => plan.mutate(plan.variables)} />}
       {draft.exercises.length > 0 && (
         <ul className="phone-list" aria-label="Exercises">
-          {draft.exercises.map((exercise, index) => (
-            <li key={`${exercise.name}-${index}`}>
-              <button type="button" className="phone-row" onClick={() => open(index)}>
+          {draft.exercises.map((exercise, index) => {
+            const row = (
+              <>
                 <span className={`row-icon ${exercise.sets.length ? 'row-done' : ''}`}>
                   {exercise.sets.length ? <Check size={20} aria-hidden="true" /> : index + 1}
                 </span>
                 <span className="row-text">
                   <strong>{exercise.name}</strong>
-                  <span className="muted small">{exercise.sets.map(setText).join(', ') || 'No sets logged'}</span>
+                  <span className="muted small">
+                    {started ? exercise.sets.map(setText).join(', ') || 'No sets logged' : guidance(exercise)}
+                  </span>
                 </span>
-                <ChevronRight size={20} className="row-end" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+              </>
+            )
+            return (
+              <li key={`${exercise.name}-${index}`}>
+                {started ? (
+                  <button type="button" className="phone-row" onClick={() => open(index)}>
+                    {row}
+                    <ChevronRight size={20} className="row-end" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <div className="phone-row">{row}</div>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       <Button onClick={() => setPicking(true)}>
@@ -355,62 +425,77 @@ function Overview({
         taken={draft.exercises.map((exercise) => exercise.name)}
         onAdd={add}
       />
-      <Field label="Notes" hint="Optional">
-        {(props) => (
-          <textarea
-            {...props}
-            className="control"
-            rows={2}
-            maxLength={4000}
-            value={draft.notes}
-            onChange={(event) => void change({ ...draft, notes: event.target.value })}
-          />
-        )}
-      </Field>
-      {save.isError && <ErrorState error={save.error} retry={save.retry} />}
-      <Button
-        variant="primary"
-        className="log-set"
-        disabled={!count || !draft.type || save.isPending}
-        onClick={() => save.submit(draft)}
-      >
-        {save.isPending ? 'Saving…' : 'Save workout'}
-      </Button>
-      {(!count || !draft.type) && (
-        <p className="muted small">
-          {count ? 'Choose a workout type to save.' : 'Log at least one set to save this workout.'}
-        </p>
-      )}
-      {discarding ? (
-        <div className="discard" role="group" aria-label="Discard workout">
-          <p>
-            Discard {count} logged {count === 1 ? 'set' : 'sets'}? This can’t be undone.
-          </p>
-          <Button onClick={() => setDiscarding(false)}>Keep</Button>
-          <Button
-            className="button-danger"
-            onClick={() =>
-              void change({ ...draft, exercises: [], notes: '' }).then(() => navigate('/', { replace: true }))
-            }
-          >
-            Discard
+      {!started ? (
+        <>
+          <Button variant="primary" className="log-set" disabled={plan.isPending} onClick={start}>
+            {draft.date === localDate() ? 'Start workout' : 'Log workout'}
           </Button>
-        </div>
-      ) : (
-        <div className="overview-links">
-          {count > 0 && (
-            <Button variant="ghost" onClick={() => setDiscarding(true)}>
-              Discard workout
-            </Button>
-          )}
-          {!count && (
+          <div className="overview-links">
             <Button asChild variant="ghost">
-              <Link replace to={`${workoutLogUrl(draft.date)}&form`}>
+              <Link replace to={`${workoutLogUrl(draft.date)}?form`}>
                 Log a rest day or missed workout
               </Link>
             </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <Field label="Notes" hint="Optional">
+            {(props) => (
+              <textarea
+                {...props}
+                className="control"
+                rows={2}
+                maxLength={4000}
+                value={draft.notes}
+                onChange={(event) => void change({ ...draft, notes: event.target.value })}
+              />
+            )}
+          </Field>
+          <Field
+            label="Duration (minutes)"
+            error={minutesError}
+            hint={
+              running
+                ? 'Change it if you forgot to stop'
+                : timed
+                  ? 'The timer was left running. How long did it take?'
+                  : 'Optional'
+            }
+          >
+            {(props) => (
+              <Input
+                {...props}
+                inputMode="numeric"
+                value={minutes()}
+                onChange={(event) => setTypedMinutes(event.target.value)}
+              />
+            )}
+          </Field>
+          {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+          {(!count || !draft.type) && (
+            <p className="muted small finish-hint">
+              {count ? 'Choose a workout type to finish.' : 'Log at least one set to finish this workout.'}
+            </p>
           )}
-        </div>
+          <Button
+            variant="primary"
+            className="log-set"
+            disabled={!count || !draft.type || Boolean(minutesError) || save.isPending}
+            onClick={() => save.submit(draft)}
+          >
+            {save.isPending ? 'Saving…' : 'Finish workout'}
+          </Button>
+          <Button className="log-set" disabled={save.isPending} onClick={() => setDiscarding(true)}>
+            Discard workout
+          </Button>
+          <DiscardWorkout
+            draft={draft}
+            open={discarding}
+            close={() => setDiscarding(false)}
+            onDiscarded={() => void navigate('/', { replace: true })}
+          />
+        </>
       )}
     </div>
   )
@@ -418,44 +503,77 @@ function Overview({
 
 const live = () => import('../../local/live')
 
-function Logger({ initial }: { initial: WorkoutDraft }) {
+type Opened = { draft: WorkoutDraft; inProgress: boolean; startNow: boolean }
+
+function Logger({ draft: initial, inProgress, startNow }: Opened) {
   const cache = useQueryClient()
   const [draft, setDraft] = useState(initial)
-  const latest = useRef(draft)
+  const [started, setStarted] = useState(inProgress)
   const [search, setSearch] = useSearchParams()
   const finishing = search.has('finish')
-  const [atEnd, setAtEnd] = useState(!initial.exercises.length)
+  const [atEnd, setAtEnd] = useState(!inProgress || !initial.exercises.length)
   // Stop on the card opens this screen at its last step, also when it is already open.
-  const overview = atEnd || finishing
+  const overview = !started || atEnd || finishing
   const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle')
+  const wide = !useMedia(mobileMedia)
+  const [picking, setPicking] = useState(false)
 
   async function change(next: WorkoutDraft) {
     setDraft(next)
-    // Opening a workout and leaving again should not count as one in progress.
-    const kept = loggedSets(next) || next.notes.trim() ? next : null
+    // Looking at a workout does not start it.
+    if (started) await store(next)
+  }
+  async function store(next: WorkoutDraft | null) {
     try {
-      await saveDraft(kept)
-      cache.setQueryData(draftQuery.queryKey, kept)
+      await saveDraft(next)
+      cache.setQueryData(draftQuery.queryKey, next)
       setSaved('saved')
+      return true
     } catch {
       setSaved('failed')
+      return false
     }
   }
-  // The card follows every set, and stays after leaving only when something was logged.
+  function start() {
+    // A past day is written down afterwards, so there is nothing to time.
+    const next = draft.date === localDate() ? { ...draft, startedAt: new Date().toISOString() } : draft
+    setDraft(next)
+    setStarted(true)
+    setAtEnd(!next.exercises.length)
+    void store(next)
+    window.scrollTo(0, 0)
+  }
+  // Start buttons skip the preview.
   useEffect(() => {
-    latest.current = draft
-    if (isApp) void live().then(({ showLive }) => showLive(draft))
-  }, [draft])
+    if (!search.has('start')) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starting also saves the draft and the time
+    if (startNow && !started) start()
+    setSearch(
+      (params) => {
+        params.delete('start')
+        return params
+      },
+      { replace: true },
+    )
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  async function end() {
+    const cleared = await store(null)
+    if (cleared && isApp) void live().then(({ hideLive }) => hideLive())
+    return cleared
+  }
+  // The card follows every set, and stays after leaving until the workout is finished or discarded.
   useEffect(() => {
-    if (!isApp) return
+    if (isApp && started) void live().then(({ showLive }) => showLive(draft))
+  }, [draft, started])
+  useEffect(() => {
+    if (!isApp || !started) return
     void live().then(({ overLock }) => overLock(true))
     return () => {
-      void live().then(({ overLock, hideLive }) => {
-        void overLock(false)
-        if (!loggedSets(latest.current)) void hideLive()
-      })
+      void live().then(({ overLock }) => overLock(false))
     }
-  }, [])
+  }, [started])
   const showSets = () => {
     setAtEnd(false)
     if (finishing)
@@ -475,16 +593,17 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
   }
   const failure = saved === 'failed' && (
     <div className="error-state" role="alert">
-      <span>This was not saved on the phone. Keep the app open and try again.</span>
+      <span>This was not saved {here}. Keep it open and try again.</span>
       <Button onClick={() => void change(draft)}>Try again</Button>
     </div>
   )
   const exercise = draft.exercises[draft.current]
+  if (startNow && !started) return <Loading label="Starting workout" />
   if (overview || !exercise)
     return (
       <>
         {failure}
-        <Overview draft={draft} change={change} open={open} back={showSets} />
+        <Overview draft={draft} started={started} start={start} end={end} change={change} open={open} back={showSets} />
       </>
     )
   const { current, exercises } = draft
@@ -497,9 +616,11 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
   return (
     <div className="phone-page set-logger">
       <header className="logger-bar">
+        <Minimize />
         <Button variant="ghost" onClick={finish}>
           {draft.type ? workoutType(draft.type) : 'Workout'}, exercise {current + 1} of {exercises.length}
         </Button>
+        {draft.startedAt && <Elapsed since={draft.startedAt} />}
         <Button variant="ghost" className="finish" onClick={finish}>
           Finish
         </Button>
@@ -509,6 +630,7 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
         exercise={exercise}
         date={draft.date}
         excludeId={draft.workout?.id}
+        wide={wide}
         change={(sets) =>
           void change({
             ...draft,
@@ -519,23 +641,64 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
       />
       {failure || (
         <p className="muted small save-note" aria-live="polite">
-          {saved === 'saved' ? 'Saved on this phone' : 'Every set is saved on this phone'}
+          {saved === 'saved' ? `Saved ${here}` : `Every set is saved ${here}`}
         </p>
       )}
-      <nav className="exercise-nav" aria-label="Exercises">
-        {before && (
-          <Button variant="ghost" onClick={() => open(current - 1)}>
-            <ChevronLeft size={18} aria-hidden="true" />
-            <span>{before.name}</span>
+      {wide ? (
+        <aside className="logger-list" aria-label="Exercises">
+          <ol className="phone-list">
+            {exercises.map((item, index) => {
+              const target = targetSets(item)
+              const done = item.sets.length
+              return (
+                <li key={`${item.name}-${index}`}>
+                  <button
+                    type="button"
+                    className="phone-row"
+                    aria-current={index === current ? 'step' : undefined}
+                    onClick={() => open(index)}
+                  >
+                    <span aria-hidden="true" className={`row-icon ${done && done >= target ? 'row-done' : ''}`}>
+                      {done && done >= target ? <Check size={20} /> : index + 1}
+                    </span>
+                    <span className="row-text">
+                      <strong>{item.name}</strong>
+                      <span className="muted small">
+                        {target > done ? `${done} of ${counted(target, 'set')}` : counted(done, 'set')}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+          <Button onClick={() => setPicking(true)}>
+            <Plus size={20} aria-hidden="true" />
+            Add exercises
           </Button>
-        )}
-        {after && (
-          <Button variant="ghost" className="exercise-after" onClick={() => open(current + 1)}>
-            <span>{after.name}</span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </Button>
-        )}
-      </nav>
+          <ExercisePicker
+            open={picking}
+            close={() => setPicking(false)}
+            taken={exercises.map((item) => item.name)}
+            onAdd={(names) => void change(withExercises(draft, names, exercises.length))}
+          />
+        </aside>
+      ) : (
+        <nav className="exercise-nav" aria-label="Exercises">
+          {before && (
+            <Button variant="ghost" onClick={() => open(current - 1)}>
+              <ChevronLeft size={18} aria-hidden="true" />
+              <span>{before.name}</span>
+            </Button>
+          )}
+          {after && (
+            <Button variant="ghost" className="exercise-after" onClick={() => open(current + 1)}>
+              <span>{after.name}</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Button>
+          )}
+        </nav>
+      )}
     </div>
   )
 }
@@ -544,16 +707,25 @@ function Logger({ initial }: { initial: WorkoutDraft }) {
 export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
   const [search] = useSearchParams()
   const id = search.get('id') ?? ''
-  // Read once: from here on, this screen owns the draft.
+  // Read once: from here on, this screen owns the draft until another tab changes it.
   const draft = useQuery({ ...draftQuery, staleTime: Infinity })
   const fresh = draft.isSuccess && !draft.data
   const plan = useQuery({ ...queries.plan(date, type), enabled: fresh })
   const planned = useQuery({ ...queries.workout(id), enabled: fresh && id !== '' })
-  const [initial, setInitial] = useState<WorkoutDraft | null>(null)
+  // Continues the day's own record when the address does not name one, so the day does not get a second.
+  const onDay = useQuery({ ...queries.workouts({ from: date, to: date }), enabled: fresh && id === '' })
+  const [initial, setInitial] = useState<Opened | null>(null)
+  const [version, setVersion] = useState(0)
+  useOtherTabs(
+    useCallback(() => {
+      setInitial(null)
+      setVersion((current) => current + 1)
+    }, []),
+  )
 
-  if (initial) return <Logger initial={initial} />
+  if (initial) return <Logger key={version} {...initial} />
   if (draft.data?.date === date) {
-    setInitial(draft.data)
+    setInitial({ draft: draft.data, inProgress: true, startNow: false })
     return null
   }
   if (draft.data) {
@@ -563,8 +735,8 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
       <div className="phone-page">
         <h1>Unfinished workout</h1>
         <p className="muted">
-          {workoutType(other.type || 'Workout')} on {fullDate(other.date)} has {count} logged{' '}
-          {count === 1 ? 'set' : 'sets'} and was not finished. Finish or discard it first.
+          {workoutType(other.type || 'Workout')} on {fullDate(other.date)} has {counted(count, 'logged set')} and was
+          not finished. Finish or discard it first.
         </p>
         <Button asChild variant="primary" className="log-set">
           <Link to={workoutLogUrl(other.date)} replace>
@@ -574,12 +746,30 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
       </div>
     )
   }
-  const failed = [draft, plan, planned].find((query) => query.isError)
+  const failed = [draft, plan, planned, onDay].find((query) => query.isError)
   if (failed) return <ErrorState error={failed.error} retry={() => void failed.refetch()} />
-  if (draft.isPending || plan.isPending || (id && planned.isPending)) return <Loading label="Loading workout" />
-  const workout = planned.data?.status === 'PLANNED' ? planned.data : null
+  if (draft.isPending || plan.isPending || (id ? planned.isPending : onDay.isPending))
+    return <Loading label="Loading workout" />
+  const own = onDay.data?.find(
+    (item) =>
+      !isRest(item.workoutType) &&
+      (!type || nameKey(item.workoutType) === nameKey(type)) &&
+      item.status !== 'COMPLETED',
+  )
+  const found = planned.data ?? own
+  const workout = found && found.status !== 'COMPLETED' ? found : null
   const chosen = workout?.workoutType ?? plan.data?.workoutType ?? type ?? ''
-  const started = startDraft(date, isRest(chosen) ? '' : chosen, plan.data ?? null, workout)
-  setInitial(started)
+  const next = startDraft(date, isRest(chosen) ? '' : chosen, plan.data ?? null, workout)
+  // Without exercises there is something to choose first. A finished day needs a second look, unless a workout was named.
+  const finished = onDay.data?.some((item) => item.status === 'COMPLETED' && !isRest(item.workoutType))
+  setInitial({
+    draft: next,
+    inProgress: false,
+    startNow:
+      search.has('start') &&
+      date === localDate() &&
+      Boolean(next.type && next.exercises.length) &&
+      (type != null || !finished),
+  })
   return null
 }

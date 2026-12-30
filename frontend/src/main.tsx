@@ -12,7 +12,7 @@ if (isApp) {
   const openPath = (path: string) => {
     // The card can open the logging screen while it is already open. Back should not return to a second copy.
     const replace = [path, router.state.location.pathname + router.state.location.search].every((to) =>
-      to.startsWith('/workouts?log='),
+      /^\/(workout\/|workouts\?log=)/.test(to),
     )
     void router.navigate(path, { replace })
   }

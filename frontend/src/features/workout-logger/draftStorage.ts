@@ -1,4 +1,5 @@
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { isApp } from '../../api/client'
 import type { WorkoutDraft } from './draft'
 
@@ -19,3 +20,15 @@ export const draftQuery = queryOptions({
     return value ? (JSON.parse(value) as WorkoutDraft) : null
   },
 })
+
+/** Two tabs share one workout, so a change made in another tab is read again before this one can write over it. */
+export function useOtherTabs(changed?: () => void) {
+  const cache = useQueryClient()
+  useEffect(() => {
+    const follow = (event: StorageEvent) => {
+      if (event.key === key) void cache.fetchQuery({ ...draftQuery, staleTime: 0 }).then(changed)
+    }
+    window.addEventListener('storage', follow)
+    return () => window.removeEventListener('storage', follow)
+  }, [cache, changed])
+}

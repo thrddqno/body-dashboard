@@ -3,7 +3,7 @@
     <string name="app_name">Body Dashboard</string>
     <string name="reminders">Daily reminders</string>
     <string name="reminder_workout">Today’s workout is not logged yet</string>
-    <string name="reminder_log">Today’s daily log is missing</string>
+    <string name="reminder_log">Today’s check-in is not done yet</string>
     <string name="reminder_text">Tap to open it</string>
     <string name="live_workout">Workout in progress</string>
     <string name="live_stop">Stop workout</string>
@@ -15,6 +15,6 @@
     <string name="widget_week_about">This week’s workouts, and a button to log.</string>
     <string name="widget_workout">Workout</string>
     <string name="widget_weight">Weight</string>
-    <string name="widget_log">Daily log</string>
+    <string name="widget_log">Check-in</string>
     <string name="widget_add">Log something</string>
 </resources>

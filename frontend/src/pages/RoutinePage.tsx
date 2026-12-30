@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Copy, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { PlanExercise, Routine, RoutineInput, Schedule } from '../api/contracts'
 import { invalidatePlans, queries } from '../api/queries'
+import { Confirm } from '../components/Confirm'
 import { ModalForm } from '../components/ModalForm'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Button, Field, Input } from '../components/ui'
@@ -17,6 +18,7 @@ import { SetsAndReps } from '../features/routines/SetsAndReps'
 import { nameKey } from '../features/workouts/rest'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import { localDate, shiftDate, workoutType } from '../utils/format'
 
 function nameError(name: string, id: string, routines: Routine[]) {
@@ -29,33 +31,6 @@ function nameError(name: string, id: string, routines: Routine[]) {
 }
 
 const listed = new Intl.ListFormat('en', { type: 'conjunction' })
-
-function Confirm(props: {
-  open: boolean
-  title: string
-  text: string
-  action: string
-  close: () => void
-  go: () => void
-}) {
-  const mobile = useMedia(mobileMedia)
-  return (
-    <ModalForm
-      mobile={mobile}
-      open={props.open}
-      onOpenChange={(next) => !next && props.close()}
-      title={props.title}
-      description={props.text}
-    >
-      <div className="form-footer">
-        <Button onClick={props.close}>Cancel</Button>
-        <Button variant="primary" onClick={props.go}>
-          {props.action}
-        </Button>
-      </div>
-    </ModalForm>
-  )
-}
 
 function RoutineForm({
   id,
@@ -82,23 +57,18 @@ function RoutineForm({
   const [picking, setPicking] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
-  const saved = useRef(false)
-  const dirty = name !== start.name || exercises !== start.exercises
-  const leaving = useBlocker(() => dirty && !saved.current)
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  const unsaved = useUnsavedChanges(
+    name !== start.name || exercises !== start.exercises,
+    'Your changes to this routine will be lost.',
+  )
 
   const save = useSave({
     save: (input: RoutineInput) => api.saveRoutine(id, input, routine),
     success: (result) => (result.archived ? 'Routine deleted.' : 'Routine saved.'),
     onCommitted: () => invalidatePlans(cache),
     onSaved: () => {
-      saved.current = true
-      void navigate('/routines', { replace: true })
+      unsaved.release()
+      void navigate('/training', { replace: true })
     },
   })
   const error = submitted ? nameError(name, id, routines) : undefined
@@ -131,7 +101,7 @@ function RoutineForm({
   return (
     <>
       <PageHeader
-        back="/routines"
+        back="/training"
         context="Routines"
         title={routine ? 'Edit routine' : 'New routine'}
         description={days.length ? `On ${listed.format(days)}` : undefined}
@@ -187,7 +157,7 @@ function RoutineForm({
           <div className="quiet-actions">
             <Button
               onClick={() =>
-                void navigate('/routines/new', {
+                void navigate('/training/routines/new', {
                   state: {
                     name: `${workoutType(routine.name)} copy`,
                     exercises,
@@ -247,14 +217,7 @@ function RoutineForm({
           save.submit({ ...routine!, archived: true })
         }}
       />
-      <Confirm
-        open={leaving.state === 'blocked'}
-        title="Leave without saving?"
-        text="Your changes to this routine will be lost."
-        action="Leave"
-        close={() => leaving.reset?.()}
-        go={() => leaving.proceed?.()}
-      />
+      {unsaved.question}
     </>
   )
 }

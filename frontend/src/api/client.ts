@@ -3,6 +3,7 @@ import type {
   DailyLog,
   DailyLogInput,
   Dashboard,
+  DashboardDay,
   DateRange,
   LastExercise,
   Measurement,
@@ -42,7 +43,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   signal?: AbortSignal
-  method?: 'POST' | 'PUT' | 'PATCH'
+  method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   /** What the form started from. Only the phone app uses it, to tell edits from fields that were left alone. */
   base?: unknown
@@ -90,6 +91,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(response.status, message, fieldErrors)
   }
 
+  if (response.status === 204) return undefined as T
   try {
     return (await response.json()) as T
   } catch (error) {
@@ -115,8 +117,14 @@ function dateQuery(range?: DateRange) {
   return query(range && { from: range.from, to: range.to })
 }
 
+/** @param base what the form started from, so fields changed elsewhere since then are kept */
+function changes(values: object, base: object | null): RequestOptions {
+  return isApp ? { method: 'PUT', body: values, base } : { method: 'PATCH', body: { values, base } }
+}
+
 export const api = {
   dashboard: (signal?: AbortSignal) => apiRequest<Dashboard>('/dashboard', { signal }),
+  days: (range: DateRange, signal?: AbortSignal) => apiRequest<DashboardDay[]>(`/days${dateQuery(range)}`, { signal }),
   weekly: (signal?: AbortSignal) => apiRequest<WeeklyAnalytics>('/analytics/weekly', { signal }),
   plan: (date: string, type?: string, signal?: AbortSignal) =>
     optional(
@@ -149,17 +157,28 @@ export const api = {
     apiRequest<Workout>('/workouts', { method: 'POST', body }),
   updateWorkout: (id: string, body: WorkoutInput, base?: Workout) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
+  /** Changes a finished workout, which `updateWorkout` refuses. Its status stays. */
+  correctWorkout: (id: string, values: WorkoutInput, base: Workout) =>
+    apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/correction`, changes(values, base)),
+  /** @param seen what is on screen. A version changed since then is refused with 409. */
+  deleteWorkout: (seen: Workout) =>
+    apiRequest<void>(`/workouts/${encodeURIComponent(seen.id)}`, { method: 'DELETE', body: seen }),
   updateStatus: (id: string, status: WorkoutStatus) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   measurements: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Measurement[]>(`/body-metrics${dateQuery(range)}`, { signal }),
   createMeasurement: (body: MeasurementInput) => apiRequest<Measurement>('/body-metrics', { method: 'POST', body }),
+  correctMeasurement: (values: MeasurementInput, base: Measurement) =>
+    apiRequest<Measurement>(`/body-metrics/${encodeURIComponent(base.id)}`, changes(values, base)),
+  /** @param seen what is on screen. A version changed since then is refused with 409. */
+  deleteMeasurement: (seen: Measurement) =>
+    apiRequest<void>(`/body-metrics/${encodeURIComponent(seen.id)}`, { method: 'DELETE', body: seen }),
   dailyLogs: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
   dailyLog: (date: string, signal?: AbortSignal) =>
     optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
-  saveDailyLog: (date: string, body: DailyLogInput, base?: DailyLogInput | null) =>
-    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body, base }),
+  saveDailyLog: (date: string, values: DailyLogInput, base: DailyLogInput | null) =>
+    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, changes(values, base)),
   latestAnalysis: (signal?: AbortSignal) => optional(apiRequest<Analysis>('/ai-analysis/weekly/latest', { signal })),
   generateAnalysis: () => apiRequest<Analysis>('/ai-analysis/weekly', { method: 'POST', body: {} }),
 }

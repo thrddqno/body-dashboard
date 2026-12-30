@@ -8,7 +8,7 @@ import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { ErrorState, Loading } from '../components/shared'
 import { Button } from '../components/ui'
-import { dateLabel, formatValue, workoutType } from '../utils/format'
+import { dateLabel, durationText, formatValue, workoutType } from '../utils/format'
 import {
   cardScale,
   chooseSide,
@@ -86,6 +86,12 @@ function Done({ workout, card, photo }: { workout: Workout; card: Card; photo?: 
         <p className="muted">Saved on this phone</p>
       </div>
       <dl className="panel done-stats">
+        {workout.durationMinutes != null && (
+          <div>
+            <dd>{durationText(workout.durationMinutes)}</dd>
+            <dt>duration</dt>
+          </div>
+        )}
         <div>
           <dd>{formatValue(Math.round(card.volumeKg))}</dd>
           <dt>kg lifted</dt>

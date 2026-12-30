@@ -11,7 +11,7 @@ public class ConnectorException extends RuntimeException {
         CONFIGURATION("The AI connector configuration could not be read or saved. Check its backend file permissions."),
         INVALID_SETTINGS(
                 "Check the connector settings. Use a valid model and an HTTPS API URL without embedded credentials."),
-        DISABLED("Select an AI connector in Settings first.");
+        DISABLED("Select an AI connector under You, AI first.");
         public final String message;
 
         Code(String message) {

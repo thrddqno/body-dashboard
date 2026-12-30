@@ -45,9 +45,3 @@ export function monthRange(month: string) {
   const next = shiftDate(from, 31).slice(0, 7)
   return { from, to: shiftDate(`${next}-01`, -1) }
 }
-
-/** The month to look back on: this one on its last day, or the one before during the first week. */
-export function recapMonth(today: string) {
-  if (shiftDate(today, 1).endsWith('-01')) return today.slice(0, 7)
-  return Number(today.slice(8)) <= 7 ? shiftDate(today, -7).slice(0, 7) : null
-}

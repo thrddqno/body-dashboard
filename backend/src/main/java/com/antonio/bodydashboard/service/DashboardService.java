@@ -7,6 +7,7 @@ import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
+import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.mapper.DailyLogMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
@@ -16,13 +17,13 @@ import com.antonio.bodydashboard.service.analytics.FitnessGoals;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
+import com.antonio.bodydashboard.service.analytics.WorkoutWeek;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
@@ -96,6 +97,16 @@ public class DashboardService {
         return new DashboardResponse(todayResponse, bodyResponse, trainingResponse, getDays(weekStart, weekEnd));
     }
 
+    /** {@link #getDays} for a range somebody asked for: valid, and at most a year. */
+    @Transactional(readOnly = true)
+    public List<DashboardResponse.Day> getDaysInRange(LocalDate from, LocalDate to) {
+        DateRanges.requireValid("Day", from, to);
+        if (from.plusYears(1).isBefore(to)) {
+            throw new InvalidRequestException("Day date range must not be longer than a year");
+        }
+        return getDays(from, to);
+    }
+
     /** Status and recorded facts for each day from {@code start} to {@code end}, inclusive. */
     @Transactional(readOnly = true)
     public List<DashboardResponse.Day> getDays(LocalDate start, LocalDate end) {
@@ -115,25 +126,19 @@ public class DashboardService {
         for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
             List<Workout> records = workoutsByDate.getOrDefault(date, List.of());
             String scheduledType = schedule.get(date);
-            Optional<Workout> plannedTraining = firstTraining(records, WorkoutStatus.PLANNED);
-            Workout session = firstTraining(records, WorkoutStatus.COMPLETED)
-                    .or(() -> firstTraining(records, WorkoutStatus.MISSED))
-                    .or(() -> plannedTraining)
-                    .or(() -> records.stream().filter(DashboardService::isRest).findFirst())
-                    .orElse(null);
-            String displayType = records.stream()
-                    .filter(record -> !isRest(record))
-                    .findFirst()
-                    .map(Workout::getWorkoutType)
-                    .or(() -> Optional.ofNullable(scheduledType))
-                    .or(() -> records.stream().findFirst().map(Workout::getWorkoutType))
+            Workout session = WorkoutWeek.firstTraining(records, WorkoutStatus.COMPLETED)
+                    .or(() -> WorkoutWeek.firstTraining(records, WorkoutStatus.MISSED))
+                    .or(() -> WorkoutWeek.firstTraining(records, WorkoutStatus.PLANNED))
+                    .or(() -> records.stream()
+                            .filter(record -> WorkoutWeek.isRest(record.getWorkoutType()))
+                            .findFirst())
                     .orElse(null);
             DailyLog log = logsByDate.get(date);
             days.add(new DashboardResponse.Day(
                     date,
-                    scheduledStatus(date, today, scheduledType, records),
-                    plannedTraining.map(Workout::getWorkoutType).orElse(scheduledType),
-                    displayType,
+                    WorkoutWeek.status(date, today, scheduledType, records),
+                    WorkoutWeek.plannedType(scheduledType, records),
+                    WorkoutWeek.workoutType(scheduledType, records),
                     session == null ? null : toWorkoutSummaryResponse(session),
                     log == null ? null : log.getSleepMinutes(),
                     log == null ? null : log.getSteps(),
@@ -141,48 +146,6 @@ public class DashboardService {
                     weightByDate.get(date)));
         }
         return days;
-    }
-
-    /**
-     * Status of one scheduled day: recorded training wins (completed, then missed, then planned),
-     * then a rest plan or rest record, then the schedule relative to today.
-     */
-    static DashboardResponse.DayStatus scheduledStatus(
-            LocalDate date, LocalDate today, String scheduledType, List<Workout> records) {
-        if (firstTraining(records, WorkoutStatus.COMPLETED).isPresent()) {
-            return DashboardResponse.DayStatus.DONE;
-        }
-        if (firstTraining(records, WorkoutStatus.MISSED).isPresent()) {
-            return DashboardResponse.DayStatus.MISSED;
-        }
-        boolean hasPlannedTraining =
-                firstTraining(records, WorkoutStatus.PLANNED).isPresent();
-        if (!hasPlannedTraining) {
-            if (isRest(scheduledType) || records.stream().anyMatch(DashboardService::isRest)) {
-                return DashboardResponse.DayStatus.REST;
-            }
-            if (scheduledType == null) {
-                return DashboardResponse.DayStatus.NO_PLAN;
-            }
-        }
-        if (date.isBefore(today)) {
-            return DashboardResponse.DayStatus.MISSED;
-        }
-        return date.equals(today) ? DashboardResponse.DayStatus.TODAY : DashboardResponse.DayStatus.PLANNED;
-    }
-
-    private static Optional<Workout> firstTraining(List<Workout> records, WorkoutStatus status) {
-        return records.stream()
-                .filter(record -> !isRest(record) && record.getStatus() == status)
-                .findFirst();
-    }
-
-    private static boolean isRest(Workout workout) {
-        return isRest(workout.getWorkoutType());
-    }
-
-    private static boolean isRest(String workoutType) {
-        return workoutType != null && "REST".equalsIgnoreCase(workoutType.trim());
     }
 
     private BigDecimal weightRemainingKg(BigDecimal currentWeightKg) {

@@ -133,13 +133,13 @@ This starts PostgreSQL and the Spring Boot backend on `http://localhost:8080`.
 
 Flyway is enabled and Hibernate is configured with `ddl-auto: validate`. Add schema changes under `backend/src/main/resources/db/migration/` as versioned migrations.
 
-### AI connectors and Settings
+### AI connectors and assistants
 
-Open **Settings → AI connectors** to select Codex, Claude Code, an OpenAI-compatible API, or Disabled. **Settings → MCP** contains assistant setup and server tool discovery. The old MCP address redirects to Settings.
+Open **You → AI** to select Codex, Claude Code, an OpenAI-compatible API, or Disabled. **You → Assistants** contains assistant setup and server tool discovery. Old addresses lead to the new pages.
 
 Claude and Codex generate analysis through installed CLIs using their existing terminal sign-ins. Use the [host backend deployment guide](deploy/README.md) to run the backend alongside those CLIs while retaining PostgreSQL in Docker. For API settings in Docker, configure `AI_CONNECTOR_SETTINGS_FILE` with a writable persistent mount owned by container user `10001`.
 
-Connector changes apply to the next analysis without restarting. API keys entered in Settings are saved in a private backend configuration file and never returned by settings reads. Connection tests use synthetic input and do not modify fitness records or analysis history. Fitness calculations remain backend-owned. Weekly reports request detailed explanations and prioritized actions across training, recovery, activity, weight, and logging. The API weekly output ceiling is 4,096 tokens; the report can be shorter when evidence is sparse.
+Connector changes apply to the next analysis without restarting. API keys entered there are saved in a private backend configuration file and never returned by settings reads. Connection tests use synthetic input and do not modify fitness records or analysis history. Fitness calculations remain backend-owned. Weekly reports request detailed explanations and prioritized actions across training, recovery, activity, weight, and logging. The API weekly output ceiling is 4,096 tokens; the report can be shorter when evidence is sparse.
 
 ### Environment configuration
 
@@ -198,18 +198,18 @@ Docker publishes the backend only on host loopback at `127.0.0.1:8080`. `SERVER_
 |---|---|---|
 | `get_workouts` | `from`, `to` as `YYYY-MM-DD` | Workouts in an inclusive range of at most 366 days |
 | `get_workout_by_date` | `date` as `YYYY-MM-DD` | All workouts for the date and a `found` flag |
-| `get_weekly_workout_summary` | Monday `weekStart` as `YYYY-MM-DD` | Deterministic completed/missed counts, adherence, volume, and personal records |
+| `get_weekly_workout_summary` | Monday `weekStart` as `YYYY-MM-DD` | Deterministic counts of scheduled workouts done, missed, made up and extra, adherence, volume, and personal records |
 | `get_training_plan` | `date` as `YYYY-MM-DD` | Persisted recurring plan for the date |
 | `get_latest_analysis` | None | Latest stored weekly AI analysis, without generating one |
 | `get_daily_logs` / `get_body_metrics` | `from`, `to` | Records in an inclusive range of at most 366 days |
 | `create_workout` | `request`: existing WorkoutRequest fields | Saved workout |
 | `update_workout` | `id`, `request`: WorkoutRequest | Replaced editable workout; status unchanged |
 | `update_workout_status` | `id`, `request`: `{status}` | Updated workout |
-| `save_daily_log` | `date`, `request`: DailyLogRequest | Created or fully replaced daily record |
+| `save_daily_log` | `date`, `request`: only the DailyLogRequest fields to change, optional `clear`: names of fields to empty | Daily record; other fields keep their value |
 | `add_body_metric` | `request`: BodyMetricRequest | Saved measurement; weight required |
 
 Write tools apply the same DTO validation and services as REST. Read existing
-records before replacing them: omitted optional fields are cleared. Completed
+workouts before replacing them: omitted optional fields are cleared. Completed
 workouts cannot be edited. No delete or measurement-edit tool is exposed.
 Create operations must not be automatically retried; check records after an
 uncertain outcome. Tool approvals are managed by the assistant client.

@@ -18,7 +18,7 @@ public record WeeklyAiAnalysisResponse(
      * Whether the analysis still describes current data; recomputed whenever a stored analysis is read.
      *
      * @param previousWeek the analysed week ended before the current week started
-     * @param updatedSinceGenerated a body metric, daily log, or workout was created or changed afterwards
+     * @param updatedSinceGenerated a body metric, daily log, or workout was created, changed or deleted afterwards
      */
     public record Freshness(boolean previousWeek, boolean updatedSinceGenerated) {
         public static final Freshness CURRENT = new Freshness(false, false);

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.antonio.bodydashboard.dto.WorkoutResponse;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.service.WorkoutService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,7 @@ class WorkoutMcpToolsTest {
     }
 
     private WorkoutResponse workout(LocalDate date, Long id) {
-        return new WorkoutResponse(id, date, "PUSH", WorkoutStatus.COMPLETED, null, List.of(), null, null);
+        return new WorkoutResponse(
+                id, date, "PUSH", WorkoutStatus.COMPLETED, null, List.of(), null, null, null, 0, BigDecimal.ZERO, 0);
     }
 }

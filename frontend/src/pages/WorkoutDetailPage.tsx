@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleCheck, Pencil, Share2 } from 'lucide-react'
+import { CircleCheck, Pencil, Share2 } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isApp } from '../api/client'
@@ -9,10 +9,12 @@ import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from 
 import { Button, Field, SelectField, Table } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { SettingsList } from '../features/settings/SettingsList'
+import { workoutFacts } from '../features/workouts/facts'
 import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import { formatValue, fullDate, workoutType } from '../utils/format'
 
 const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
@@ -22,6 +24,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
   const mobile = useMedia(mobileMedia)
   const id = String(workout.id)
   const [status, setStatus] = useState(workout.status)
+  const unsaved = useUnsavedChanges(status !== workout.status, 'The new status will not be saved.')
   const save = useSave({
     save: (selected: WorkoutStatus) => api.updateStatus(id, selected),
     success: 'Workout status updated.',
@@ -30,7 +33,6 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
       invalidateRecordViews(cache, queryKeys.workouts)
     },
   })
-  const note = workout.status === 'COMPLETED' && 'Completed workout details are read-only.'
   if (mobile)
     return (
       <div>
@@ -49,7 +51,6 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
                   onChange: (next) => save.submit(next as WorkoutStatus),
                 },
               ],
-              note,
             },
           ]}
         />
@@ -84,7 +85,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
         </Button>
         {save.isError && <ErrorState error={save.error} retry={save.retry} />}
       </form>
-      {note && <p className="muted small completed-note">{note}</p>}
+      {unsaved.question}
     </Panel>
   )
 }
@@ -116,38 +117,38 @@ function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => 
 
 function WorkoutDetails({ workout }: { workout: Workout }) {
   const [editing, setEditing] = useState(false)
-  const canEdit = workout.status !== 'COMPLETED'
+  const completed = workout.status === 'COMPLETED'
   return (
     <>
-      <Link className="back-link wide-only" to="/workouts">
-        <ArrowLeft size={16} />
-        All workouts
-      </Link>
       <PageHeader
-        back="/workouts"
-        context="Workout record"
+        back="/training/history"
         title={workoutType(workout.workoutType)}
-        description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
+        description={
+          <>
+            <time dateTime={workout.date}>{fullDate(workout.date)}</time>
+            {workoutFacts(workout).map((fact) => `, ${fact}`)}
+          </>
+        }
         action={
-          canEdit
-            ? !editing && (
-                <Button variant="primary" onClick={() => setEditing(true)}>
-                  <Pencil size={16} />
-                  <span className="action-label">Edit workout</span>
-                </Button>
-              )
-            : isApp &&
-              !isRest(workout.workoutType) && (
+          !editing && (
+            <>
+              <Button variant={completed ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
+                <Pencil size={16} aria-hidden="true" />
+                <span className="action-label">Edit workout</span>
+              </Button>
+              {isApp && completed && !isRest(workout.workoutType) && (
                 <Button asChild variant="primary">
                   <Link to="?done">
                     <Share2 size={16} aria-hidden="true" />
                     <span className="action-label">Photo and sharing</span>
                   </Link>
                 </Button>
-              )
+              )}
+            </>
+          )
         }
       />
-      {editing && canEdit ? (
+      {editing ? (
         <EditWorkout workout={workout} onCancel={() => setEditing(false)} />
       ) : (
         <div className="detail-grid">
@@ -216,7 +217,7 @@ export function WorkoutDetailPage() {
   if (!workout.data)
     return (
       <>
-        <PageHeader back="/workouts" context="Workout record" title="Workout detail" />
+        <PageHeader back="/training/history" title="Workout detail" />
         {workout.isError ? (
           <ErrorState error={workout.error} retry={() => void workout.refetch()} />
         ) : (

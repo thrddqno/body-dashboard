@@ -51,6 +51,11 @@ public class GlobalExceptionHandler {
         return conflict(exception.getMessage());
     }
 
+    @ExceptionHandler(RecordChangedException.class)
+    public ResponseEntity<ApiError> handleRecordChanged(RecordChangedException exception) {
+        return conflict(exception.getMessage());
+    }
+
     @ExceptionHandler(ConnectorException.class)
     public ResponseEntity<ApiError> handleConnectorException(ConnectorException exception) {
         HttpStatus status = exception.code() == ConnectorException.Code.BUSY

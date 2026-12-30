@@ -3,6 +3,7 @@ package com.antonio.bodydashboard.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,12 +21,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class DailyLogControllerTest {
+
+    private static final LocalDate DAY = LocalDate.of(2026, 8, 30);
 
     @Autowired
     private MockMvc mockMvc;
@@ -141,6 +145,88 @@ class DailyLogControllerTest {
         assertThat(replaced.getSleepMinutes()).isNull();
         assertThat(replaced.getSteps()).isNull();
         assertThat(replaced.getEnergy()).isNull();
+    }
+
+    @Test
+    void keepsStepsChangedElsewhereWhenOnlyEnergyIsSaved() throws Exception {
+        DailyLog opened = saveDailyLog(DAY, 400, 3000, EnergyLevel.LOW);
+        opened.setSteps(9000);
+        dailyLogRepository.save(opened);
+
+        patchDay("""
+                {"values": {"sleepMinutes": 400, "steps": 3000, "energy": "HIGH"},
+                 "base": {"sleepMinutes": 400, "steps": 3000, "energy": "LOW"}}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps").value(9000))
+                .andExpect(jsonPath("$.energy").value("HIGH"))
+                .andExpect(jsonPath("$.sleepMinutes").value(400));
+    }
+
+    @Test
+    void emptiesOnlyTheFieldThatWasClearedOnPurpose() throws Exception {
+        saveDailyLog(DAY, 400, 3000, EnergyLevel.LOW);
+
+        patchDay("""
+                {"values": {"steps": 3000, "energy": "LOW"},
+                 "base": {"sleepMinutes": 400, "steps": 3000, "energy": "LOW"}}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sleepMinutes").doesNotExist())
+                .andExpect(jsonPath("$.steps").value(3000))
+                .andExpect(jsonPath("$.energy").value("LOW"));
+    }
+
+    @Test
+    void theSaveBeingMadeWinsWhenTheSameFieldAlsoChangedElsewhere() throws Exception {
+        saveDailyLog(DAY, 400, 9000, EnergyLevel.LOW);
+
+        patchDay("""
+                {"values": {"sleepMinutes": 400, "steps": 7000, "energy": "LOW"},
+                 "base": {"sleepMinutes": 400, "steps": 3000, "energy": "LOW"}}""").andExpect(status().isOk()).andExpect(jsonPath("$.steps").value(7000));
+    }
+
+    @Test
+    void savesADayWithoutARecordAndKeepsOneMadeMeanwhile() throws Exception {
+        patchDay("""
+                {"values": {"energy": "HIGH"}, "base": null}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value("2026-08-30"))
+                .andExpect(jsonPath("$.energy").value("HIGH"));
+
+        // This form was also opened before the day had a record.
+        patchDay("""
+                {"values": {"steps": 5000}, "base": null}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps").value(5000))
+                .andExpect(jsonPath("$.energy").value("HIGH"));
+
+        assertThat(dailyLogRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void anUnchangedFormIsNotAnEdit() throws Exception {
+        saveDailyLog(DAY, 400, 3000, EnergyLevel.LOW);
+
+        String same = "{\"sleepMinutes\": 400, \"steps\": 3000, \"energy\": \"LOW\"}";
+        patchDay("{\"values\": " + same + ", \"base\": " + same + "}").andExpect(status().isOk());
+
+        assertThat(dailyLogRepository.findByDate(DAY).orElseThrow().getEditedAt())
+                .isNull();
+    }
+
+    @Test
+    void refusesInvalidChangesAndNamesTheField() throws Exception {
+        patchDay("""
+                {"values": {"steps": -1}, "base": null}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['values.steps']").value("steps must be greater than or equal to 0"));
+        patchDay("{}").andExpect(status().isBadRequest());
+        assertThat(dailyLogRepository.count()).isZero();
+    }
+
+    private ResultActions patchDay(String body) throws Exception {
+        return mockMvc.perform(patch("/api/daily-logs/{date}", DAY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     @Test

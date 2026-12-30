@@ -6,18 +6,24 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { TrainingPlan, Workout, WorkoutInput, WorkoutStatus } from '../../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
+import { DeleteRecord } from '../../components/DeleteRecord'
+import { workoutDeletionWarning } from '../../components/deletion'
 import { Empty, ErrorState, Loading } from '../../components/shared'
 import { Button, Field, Input, SelectField } from '../../components/ui'
 import { usePlanSuggestions } from '../../hooks/usePlanSuggestions'
 import { useSave } from '../../hooks/useSave'
-import { recordDate } from '../../utils/format'
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges'
+import { recordDate, workoutType } from '../../utils/format'
 import { ExercisePicker } from '../exercises/ExercisePicker'
+import { workoutFacts } from '../workouts/facts'
 import { isRest } from '../workouts/rest'
 import { statusOptions } from '../workouts/status'
 import { useWorkoutTypes } from '../workouts/types'
 import type { DraftExercise } from './draft'
 import { hasValues, initialExercises, newExercise, switchPlanExercises, validateSet, workoutPayload } from './draft'
 import { SetEditor } from './SetEditor'
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 function setProgress(exercise: DraftExercise) {
   const entered = exercise.sets.filter((set) => hasValues(set) && Object.keys(validateSet(set)).length === 0).length
@@ -55,17 +61,32 @@ export function WorkoutEditor({
   const [picking, setPicking] = useState(false)
   const exercise = exercises.find((item) => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
+  const entered = workoutPayload({ date: workoutDate, type, status, notes, exercises }).body
+  const [opened] = useState(entered)
+  const unsaved = useUnsavedChanges(!same(entered, opened), 'What you entered for this workout will be lost.')
   const saved = useSave({
-    save: (body: WorkoutInput) =>
-      workout ? api.updateWorkout(String(workout.id), body, started) : api.createWorkout(body),
+    save: (body: WorkoutInput) => {
+      if (!workout || !started) return api.createWorkout(body)
+      const values = {
+        ...body,
+        durationMinutes: workout.durationMinutes,
+        // The form renumbers and trims. Sets nobody touched go back as they were, so they do not count as a change.
+        exercises: same(body.exercises, opened.exercises) ? started.exercises : body.exercises,
+      }
+      const id = String(started.id)
+      return started.status === 'COMPLETED'
+        ? api.correctWorkout(id, values, started)
+        : api.updateWorkout(id, values, started)
+    },
     success: (result) => (isRest(result.workoutType) ? 'Rest day saved.' : 'Workout saved.'),
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
+      unsaved.release()
       if (workout) onCancel?.()
-      else void navigate(`/workouts/${result.id}`)
+      else void navigate(`/training/workouts/${result.id}`)
     },
   })
 
@@ -314,10 +335,28 @@ export function WorkoutEditor({
             )}
           </Field>
         </section>
+        {workout && (
+          <DeleteRecord
+            record="workout"
+            text={`${[`${workoutType(workout.workoutType)}, ${recordDate(workout.date)}`, ...workoutFacts(workout)].join(' · ')}. ${workoutDeletionWarning}`}
+            remove={() => api.deleteWorkout(workout)}
+            onDeleted={async () => {
+              unsaved.release()
+              await navigate('/training/history', { replace: true })
+              cache.setQueryData(queries.workout(String(workout.id)).queryKey, null)
+              invalidateRecordViews(cache, queryKeys.workouts)
+            }}
+            onChanged={() => {
+              invalidateRecordViews(cache, queryKeys.workouts)
+              unsaved.release()
+              onCancel?.()
+            }}
+          />
+        )}
         {saved.isError && <ErrorState error={saved.error} retry={saved.retry} />}
         <div className="workout-actions">
           {workout ? (
-            <Button onClick={onCancel}>Cancel edit</Button>
+            <Button onClick={() => unsaved.ask(() => onCancel?.())}>Cancel edit</Button>
           ) : (
             <Button
               aria-pressed={rest}
@@ -337,6 +376,7 @@ export function WorkoutEditor({
           </Button>
         </div>
       </fieldset>
+      {unsaved.question}
     </form>
   )
 }

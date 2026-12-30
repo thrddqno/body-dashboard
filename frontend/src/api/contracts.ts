@@ -22,6 +22,7 @@ export interface WorkoutInput {
   status: WorkoutStatus
   notes: string | null
   exercises: ExerciseInput[]
+  durationMinutes?: number | null
 }
 
 /** A UUID for workouts created in the phone app. */
@@ -46,6 +47,10 @@ export interface WorkoutSummary extends Omit<WorkoutInput, 'exercises'> {
 
 export interface Workout extends WorkoutSummary {
   exercises: WorkoutExercise[]
+  sets: number
+  volumeKg: number
+  /** Exercises whose heaviest set beats every earlier workout's. */
+  newRecords: number
 }
 
 export interface WorkoutPage {
@@ -201,7 +206,13 @@ export interface WeeklyAnalytics {
     sleepDaysLogged: number
     stepsDaysLogged: number
   }
-  training: { completedWorkouts: number; missedWorkouts: number; adherencePercentage: number | null }
+  /** Scheduled workouts only. Extra ones are finished workouts beyond the schedule. */
+  training: {
+    completedWorkouts: number
+    missedWorkouts: number
+    adherencePercentage: number | null
+    extraWorkouts: number
+  }
   decision: { verdict: string; sufficientData: boolean; factors: string[] }
 }
 

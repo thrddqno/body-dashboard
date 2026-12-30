@@ -7,7 +7,7 @@ import { remindersQuery } from '../phone'
 
 const kinds: { kind: ReminderKind; title: string; label: string }[] = [
   { kind: 'WORKOUT', title: 'Planned workout', label: 'Remind me to log it' },
-  { kind: 'LOG', title: 'Daily log', label: 'Remind me when it’s missing' },
+  { kind: 'LOG', title: 'Check-in', label: 'Remind me when sleep or energy is missing' },
 ]
 
 export function ReminderSettings() {
@@ -45,12 +45,7 @@ export function ReminderSettings() {
   ]
   return (
     <>
-      <PageHeader
-        back="/more"
-        context="Settings"
-        title="Reminders"
-        description="Once a day, and only when something is still missing."
-      />
+      <PageHeader back="/you" title="Reminders" description="Once a day, and only when something is still missing." />
       {reminders.isError ? (
         <ErrorState error={reminders.error} retry={() => void reminders.refetch()} />
       ) : !data ? (

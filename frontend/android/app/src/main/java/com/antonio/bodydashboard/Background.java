@@ -26,16 +26,6 @@ import org.json.JSONObject;
 final class Background {
 
     private static final Object LOCK = new Object();
-    private static final String[] LOG_FIELDS = {
-        "sleepMinutes",
-        "steps",
-        "energy",
-        "painNotes",
-        "recoveryNotes",
-        "estimatedCalories",
-        "estimatedProteinGrams",
-    };
-
     private Background() {}
 
     static SharedPreferences prefs(Context context) {
@@ -134,7 +124,8 @@ final class Background {
         JSONArray logs = records.getJSONArray("dailyLogs");
         for (int i = 0; i < logs.length(); i++) {
             JSONObject log = logs.getJSONObject(i);
-            if (!onlyImported(log)) logged.add(log.getString("date"));
+            // The check-in is done with sleep and energy. checkedIn in features/today/model.ts has the same rule.
+            if (!log.isNull("sleepMinutes") && !log.isNull("energy")) logged.add(log.getString("date"));
         }
         JSONObject result = new JSONObject();
         JSONArray days = records.getJSONArray("days");
@@ -162,16 +153,6 @@ final class Background {
                 return routine.getJSONArray("exercises").length();
         }
         return 0;
-    }
-
-    /** Whether Mi Fitness filled in all there is, so the day still needs the person's own log. */
-    private static boolean onlyImported(JSONObject log) {
-        JSONArray imported = log.optJSONArray("importedFields");
-        if (imported == null || imported.length() == 0) return false;
-        Set<String> fields = new HashSet<>();
-        for (int i = 0; i < imported.length(); i++) fields.add(imported.optString(i));
-        for (String field : LOG_FIELDS) if (!log.isNull(field) && !fields.contains(field)) return false;
-        return true;
     }
 
     /** Today as last known, or null when there has been no sync for two weeks. */

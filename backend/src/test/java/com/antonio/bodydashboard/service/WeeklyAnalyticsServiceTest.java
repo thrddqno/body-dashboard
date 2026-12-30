@@ -57,6 +57,7 @@ class WeeklyAnalyticsServiceTest {
         saveDailyLog(LocalDate.of(2026, 8, 26), 366, 4800);
         saveDailyLog(LocalDate.of(2026, 8, 31), 600, 10000);
 
+        // The schedule the database starts with has Monday, Tuesday, Saturday and Sunday. Today is Sunday.
         saveWorkout(LocalDate.of(2026, 8, 24), WorkoutStatus.COMPLETED);
         saveWorkout(LocalDate.of(2026, 8, 25), WorkoutStatus.COMPLETED);
         saveWorkout(LocalDate.of(2026, 8, 26), WorkoutStatus.COMPLETED);
@@ -71,13 +72,14 @@ class WeeklyAnalyticsServiceTest {
         assertThat(summary.body().weightChangeKg()).isEqualByComparingTo("-0.50");
         assertThat(summary.recovery().averageSleepHours()).isEqualByComparingTo("6.2");
         assertThat(summary.recovery().averageSteps()).isEqualTo(4800);
-        assertThat(summary.training().completedWorkouts()).isEqualTo(3);
-        assertThat(summary.training().missedWorkouts()).isEqualTo(1);
-        assertThat(summary.training().adherencePercentage()).isEqualByComparingTo("75.0");
+        assertThat(summary.training().completedWorkouts()).isEqualTo(2);
+        assertThat(summary.training().missedWorkouts()).isEqualTo(2);
+        assertThat(summary.training().extraWorkouts()).isEqualTo(1);
+        assertThat(summary.training().adherencePercentage()).isEqualByComparingTo("50.0");
     }
 
     @Test
-    void returnsEmptyFactsWhenCurrentWeekHasNoData() {
+    void countsScheduledDaysAsMissedWhenNothingWasLogged() {
         var summary = weeklyAnalyticsService.getCurrentWeekSummary();
 
         assertThat(summary.period().start()).isEqualTo(LocalDate.of(2026, 8, 24));
@@ -87,8 +89,8 @@ class WeeklyAnalyticsServiceTest {
         assertThat(summary.recovery().averageSleepHours()).isNull();
         assertThat(summary.recovery().averageSteps()).isNull();
         assertThat(summary.training().completedWorkouts()).isZero();
-        assertThat(summary.training().missedWorkouts()).isZero();
-        assertThat(summary.training().adherencePercentage()).isNull();
+        assertThat(summary.training().missedWorkouts()).isEqualTo(3);
+        assertThat(summary.training().adherencePercentage()).isEqualByComparingTo("0");
     }
 
     private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {

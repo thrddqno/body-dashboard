@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
+import com.antonio.bodydashboard.dto.DailyLogChanges;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.DailyLogResponse;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
@@ -108,7 +109,7 @@ class PostgresPersistenceIT {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied())
                 .extracting(info -> info.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
     }
 
     @Test
@@ -173,7 +174,8 @@ class PostgresPersistenceIT {
                 WorkoutStatus.COMPLETED,
                 null,
                 List.of(new WorkoutExerciseRequest(
-                        "Bench Press", 1, List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))));
+                        "Bench Press", 1, List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))),
+                55);
         Long workoutId = workoutService.create(workout).id();
         assertThat(jdbcTemplate.queryForObject(
                         "select count(*) from workout_exercises where workout_id = ?", Long.class, workoutId))
@@ -193,14 +195,16 @@ class PostgresPersistenceIT {
                         List.of(new WorkoutExerciseRequest(
                                 " Bench Press ",
                                 1,
-                                List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false))))))
+                                List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))),
+                        null))
                 .id();
         workoutService.create(new WorkoutRequest(
                 LocalDate.of(2026, 2, 3),
                 "UPPER",
                 WorkoutStatus.COMPLETED,
                 null,
-                List.of(new WorkoutExerciseRequest("bench press", 1, List.of()))));
+                List.of(new WorkoutExerciseRequest("bench press", 1, List.of())),
+                null));
 
         assertThat(workoutService.findLastExercise("BENCH PRESS", LocalDate.of(2026, 2, 10), null))
                 .hasValueSatisfying(last -> {
@@ -287,6 +291,29 @@ class PostgresPersistenceIT {
             assertThat(persisted.getEstimatedCalories()).isEqualTo(2500);
             assertThat(persisted.getEstimatedProteinGrams()).isEqualTo(170);
         }
+    }
+
+    @Test
+    void concurrentChangesToDifferentDailyFieldsAreBothKept() throws Exception {
+        LocalDate date = LocalDate.of(2026, 4, 2);
+        DailyLogRequest steps = new DailyLogRequest(null, 9000, null, null, null, null, null);
+        DailyLogRequest energy = new DailyLogRequest(null, null, EnergyLevel.HIGH, null, null, null, null);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            List<Future<DailyLogResponse>> saves = List.of(steps, energy).stream()
+                    .map(values -> executor.submit(() -> {
+                        start.await();
+                        return dailyLogService.saveChanges(date, new DailyLogChanges(values, null));
+                    }))
+                    .toList();
+            start.countDown();
+            for (var save : saves) save.get(15, TimeUnit.SECONDS);
+        }
+
+        var persisted = dailyLogRepository.findByDate(date).orElseThrow();
+        assertThat(persisted.getSteps()).isEqualTo(9000);
+        assertThat(persisted.getEnergy()).isEqualTo(EnergyLevel.HIGH);
     }
 
     private Throwable insertDailyLogAfterRead(LocalDate date, int steps, CyclicBarrier afterRead) {

@@ -29,8 +29,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Reads the past week's steps and sleep that Mi Fitness wrote to Health Connect, Android's on-device health store. The
- * server decides which of them to keep.
+ * Reads the past week's steps and sleep that Mi Fitness wrote to Health Connect, Android's on-device health store. SyncService
+ * on the server and rules.ts in the app decide which of them to keep.
  */
 final class Health {
 
