@@ -7,7 +7,7 @@ import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { WorkoutLogger } from '../features/workout-logger/WorkoutLogger'
 import { workoutLogUrl } from '../features/workouts/links'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
-import { fullDate, isDate } from '../utils/format'
+import { fullDate, isDate, localDate } from '../utils/format'
 
 function NewWorkout({ date, type }: { date: string; type?: string }) {
   const plan = useQuery(queries.plan(date, type))
@@ -22,6 +22,7 @@ function NewWorkout({ date, type }: { date: string; type?: string }) {
             <Input
               {...props}
               type="date"
+              max={localDate()}
               value={date}
               onChange={(event) => {
                 if (isDate(event.target.value))
@@ -57,6 +58,10 @@ export function WorkoutPage() {
   const mobile = useMedia(mobileMedia)
   const type = search.get('type') || undefined
   if (!isDate(date)) return <NotFound title="Date not found" message="Choose a valid workout date." />
+  if (date > localDate())
+    return (
+      <NotFound title="Not yet" message={`${fullDate(date)} is still to come. Log this workout on the day itself.`} />
+    )
   if (mobile && !search.has('form')) return <WorkoutLogger key={date} date={date} type={type} />
   return <NewWorkout date={date} type={type} />
 }

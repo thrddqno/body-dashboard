@@ -3,6 +3,7 @@ import type {
   DailyLog,
   DailyLogInput,
   Dashboard,
+  DashboardDay,
   DateRange,
   LastExercise,
   Measurement,
@@ -122,6 +123,7 @@ function changes(values: object, base: object | null): RequestOptions {
 
 export const api = {
   dashboard: (signal?: AbortSignal) => apiRequest<Dashboard>('/dashboard', { signal }),
+  days: (range: DateRange, signal?: AbortSignal) => apiRequest<DashboardDay[]>(`/days${dateQuery(range)}`, { signal }),
   weekly: (signal?: AbortSignal) => apiRequest<WeeklyAnalytics>('/analytics/weekly', { signal }),
   plan: (date: string, type?: string, signal?: AbortSignal) =>
     optional(

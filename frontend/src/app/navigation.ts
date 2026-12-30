@@ -37,7 +37,7 @@ export const progressTabs: readonly Tab[] = [
 export const sections: readonly Section[] = [
   { to: '/', label: 'Today', icon: CalendarDays, also: '/workout' },
   { to: '/training', label: 'Training', icon: Dumbbell, tabs: trainingTabs },
-  { to: '/progress', label: 'Progress', icon: ChartLine, tabs: progressTabs, also: '/daily-log' },
+  { to: '/progress', label: 'Progress', icon: ChartLine, tabs: progressTabs },
   { to: '/you', label: 'You', icon: CircleUserRound },
 ]
 

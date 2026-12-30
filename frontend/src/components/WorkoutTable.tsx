@@ -5,15 +5,15 @@ import { recordDate, workoutType } from '../utils/format'
 import { Status } from './shared'
 import { Table } from './ui'
 
-export function WorkoutTable({ workouts, recent = false }: { workouts: WorkoutSummary[]; recent?: boolean }) {
+export function WorkoutTable({ workouts }: { workouts: WorkoutSummary[] }) {
   return (
-    <Table label={recent ? 'Recent sessions' : 'Workout history'} className={recent ? 'recent-table' : 'history-table'}>
+    <Table label="Workout history" className="history-table">
       <thead>
         <tr>
           <th scope="col">Session</th>
           <th scope="col">Date</th>
           <th scope="col">Status</th>
-          {!recent && <th scope="col">Logged volume</th>}
+          <th scope="col">Logged volume</th>
         </tr>
       </thead>
       <tbody>
@@ -31,7 +31,7 @@ export function WorkoutTable({ workouts, recent = false }: { workouts: WorkoutSu
             <td>
               <Status status={workout.status} />
             </td>
-            {!recent && <td className="muted">Unavailable</td>}
+            <td className="muted">Unavailable</td>
           </tr>
         ))}
       </tbody>

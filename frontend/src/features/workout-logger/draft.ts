@@ -82,6 +82,8 @@ export function nextEntry(exercise: LoggerExercise, last: LastExercise | null | 
 }
 
 export const maxMinutes = 1440
+/** Nobody trains for six hours, so the timer was left running and says nothing about the workout. */
+export const forgotten = (startedAt: string) => Date.now() - Date.parse(startedAt) > 6 * 3_600_000
 export const minutesSince = (startedAt: string) =>
   Math.min(maxMinutes, Math.max(1, Math.round((Date.now() - Date.parse(startedAt)) / 60_000)))
 

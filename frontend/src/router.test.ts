@@ -1,4 +1,5 @@
 import { createMemoryRouter } from 'react-router-dom'
+import { localDate } from './utils/format'
 
 /** Opens an address in the website or the phone app and says where it ends. */
 async function open(app: boolean, address: string) {
@@ -35,7 +36,7 @@ const both = [
   ['/routines/r1', '/training/routines/r1'],
   ['/training-year', '/training/year'],
   ['/measurements', '/progress'],
-  ['/measurements?new', '/progress?new'],
+  ['/measurements?new', '/?check-in'],
   ['/analysis', '/progress/analysis'],
   ['/progress', '/progress'],
   ['/more', '/you'],
@@ -44,9 +45,12 @@ const both = [
   ['/settings/sync', '/you/data'],
   ['/settings/privacy', '/you/data'],
   ['/settings/health', '/you/health'],
-  // Entry pages that phase 4 replaces with the check-in on Today.
-  ['/daily-log', '/daily-log'],
-  [`/daily-log/${day}`, `/daily-log/${day}`],
+  ['/daily-log', '/?check-in'],
+  [`/daily-log/${day}`, `/?date=${day}&check-in`],
+  // Placed widgets still send these.
+  ['/?add', '/'],
+  ['/?add=workout', `/workout/${localDate()}`],
+  [`/?date=${day}`, `/?date=${day}`],
 ] as const
 it.each(both.flatMap(([from, to]) => [false, true].map((app) => ({ from, to, app }))))(
   '$from opens $to (app: $app)',
@@ -85,6 +89,5 @@ it('marks one section for every address', async () => {
   expect(marked(`/workout/${day}`)).toEqual(['Today'])
   expect(marked('/training/workouts/8')).toEqual(['Training'])
   expect(marked('/progress/analysis')).toEqual(['Progress'])
-  expect(marked(`/daily-log/${day}`)).toEqual(['Progress'])
   expect(marked('/you/data')).toEqual(['You'])
 })

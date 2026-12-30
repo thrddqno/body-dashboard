@@ -174,6 +174,7 @@ describe('records on the phone', () => {
     expect(await get<Workout>(`/workouts/${created.id}`)).toMatchObject({ workoutType: 'UPPER_A' })
     expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(5000)
     expect(await get<Measurement[]>('/body-metrics')).toHaveLength(1)
+    expect(await get(`/days?from=${day}&to=${day}`)).toMatchObject([{ date: day, steps: 5000, weightKg: 84.5 }])
     expect((await get<Dashboard>('/dashboard')).today.date).toBe(localDate())
     expect((await ops()).map((op) => op.type)).toEqual(['SAVE_WORKOUT', 'SAVE_DAILY_LOG', 'SAVE_BODY_METRIC'])
     expect((await ops())[0]).toMatchObject({ clientId: created.id, base: null })

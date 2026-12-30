@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { shiftDate } from '../../utils/format'
-import { level, monthRange, rangeOf, recapMonth, squares, weekday } from './squares'
+import { level, monthRange, rangeOf, squares, weekday } from './squares'
 
 it('gives every day of a year its own square, in leap years too', () => {
   for (const [year, count] of [
@@ -29,14 +29,7 @@ it('shades a day against the best one', () => {
   expect([undefined, day(1), day(10), day(11), day(20)].map((item) => level(item, 20, 'sets'))).toEqual([0, 1, 2, 3, 4])
   expect(level(day(5), 0, 'volumeKg')).toBe(1)
 })
-it('offers a month on its last day and the week after', () => {
-  expect(recapMonth('2026-12-30')).toBeNull()
-  expect(recapMonth('2026-12-31')).toBe('2026-12')
-  expect(recapMonth('2027-01-01')).toBe('2026-12')
-  expect(recapMonth('2027-01-07')).toBe('2026-12')
-  expect(recapMonth('2027-01-08')).toBeNull()
-  expect(recapMonth('2028-02-28')).toBeNull()
-  expect(recapMonth('2028-02-29')).toBe('2028-02')
+it('ends a month on its last day', () => {
   expect(monthRange('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
   expect(shiftDate(monthRange('2026-12').to, 1)).toBe('2027-01-01')
 })

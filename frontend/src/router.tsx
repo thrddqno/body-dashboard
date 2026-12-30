@@ -4,6 +4,7 @@ import { isApp } from './api/client'
 import { AppShell } from './components/AppShell'
 import { NotFound } from './components/shared'
 import { TodayPage } from './pages/TodayPage'
+import { localDate } from './utils/format'
 
 /**
  * Old addresses and where their page is now. Bookmarks use them, and so do the Android widgets, reminders and Health
@@ -33,6 +34,7 @@ const redirects: RouteObject[] = Object.entries(moved).map(([path, to]) => ({
   path,
   loader: ({ request, params }) => {
     const { search, searchParams } = new URL(request.url)
+    if (path === 'measurements' && searchParams.has('new')) return redirect('/?check-in')
     const log = path === 'workouts' && searchParams.get('log')
     if (!log) return redirect(generatePath(to, params) + search)
     searchParams.delete('log')
@@ -40,6 +42,11 @@ const redirects: RouteObject[] = Object.entries(moved).map(([path, to]) => ({
     return redirect(`/workout/${encodeURIComponent(log)}${rest && `?${rest}`}`)
   },
 }))
+
+redirects.push({
+  path: 'daily-log/:date?',
+  loader: ({ params }) => redirect(params.date ? `/?date=${encodeURIComponent(params.date)}&check-in` : '/?check-in'),
+})
 
 const you: RouteObject[] = isApp
   ? [
@@ -66,12 +73,17 @@ export const routes: RouteObject[] = [
   {
     element: <AppShell />,
     children: [
-      { index: true, element: <TodayPage /> },
-      { path: 'workout/:date', lazy: async () => ({ Component: (await import('./pages/WorkoutPage')).WorkoutPage }) },
       {
-        path: 'daily-log/:date?',
-        lazy: async () => ({ Component: (await import('./pages/DailyLogPage')).DailyLogPage }),
+        index: true,
+        element: <TodayPage />,
+        // Placed widgets still ask for the old log menu, or for today's workout.
+        loader: ({ request }) => {
+          const add = new URL(request.url).searchParams.get('add')
+          if (add == null) return null
+          return redirect(add === 'workout' ? `/workout/${localDate()}` : '/')
+        },
       },
+      { path: 'workout/:date', lazy: async () => ({ Component: (await import('./pages/WorkoutPage')).WorkoutPage }) },
       {
         path: 'training',
         children: [

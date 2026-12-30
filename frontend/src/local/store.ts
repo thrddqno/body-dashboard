@@ -24,6 +24,7 @@ import {
   byDate,
   currentChange,
   dashboard,
+  days,
   fillHealth,
   lastExercise,
   planFor,
@@ -568,6 +569,7 @@ export class Store {
       if (!state.goal) throw notFound('Synced data')
       return dashboard(state, state.goal, localDate())
     }
+    if (root === 'days') return days(state, from!, to!, localDate())
     if (root === 'analytics' && id === 'training-days') return trainingDays(state.workouts, from!, to!)
     if (root === 'analytics') {
       if (!state.weekly) throw notFound('Weekly summary')

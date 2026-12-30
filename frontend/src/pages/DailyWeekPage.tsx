@@ -6,7 +6,7 @@ import { queries } from '../api/queries'
 import { progressTabs } from '../app/navigation'
 import { ErrorState, Loading, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
-import { WeeklyTrends } from '../features/dashboard/WeeklyTrends'
+import { WeeklyTrends } from '../features/progress/WeeklyTrends'
 import { formatChange, formatValue, shortDate } from '../utils/format'
 
 function Averages({ weekly }: { weekly: WeeklyAnalytics }) {
@@ -31,12 +31,14 @@ function Averages({ weekly }: { weekly: WeeklyAnalytics }) {
         {shortDate(weekly.period.start)} to {shortDate(weekly.period.end)}
         {training.extraWorkouts > 0 &&
           ` · ${training.extraWorkouts} extra ${training.extraWorkouts === 1 ? 'workout' : 'workouts'}`}
+        <br />
+        {`Logged on ${recovery.sleepDaysLogged} (sleep) and ${recovery.stepsDaysLogged} (steps) days`}
       </p>
     </section>
   )
 }
 
-/** This week's sleep, steps and food. Entries are made on the daily log page. */
+/** This week's sleep, steps and food. Entries are made in the check-in on Today. */
 export function DailyWeekPage() {
   const dashboard = useQuery(queries.dashboard())
   const weekly = useQuery(queries.weekly())
@@ -47,9 +49,9 @@ export function DailyWeekPage() {
         tabs={progressTabs}
         action={
           <Button asChild variant="primary">
-            <Link to="/daily-log">
+            <Link to="/?check-in">
               <Plus size={17} aria-hidden="true" />
-              <span className="action-label">Log today</span>
+              <span className="action-label">Check in</span>
             </Link>
           </Button>
         }

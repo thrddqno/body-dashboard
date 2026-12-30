@@ -2,18 +2,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Ruler, Scale, ScanLine } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Dashboard, Measurement, MeasurementInput } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
 import { ModalForm } from '../components/ModalForm'
 import { progressTabs } from '../app/navigation'
-import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
+import { Empty, ErrorState, Loading, PageHeader, Panel, TextLink } from '../components/shared'
 import { Button, Field, Input, Segments, SelectField, Table } from '../components/ui'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
-import { formatValue, isDate, localDate, recordDate, shiftDate } from '../utils/format'
+import { formatValue, localDate, recordDate, shiftDate } from '../utils/format'
 import { fieldErrors, numberError, numberFrom } from '../utils/validation'
 
 const TrendChart = lazy(() => import('../components/TrendChart'))
@@ -32,25 +32,21 @@ const ranges = [
 const weightLimits = { min: 0.01, max: 9999.99, decimals: 2 }
 
 function MeasurementForm({
-  today,
   metric,
   save,
   mobile,
   onChanged,
 }: {
-  today: string
-  /** The saved measurement to correct. Leave out for a new one. */
-  metric?: Measurement
+  metric: Measurement
   save: ReturnType<typeof useMeasurementSave>
   mobile: boolean
   onChanged: (changed: boolean) => void
 }) {
   const [base] = useState(metric)
   const [start] = useState({
-    date: base?.date ?? today,
-    weightKg: String(base?.weightKg ?? ''),
-    waistCm: String(base?.waistCm ?? ''),
-    bodyFatPercentage: String(base?.bodyFatPercentage ?? ''),
+    weightKg: String(base.weightKg ?? ''),
+    waistCm: String(base.waistCm ?? ''),
+    bodyFatPercentage: String(base.bodyFatPercentage ?? ''),
   })
   const [values, setValues] = useState(start)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -66,7 +62,6 @@ function MeasurementForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const problems = fieldErrors({
-      date: !isDate(values.date) ? 'Enter a valid date.' : undefined,
       weightKg: numberError(values.weightKg, { ...weightLimits, required: true }),
       waistCm: numberError(values.waistCm, weightLimits),
       bodyFatPercentage: numberError(values.bodyFatPercentage, { min: 0.01, max: 100, decimals: 2 }),
@@ -74,7 +69,7 @@ function MeasurementForm({
     setErrors(problems)
     if (Object.keys(problems).length) return
     const input: MeasurementInput = {
-      date: values.date,
+      date: base.date,
       weightKg: Number(values.weightKg),
       waistCm: numberFrom(values.waistCm),
       bodyFatPercentage: numberFrom(values.bodyFatPercentage),
@@ -90,22 +85,6 @@ function MeasurementForm({
   )
   return (
     <form className="form-stack" noValidate onSubmit={submit} aria-busy={pending}>
-      <Field
-        label="Date"
-        hint={base && 'The date of a saved measurement stays the same.'}
-        error={errors.date || serverErrors.date}
-      >
-        {(props) => (
-          <Input
-            {...props}
-            type="date"
-            required
-            value={values.date}
-            disabled={pending || !!base}
-            onChange={(event) => update('date', event.target.value)}
-          />
-        )}
-      </Field>
       <Field label="Weight (kg)" error={errors.weightKg || serverErrors.weightKg}>
         {(props) => (
           <Input
@@ -154,8 +133,7 @@ function MeasurementForm({
 function useMeasurementSave(close: () => void) {
   const cache = useQueryClient()
   return useSave({
-    save: ({ input, base }: { input: MeasurementInput; base?: Measurement }) =>
-      base ? api.correctMeasurement(input, base) : api.createMeasurement(input),
+    save: ({ input, base }: { input: MeasurementInput; base: Measurement }) => api.correctMeasurement(input, base),
     success: 'Measurement saved.',
     onCommitted: () => {
       invalidateRecordViews(cache, queryKeys.measurements)
@@ -250,16 +228,10 @@ export function MeasurementsPage() {
   const dashboard = useQuery(queries.dashboard())
   const [metric, setMetric] = useState<(typeof metrics)[number]>('Weight')
   const [range, setRange] = useState('30')
-  // Today and the log button open the form directly.
-  const [search, setSearch] = useSearchParams()
-  const [opened, setOpened] = useState(false)
   const [editing, setEditing] = useState<Measurement>()
-  const open = opened || search.has('new')
-  const setOpen = (next: boolean) => {
-    setOpened(next)
+  const close = () => {
     setEditing(undefined)
     setChanged(false)
-    if (!next && search.has('new')) setSearch({}, { replace: true })
   }
   const mobile = useMedia(mobileMedia)
   const today = dashboard.data?.today.date ?? localDate()
@@ -267,13 +239,13 @@ export function MeasurementsPage() {
   const unsaved = useUnsavedChanges(changed, 'This measurement will not be saved.')
   const save = useMeasurementSave(() => {
     unsaved.release()
-    setOpen(false)
+    close()
   })
-  const changeOpen = (next: boolean) => {
+  const askToClose = () => {
     if (save.isPending) return
     unsaved.ask(() => {
       save.clear()
-      setOpen(next)
+      close()
     })
   }
   const all = history.data ?? []
@@ -287,31 +259,22 @@ export function MeasurementsPage() {
         title="Progress"
         tabs={progressTabs}
         action={
-          <ModalForm
-            mobile={mobile}
-            open={open}
-            onOpenChange={changeOpen}
-            title="Add measurement"
-            description="Weight is required. Add waist and body fat if you measured them."
-            trigger={
-              <Button variant="primary">
-                <Plus size={17} />
-                <span className="action-label">Add measurement</span>
-              </Button>
-            }
-          >
-            <MeasurementForm today={today} save={save} mobile={mobile} onChanged={setChanged} />
-          </ModalForm>
+          <Button asChild variant="primary">
+            <Link to="/?check-in">
+              <Plus size={17} aria-hidden="true" />
+              <span className="action-label">Check in</span>
+            </Link>
+          </Button>
         }
       />
       <ModalForm
         mobile={mobile}
         open={!!editing}
-        onOpenChange={changeOpen}
+        onOpenChange={askToClose}
         title="Edit measurement"
-        description="Only what you change is saved."
+        description={editing && `${recordDate(editing.date)}. Only what you change is saved.`}
       >
-        <MeasurementForm today={today} metric={editing} save={save} mobile={mobile} onChanged={setChanged} />
+        {editing && <MeasurementForm metric={editing} save={save} mobile={mobile} onChanged={setChanged} />}
       </ModalForm>
       {unsaved.question}
       {history.isPending ? (
@@ -337,7 +300,7 @@ export function MeasurementsPage() {
                   points={points}
                   from={from ?? points[0]?.date}
                   to={from ? today : points.at(-1)?.date}
-                  emptyAction={<Button onClick={() => setOpen(true)}>Add measurement</Button>}
+                  emptyAction={<TextLink to="/?check-in">Check in</TextLink>}
                 />
               </Suspense>
             </Segments>

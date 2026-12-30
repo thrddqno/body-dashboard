@@ -49,6 +49,7 @@ beforeEach(() => {
   localStorage.clear()
   window.scrollTo = vi.fn()
   vi.spyOn(api, 'lastExercise').mockResolvedValue(null)
+  vi.spyOn(api, 'workouts').mockResolvedValue([])
   vi.spyOn(api, 'routines').mockResolvedValue([
     { id: '1', name: 'LOWER_A', exercises: [], archived: false },
   ] as unknown as Routine[])
@@ -109,6 +110,38 @@ it('completes the planned record it was opened from', async () => {
   )
   expect(status).toHaveBeenCalledWith('8', 'COMPLETED')
   expect(create).not.toHaveBeenCalled()
+})
+
+it('finds the day’s own planned record, for the widget and Ctrl K', async () => {
+  const record = { id: 8, date: '2026-12-10', workoutType: 'UPPER_B', notes: null, exercises: [] }
+  const other = { ...record, id: 7, workoutType: 'LOWER_A', status: 'PLANNED' }
+  vi.spyOn(api, 'workouts').mockResolvedValue([other, { ...record, status: 'MISSED' }] as unknown as Workout[])
+  const update = vi.spyOn(api, 'updateWorkout').mockResolvedValue({ ...record, id: 8 } as unknown as Workout)
+  vi.spyOn(api, 'updateStatus').mockResolvedValue({ ...record, id: 8, status: 'COMPLETED' } as unknown as Workout)
+  await open()
+  await press20()
+  finish()
+  await waitFor(() => expect(update).toHaveBeenCalledWith('8', expect.anything(), expect.anything()))
+})
+
+it('starts at once from Today’s card, which was the preview', async () => {
+  const today = localDate()
+  const { router } = view(`/workout/${today}?start`, today)
+  await screen.findByRole('button', { name: 'Log set 1' })
+  await waitFor(() => expect(stored()?.startedAt).toBeTruthy())
+  expect(router.state.location.search).toBe('')
+})
+
+it('does not suggest a duration for a workout that was left running', async () => {
+  const today = localDate()
+  const running = view(`/workout/${today}`, today)
+  await start('Start workout')
+  await press20()
+  running.unmount()
+  const startedAt = new Date(Date.now() - 7 * 3_600_000).toISOString()
+  localStorage.setItem('body-dashboard-workout', JSON.stringify({ ...stored(), startedAt }))
+  view(`/workout/${today}?finish`, today)
+  expect(await screen.findByLabelText('Duration (minutes)')).toHaveValue('')
 })
 
 it('keeps the sets as a new record when the planned one was completed elsewhere', async () => {

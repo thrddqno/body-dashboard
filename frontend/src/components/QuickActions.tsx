@@ -10,10 +10,10 @@ import { workoutLogUrl } from '../features/workouts/links'
 import { localDate } from '../utils/format'
 import { Button } from './ui'
 
-/** Every page and tab, and the two forms that have no page of their own in the menu. */
+/** Every page and tab, and the check-in, which is part of Today. */
 const pages = [
-  { to: '/progress?new', label: 'Log weight', icon: Scale },
-  { to: '/daily-log', label: 'Log sleep, steps and food', icon: Moon },
+  { to: '/?check-in', label: 'Check in', icon: Moon },
+  { to: '/?check-in', label: 'Log weight', icon: Scale },
   ...sections.flatMap(({ to, label, icon, tabs }) =>
     tabs ? tabs.map((tab) => ({ to: tab.to, label: `${label}: ${tab.label}`, icon })) : [{ to, label, icon }],
   ),
@@ -97,7 +97,7 @@ export function QuickActions() {
                 <ArrowRight size={15} aria-hidden="true" />
               </Command.Item>
               {pages.map(({ to, label, icon: Icon }) => (
-                <Command.Item key={to} value={label} onSelect={() => go(to)}>
+                <Command.Item key={label} value={label} onSelect={() => go(to)}>
                   <Icon size={17} aria-hidden="true" />
                   {label}
                   <ArrowRight size={15} aria-hidden="true" />

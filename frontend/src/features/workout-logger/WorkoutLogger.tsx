@@ -18,7 +18,17 @@ import { ExercisePicker } from '../exercises/ExercisePicker'
 import { isRest, nameKey } from '../workouts/rest'
 import { useWorkoutTypes } from '../workouts/types'
 import type { Entry, LoggedSet, LoggerExercise, WorkoutDraft } from './draft'
-import { applyPlan, loggedSets, maxMinutes, minutesSince, nextEntry, startDraft, targetSets, toWorkout } from './draft'
+import {
+  applyPlan,
+  forgotten,
+  loggedSets,
+  maxMinutes,
+  minutesSince,
+  nextEntry,
+  startDraft,
+  targetSets,
+  toWorkout,
+} from './draft'
 import { draftQuery, saveDraft } from './draftStorage'
 import { Elapsed } from './Elapsed'
 
@@ -261,7 +271,8 @@ function Overview({
   const timed = Boolean(draft.startedAt)
   // Follows the timer until it is corrected, for when finishing was forgotten.
   const [typedMinutes, setTypedMinutes] = useState<string | null>(null)
-  const minutes = () => typedMinutes ?? (draft.startedAt ? String(minutesSince(draft.startedAt)) : '')
+  const running = draft.startedAt && !forgotten(draft.startedAt) ? draft.startedAt : null
+  const minutes = () => typedMinutes ?? (running ? String(minutesSince(running)) : '')
   const minutesError = numberError(minutes(), { min: 1, max: maxMinutes })
   const plan = useMutation({
     mutationFn: (type: string) => cache.fetchQuery(queries.plan(draft.date, type)),
@@ -424,7 +435,13 @@ function Overview({
           <Field
             label="Duration (minutes)"
             error={minutesError}
-            hint={timed ? 'Change it if you forgot to stop' : 'Optional'}
+            hint={
+              running
+                ? 'Change it if you forgot to stop'
+                : timed
+                  ? 'The timer was left running. How long did it take?'
+                  : 'Optional'
+            }
           >
             {(props) => (
               <Input
@@ -515,6 +532,22 @@ function Logger({ initial, inProgress }: { initial: WorkoutDraft; inProgress: bo
     void store(next)
     window.scrollTo(0, 0)
   }
+  // Today's card was the preview, so its Start button skips this one.
+  const startNow = search.has('start')
+  useEffect(() => {
+    if (!startNow) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starting also saves the draft and the time
+    if (!started && draft.type && draft.exercises.length && draft.date === localDate()) start()
+    setSearch(
+      (params) => {
+        params.delete('start')
+        return params
+      },
+      { replace: true },
+    )
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNow])
   async function end() {
     const cleared = await store(null)
     if (cleared && isApp) void live().then(({ hideLive }) => hideLive())
@@ -626,6 +659,8 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
   const fresh = draft.isSuccess && !draft.data
   const plan = useQuery({ ...queries.plan(date, type), enabled: fresh })
   const planned = useQuery({ ...queries.workout(id), enabled: fresh && id !== '' })
+  // Continues the day's own record when the address does not name one, so the day does not get a second.
+  const onDay = useQuery({ ...queries.workouts({ from: date, to: date }), enabled: fresh && id === '' })
   const [initial, setInitial] = useState<{ draft: WorkoutDraft; inProgress: boolean } | null>(null)
 
   if (initial) return <Logger initial={initial.draft} inProgress={initial.inProgress} />
@@ -651,10 +686,18 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
       </div>
     )
   }
-  const failed = [draft, plan, planned].find((query) => query.isError)
+  const failed = [draft, plan, planned, onDay].find((query) => query.isError)
   if (failed) return <ErrorState error={failed.error} retry={() => void failed.refetch()} />
-  if (draft.isPending || plan.isPending || (id && planned.isPending)) return <Loading label="Loading workout" />
-  const workout = planned.data?.status === 'PLANNED' ? planned.data : null
+  if (draft.isPending || plan.isPending || (id ? planned.isPending : onDay.isPending))
+    return <Loading label="Loading workout" />
+  const own = onDay.data?.find(
+    (item) =>
+      !isRest(item.workoutType) &&
+      (!type || nameKey(item.workoutType) === nameKey(type)) &&
+      item.status !== 'COMPLETED',
+  )
+  const found = planned.data ?? own
+  const workout = found && found.status !== 'COMPLETED' ? found : null
   const chosen = workout?.workoutType ?? plan.data?.workoutType ?? type ?? ''
   setInitial({
     draft: startDraft(date, isRest(chosen) ? '' : chosen, plan.data ?? null, workout),

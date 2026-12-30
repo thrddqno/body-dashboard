@@ -11,10 +11,8 @@ export function useUnsavedChanges(dirty: boolean, text: string) {
   const [leave, setLeave] = useState<(() => void) | null>(null)
   const blocker = useBlocker(() => dirty && !released.current)
   useEffect(() => {
-    if (!dirty) {
-      released.current = false
-      return
-    }
+    released.current = false
+    if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
