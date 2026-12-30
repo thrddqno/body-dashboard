@@ -3607,7 +3607,7 @@ textarea.control {
 .hero:has(.exercise-figure) {
   position: relative;
 }
-.hero:has(.exercise-figure) > :not(.exercise-figure, .card-actions, .disclosure) {
+.hero:has(.exercise-figure) > :not(.exercise-figure, .card-actions, .disclosure, .plan-exercises) {
   margin-right: 118px;
 }
 .hero .exercise-figure {
