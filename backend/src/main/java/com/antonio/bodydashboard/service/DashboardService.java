@@ -7,6 +7,7 @@ import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
+import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.mapper.DailyLogMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
@@ -94,6 +95,16 @@ public class DashboardService {
                 trainingAnalytics.missedWorkoutsThisWeek());
 
         return new DashboardResponse(todayResponse, bodyResponse, trainingResponse, getDays(weekStart, weekEnd));
+    }
+
+    /** {@link #getDays} for a range somebody asked for: valid, and at most a year. */
+    @Transactional(readOnly = true)
+    public List<DashboardResponse.Day> getDaysInRange(LocalDate from, LocalDate to) {
+        DateRanges.requireValid("Day", from, to);
+        if (from.plusYears(1).isBefore(to)) {
+            throw new InvalidRequestException("Day date range must not be longer than a year");
+        }
+        return getDays(from, to);
     }
 
     /** Status and recorded facts for each day from {@code start} to {@code end}, inclusive. */
