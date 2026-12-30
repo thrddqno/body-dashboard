@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { queryOptions } from '@tanstack/react-query'
-import type { Box } from './card'
+import { coverCard, type Box } from './card'
 
 type SharedImage = { data: string; type: 'jpeg' | 'png' }
 const Photos = registerPlugin<{
@@ -70,3 +70,21 @@ export const sendCard = async (
   canvas: HTMLCanvasElement,
   type: SharedImage['type'],
 ) => Photos[action]({ data: await base64(await toBlob(canvas, type)), type })
+
+/** The photo ready to draw on a card, or null without one. */
+export const photoQuery = (id: string, url?: string) =>
+  queryOptions({
+    queryKey: ['phone', 'photo', id, url],
+    // Keeps only the photo on screen in memory.
+    gcTime: 0,
+    queryFn: async (): Promise<Photo> => {
+      if (!url) return null
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      // Without faces the text goes at the bottom.
+      const faces = await findFaces(id).catch(() => [])
+      return { image, faces, box: coverCard(image.naturalWidth, image.naturalHeight, faces) }
+    },
+  })
+export type Photo = { image: HTMLImageElement; faces: Box[]; box: Box } | null

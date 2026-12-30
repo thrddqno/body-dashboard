@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Share2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isApp } from '../api/client'
@@ -8,7 +8,7 @@ import { queries } from '../api/queries'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
 import { CheckIn } from '../features/today/CheckIn'
-import { dayUrl } from '../features/today/links'
+import { dayUrl, shareDayUrl } from '../features/today/links'
 import { checkedIn, dayName, nextWorkout } from '../features/today/model'
 import { AnalysisSummary, NextUp } from '../features/today/NextUp'
 import { WeekStrip } from '../features/today/WeekStrip'
@@ -175,6 +175,14 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
       <div className="today-cards">
         {checkInFirst ? [checkInColumn, workoutColumn] : [workoutColumn, checkInColumn]}
       </div>
+      {isApp && date <= today && (
+        <Button asChild>
+          <Link to={shareDayUrl(date)}>
+            <Share2 size={18} aria-hidden="true" />
+            {isToday ? 'Share today' : 'Share this day'}
+          </Link>
+        </Button>
+      )}
       {unsaved.question}
     </div>
   )
