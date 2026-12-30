@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { exerciseGuidance } from '../features/session-guide/exerciseGuidance'
-import { cardSize, chooseSide, coverCard } from './card'
+import { chooseSide, coverCard } from './card'
 import { back, front, mainMuscles, muscleHeat } from '../features/exercises/muscles'
+import { cardSize } from './pen'
 
 const face = (x: number, y: number) => ({ x, y, width: 0.2, height: 0.15 })
 const portrait = (faces: ReturnType<typeof face>[]) => ({ box: coverCard(1080, 1920, faces), faces })
-const side = (style: 'stats' | 'record' | 'list', ...faces: ReturnType<typeof face>[]) => {
+const side = (style: 'stats' | 'record', ...faces: ReturnType<typeof face>[]) => {
   const photo = portrait(faces)
-  return chooseSide(style, 6, photo.box, photo.faces)
+  return chooseSide(style, photo.box, photo.faces)
 }
 
 describe('text position', () => {
@@ -18,7 +19,7 @@ describe('text position', () => {
   it('moves away from a face at the bottom', () => {
     expect(side('stats', face(0.4, 0.7))).toBe('top')
     expect(side('record', face(0.4, 0.65))).toBe('top')
-    expect(side('list', face(0.4, 0.1))).toBe('bottom')
+    expect(side('stats', face(0.4, 0.1))).toBe('bottom')
   })
   it('counts every face in a group', () => {
     expect(side('stats', face(0.1, 0.8), face(0.4, 0.05), face(0.7, 0.05))).toBe('bottom')

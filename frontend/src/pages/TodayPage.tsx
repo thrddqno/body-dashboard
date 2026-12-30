@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Share2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isApp } from '../api/client'
@@ -99,6 +99,8 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
   const noteDirty = useCallback((note: boolean) => setDirty((current) => ({ ...current, note })), [])
   const unsaved = useUnsavedChanges(dirty.checkIn || dirty.note, 'What you entered for this day will be lost.')
 
+  const logged = day?.status === 'DONE' || [log?.sleepMinutes, log?.steps, log?.energy].some((value) => value != null)
+  const trained = week?.some((item) => item.status === 'DONE')
   const next = nextWorkout(coming)
   const running = draft?.date === date
   const workoutFirst = running || day?.status === 'TODAY' || day?.status === 'MISSED' || date > today
@@ -170,6 +172,26 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
         {isToday && <WeekTiles today={today} recent={data.body.recentMetrics} />}
         {mobile && plan}
       </div>
+      {isApp && (logged || trained) && (
+        <nav className="share-links" aria-label="Share">
+          {logged && (
+            <Button asChild>
+              <Link to={`/day/${date}?share`}>
+                <Share2 size={18} aria-hidden="true" />
+                Share day
+              </Link>
+            </Button>
+          )}
+          {trained && (
+            <Button asChild>
+              <Link to={`/week/${date}?share`}>
+                <Share2 size={18} aria-hidden="true" />
+                Share week
+              </Link>
+            </Button>
+          )}
+        </nav>
+      )}
       {unsaved.question}
     </div>
   )

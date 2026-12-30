@@ -84,6 +84,18 @@ export const routes: RouteObject[] = [
           return redirect(add === 'workout' ? startUrl(localDate()) : '/')
         },
       },
+      ...(isApp
+        ? [
+            {
+              path: 'day/:date',
+              lazy: async () => ({ Component: (await import('./local/SharePeriod')).ShareDay }),
+            },
+            {
+              path: 'week/:date',
+              lazy: async () => ({ Component: (await import('./local/SharePeriod')).ShareWeek }),
+            },
+          ]
+        : []),
       { path: 'workout/:date', lazy: async () => ({ Component: (await import('./pages/WorkoutPage')).WorkoutPage }) },
       {
         path: 'training',
@@ -97,8 +109,12 @@ export const routes: RouteObject[] = [
           ...(isApp
             ? [
                 {
-                  path: 'year/:month',
-                  lazy: async () => ({ Component: (await import('./local/ShareMonth')).ShareMonth }),
+                  path: 'year/:period',
+                  lazy: async () => ({ Component: (await import('./local/SharePeriod')).SharePeriod }),
+                },
+                {
+                  path: 'records',
+                  lazy: async () => ({ Component: (await import('./local/SharePeriod')).ShareRecords }),
                 },
               ]
             : []),

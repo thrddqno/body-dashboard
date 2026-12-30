@@ -169,13 +169,27 @@ export function TrainingYearPage() {
               </Button>
             </div>
           </section>
-          {isApp && month && days.some((day) => day.date.startsWith(month)) && (
-            <Button asChild>
-              <Link to={`/training/year/${month}?share`}>
-                <Share2 size={18} aria-hidden="true" />
-                Share {dateLabel(`${month}-01`, { month: 'long', year: 'numeric' })}
-              </Link>
-            </Button>
+          {isApp && month && days.length > 0 && (
+            <nav className="share-links" aria-label="Share">
+              <Button asChild>
+                <Link to={`/training/year/${month}?share`}>
+                  <Share2 size={18} aria-hidden="true" />
+                  Share {dateLabel(`${month}-01`, { month: 'long' })}
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to={`/training/year/${month.slice(0, 4)}?share`}>
+                  <Share2 size={18} aria-hidden="true" />
+                  Share {month.slice(0, 4)}
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to="/training/records?share">
+                  <Share2 size={18} aria-hidden="true" />
+                  Share records
+                </Link>
+              </Button>
+            </nav>
           )}
           {days.length > 0 && <MonthTable days={days} />}
           <p className="muted small">
