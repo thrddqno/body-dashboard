@@ -10,6 +10,7 @@ import { Stepper } from '../../components/Stepper'
 import { Button, Field, Input } from '../../components/ui'
 import { mobileMedia, useMedia } from '../../hooks/useMedia'
 import { useSave } from '../../hooks/useSave'
+import { buzz } from '../../utils/buzz'
 import { formatValue, fullDate, localDate, shortDate, workoutType } from '../../utils/format'
 import { numberError, numberFrom } from '../../utils/validation'
 import { validateSet } from '../workout-editor/draft'
@@ -105,6 +106,7 @@ function ExerciseLogger({
       warmup: entry.warmup,
     }
     change([...sets.slice(0, index), set, ...sets.slice(index + 1)])
+    buzz()
     leave()
   }
 
@@ -327,6 +329,7 @@ function Overview({
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
+      buzz([20, 60, 40])
       const next = isApp ? `/training/workouts/${result.id}?done` : dayUrl(draft.date, localDate())
       void end().then(() => navigate(next, { replace: true }))
     },

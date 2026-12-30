@@ -23,7 +23,7 @@ Base URL in local development: `http://localhost:8080`. All endpoints consume/pr
 | `GET /api/schedule` | `200` | Get the routine for each weekday from today on |
 | `PUT /api/schedule` | `200` | Change the routine for one or more weekdays |
 | `GET /api/analytics/training-days?from=&to=` | `200` | Get sets and kg per completed training day |
-| `GET /api/analytics/weekly` | `200` | Get current calendar-week facts |
+| `GET /api/analytics/weekly?date=` | `200` | Get calendar-week facts for the week containing `date`, or the current week without it |
 | `POST /api/ai-analysis/weekly` | `200` | Interpret structured facts or return insufficient-data output |
 
 List endpoints are not paginated.
@@ -117,7 +117,7 @@ Query: `name` (required, matched trimmed and case-insensitively), `before` (requ
 
 ## Weekly Analytics Response
 
-`GET /api/analytics/weekly` returns `period`, `body`, `recovery`, `training`, and `decision`. `recovery` includes `sleepDaysLogged` and `stepsDaysLogged`: the number of days in the window with a non-null value behind each average. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for formulas and boundaries.
+`GET /api/analytics/weekly` returns the current week, or the week containing the optional `date`. It has `period`, `body`, `recovery`, `training`, and `decision`. `recovery` includes `sleepDaysLogged` and `stepsDaysLogged`: the number of days in the window with a non-null value behind each average. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for formulas and boundaries.
 
 ## Weekly AI Response
 
@@ -137,6 +137,8 @@ Query: `name` (required, matched trimmed and case-insensitively), `before` (requ
 ```
 
 `dataGaps[].code` is stable and one of `NO_BODY_WEIGHT`, `SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE`, `AVERAGE_SLEEP_UNAVAILABLE`, `AVERAGE_STEPS_UNAVAILABLE`, `ADHERENCE_UNAVAILABLE`, `NO_RECENT_DAILY_LOGS`, `NO_RECENT_WORKOUTS`, or `UNKNOWN` (text stored by an older version); `message` is display text. `freshness` is recomputed on every `GET …/latest`: `previousWeek` when the analysed week ended before the current week, `updatedSinceGenerated` when any body metric, daily log, or workout was created or changed after generation.
+
+New analyses hold at most 3 `recommendations`, 2 `interpretation` items, 1 strength and 1 concern; older ones can be longer.
 
 Insufficient data returns a deterministic `200` response without provider use. Provider transport, serialization, or empty-response failure returns `503`.
 

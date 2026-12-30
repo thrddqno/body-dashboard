@@ -10,7 +10,7 @@ import type {
   Workout,
   WorkoutInput,
 } from '../api/contracts'
-import { localDate } from '../utils/format'
+import { localDate, shiftDate } from '../utils/format'
 import { schema, type Db } from './db'
 import { Store, type Op, type Reply } from './store'
 import { applySavedReply, changesText, countChanges, notSentCode, pending, readPairingCode, syncOnce } from './sync'
@@ -298,6 +298,9 @@ describe('health readings', () => {
     await store.acknowledge(reply())
     await store.setHealth([{ date: localDate(), steps: 5000 }])
     expect(await get('/analytics/weekly')).toMatchObject({ recovery: { averageSteps: 5000, averageSleepHours: null } })
+    expect(await get(`/analytics/weekly?date=${shiftDate(localDate(), -7)}`)).toMatchObject({
+      recovery: { averageSteps: null, stepsDaysLogged: 0 },
+    })
   })
 })
 

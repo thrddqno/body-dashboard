@@ -102,7 +102,12 @@ class PhoneRulesContractTest {
             assertThat(dashboard(today, keys)).as("dashboard on %s", today).isEqualTo(expected);
         }
         for (JsonNode expected : contract.get("weeks")) {
-            assertThat(week(LocalDate.parse(text(expected.get("today"))))).isEqualTo(expected);
+            LocalDate today = LocalDate.parse(text(expected.get("today")));
+            // Another week than today's names a day in it.
+            LocalDate date = expected.has("date") ? LocalDate.parse(text(expected.get("date"))) : today;
+            ObjectNode actual = week(date, today);
+            if (expected.has("date")) actual.put("date", date.toString());
+            assertThat(actual).isEqualTo(expected);
         }
         for (JsonNode expected : contract.get("lastExercises")) {
             Long exclude = ids.get(expected.get("exclude").asString(""));
@@ -184,7 +189,8 @@ class PhoneRulesContractTest {
             workoutRepository.deleteAll();
             expected.get("workouts")
                     .forEach(workout -> workouts.create(mapper.convertValue(workout, WorkoutRequest.class)));
-            JsonNode actual = week(LocalDate.parse(text(expected.get("today"))));
+            LocalDate today = LocalDate.parse(text(expected.get("today")));
+            JsonNode actual = week(today, today);
             for (String field :
                     List.of("completedWorkouts", "missedWorkouts", "adherencePercentage", "extraWorkouts")) {
                 assertThat(actual.get(field))
@@ -239,11 +245,11 @@ class PhoneRulesContractTest {
         return new WorkoutAnalyticsService(clock, workoutRepository, plans);
     }
 
-    private JsonNode week(LocalDate today) {
+    private ObjectNode week(LocalDate date, LocalDate today) {
         Clock clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         var actual = new WeeklyAnalyticsService(
                         bodyAnalytics, recoveryAnalytics, workoutAnalytics(clock), readiness, clock)
-                .getCurrentWeekSummary();
+                .getWeekSummary(date);
         ObjectNode result = mapper.createObjectNode();
         result.put("today", today.toString());
         result.put("start", actual.period().start().toString());

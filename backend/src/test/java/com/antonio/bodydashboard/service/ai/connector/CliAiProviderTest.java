@@ -53,24 +53,26 @@ class CliAiProviderTest {
     }
 
     @Test
-    void weeklyAnalysisUsesDetailedEvidenceBasedPromptAndPreservesOutputSections() {
+    void weeklyAnalysisAsksForAShortPlanAndKeepsOnlyTheFirstItems() {
         when(runner.run(anyList(), anyString(), any(), any())).thenAnswer(call -> {
             String prompt = call.getArgument(1);
             assertThat(prompt)
                     .contains(
-                            "detailed, evidence-based weekly coaching report",
-                            "500-800 words",
+                            "2-3 actions, at most 30 words each",
+                            "one if-then plan",
                             "week-to-date snapshot",
                             "Do not calculate averages",
                             "does not establish fatigue");
             Files.writeString(
                     call.<Path>getArgument(2).resolve("response.json"),
-                    "{\"summary\":\"Evidence-based summary.\",\"interpretation\":[\"Training context.\"],\"strengths\":[],\"concerns\":[],\"recommendations\":[\"Next action.\"]}");
+                    "{\"summary\":\"Evidence-based summary.\",\"interpretation\":[\"A\",\"B\",\"C\"],\"strengths\":[\"D\",\"E\"],\"concerns\":[],\"recommendations\":[\"1\",\"2\",\"3\",\"4\"]}");
             return new CliProcessRunner.Result(0, "", "");
         });
         var result = cli.analyze(config(Provider.CODEX), null);
         assertThat(result.summary()).isEqualTo("Evidence-based summary.");
-        assertThat(result.recommendations()).containsExactly("Next action.");
+        assertThat(result.recommendations()).containsExactly("1", "2", "3");
+        assertThat(result.interpretation()).containsExactly("A", "B");
+        assertThat(result.strengths()).containsExactly("D");
     }
 
     @Test

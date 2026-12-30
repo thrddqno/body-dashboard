@@ -48,7 +48,11 @@ export const queries = {
       queryKey: [...queryKeys.days, range] as const,
       queryFn: ({ signal }) => api.days(range, signal),
     }),
-  weekly: () => queryOptions({ queryKey: queryKeys.weekly, queryFn: ({ signal }) => api.weekly(signal) }),
+  weekly: (date?: string) =>
+    queryOptions({
+      queryKey: [...queryKeys.weekly, date] as const,
+      queryFn: ({ signal }) => api.weekly(date, signal),
+    }),
   plan: (date: string, type?: string) =>
     queryOptions({
       queryKey: queryKeys.plan(date, type),

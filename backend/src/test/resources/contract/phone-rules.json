@@ -1022,6 +1022,22 @@
       "missedWorkouts": 0,
       "adherencePercentage": null,
       "extraWorkouts": 0
+    },
+    {
+      "date": "2026-01-05",
+      "today": "2026-01-19",
+      "start": "2026-01-05",
+      "end": "2026-01-11",
+      "latestWeightKg": 83.25,
+      "weightChangeKg": -1.25,
+      "averageSleepHours": 7.3,
+      "averageSteps": 8001,
+      "sleepDaysLogged": 2,
+      "stepsDaysLogged": 2,
+      "completedWorkouts": 2,
+      "missedWorkouts": 4,
+      "adherencePercentage": 40,
+      "extraWorkouts": 1
     }
   ],
   "healthImports": [

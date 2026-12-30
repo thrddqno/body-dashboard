@@ -715,8 +715,13 @@ export class Store {
     if (root === 'analytics' && id === 'training-days') return trainingDays(state.workouts, from!, to!)
     if (root === 'analytics') {
       if (!state.weekly) throw notFound('Weekly summary')
-      // Only the verdict is the server's.
-      return { ...state.weekly, ...weekly(state, localDate()), syncedAt: (await this.meta()).lastSync }
+      // Only the verdict is the server's, and it is about the current week.
+      const date = query.get('date')
+      return {
+        ...(date ? {} : state.weekly),
+        ...weekly(state, date ?? localDate(), localDate()),
+        syncedAt: (await this.meta()).lastSync,
+      }
     }
     if (root === 'ai-analysis') {
       if (!state.analysis) throw notFound('Analysis')

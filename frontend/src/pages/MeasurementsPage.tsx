@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Ruler, Scale, ScanLine } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Dashboard, Measurement, MeasurementInput } from '../api/contracts'
@@ -11,11 +11,12 @@ import { deletionWarning, measurementText } from '../components/deletion'
 import { ModalForm } from '../components/ModalForm'
 import { progressTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader, Panel, TextLink } from '../components/shared'
+import { Compared, Tile, Tiles } from '../components/tiles'
 import { Button, Field, Input, Segments, SelectField, Table } from '../components/ui'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
-import { formatValue, localDate, recordDate, shiftDate } from '../utils/format'
+import { formatValue, localDate, recordDate, shiftDate, shortDate } from '../utils/format'
 import { fieldErrors, numberError, numberFrom } from '../utils/validation'
 
 const TrendChart = lazy(() => import('../components/TrendChart'))
@@ -154,33 +155,71 @@ function useMeasurementSave(close: () => void) {
   })
 }
 
-function MeasurementTiles({ history, body }: { history: Measurement[]; body?: Dashboard['body'] }) {
+type Metric = (typeof metrics)[number]
+
+/** How far the weight has come from where the goal started, as a picture of the text below it. */
+function GoalBar({ goal, weight, target }: { goal: Dashboard['body']['goal']; weight: number; target: number }) {
+  const whole = goal.baselineWeightKg - target
+  const part = Math.min(1, (goal.baselineWeightKg - weight) / whole)
+  if (whole <= 0 || part <= 0) return null
+  return <div className="goal-bar" style={{ '--part': part } as React.CSSProperties} aria-hidden="true" />
+}
+
+/** The latest of each, compared with the reading before it. A tile opens its trend. */
+function MeasurementTiles({
+  history,
+  body,
+  shown,
+  onShow,
+}: {
+  history: Measurement[]
+  body?: Dashboard['body']
+  shown: Metric
+  onShow: (metric: Metric) => void
+}) {
   return (
-    <div className="measurement-tiles">
+    <Tiles label="Latest measurements">
       {metrics.map((metric) => {
-        const { field, unit, icon: Icon } = definitions[metric]
-        const latest = history.find((item) => item[field] != null)
+        const { field, unit, icon } = definitions[metric]
+        const [latest, previous] = history.filter((item) => item[field] != null)
         return (
-          <section className="panel measure-tile" key={metric}>
-            <h2>{metric}</h2>
-            <Icon size={18} className="panel-icon" aria-hidden="true" />
-            <p className={`measure-value ${latest ? '' : 'measure-empty'}`}>{formatValue(latest?.[field], unit)}</p>
+          <Tile
+            key={metric}
+            title={metric}
+            icon={icon}
+            value={latest?.[field]}
+            unit={unit}
+            size={metric === 'Weight' ? 'lead' : undefined}
+            open={metric === shown}
+            onOpen={() => onShow(metric)}
+          >
+            {latest && previous && (
+              <Compared
+                now={latest[field]}
+                before={previous[field]}
+                unit={unit}
+                when={`on ${shortDate(previous.date)}`}
+              />
+            )}
+            {metric === 'Weight' && latest && body?.weightRemainingKg != null && (
+              <>
+                <GoalBar goal={body.goal} weight={latest.weightKg} target={body.activeTargetKg} />
+                <p className="small">
+                  {body.weightRemainingKg > 0
+                    ? `${formatValue(body.weightRemainingKg, 'kg')} left to ${formatValue(body.activeTargetKg, 'kg')}`
+                    : `Target of ${formatValue(body.activeTargetKg, 'kg')} reached`}
+                </p>
+              </>
+            )}
             {latest && (
               <time className="muted small" dateTime={latest.date}>
                 {recordDate(latest.date)}
               </time>
             )}
-            {metric === 'Weight' && body?.weightRemainingKg != null && (
-              <p className="muted small">
-                {body.weightRemainingKg > 0
-                  ? `${formatValue(body.weightRemainingKg, 'kg')} left to ${formatValue(body.activeTargetKg, 'kg')}`
-                  : `Target of ${formatValue(body.activeTargetKg, 'kg')} reached`}
-              </p>
-            )}
-          </section>
+          </Tile>
         )
       })}
-    </div>
+    </Tiles>
   )
 }
 
@@ -239,7 +278,8 @@ export function MeasurementsPage() {
   const cache = useQueryClient()
   const history = useQuery(queries.measurements())
   const dashboard = useQuery(queries.dashboard())
-  const [metric, setMetric] = useState<(typeof metrics)[number]>('Weight')
+  const [metric, setMetric] = useState<Metric>('Weight')
+  const trend = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState('30')
   const [editing, setEditing] = useState<Measurement>()
   const close = () => {
@@ -308,28 +348,38 @@ export function MeasurementsPage() {
         <ErrorState error={history.error} retry={() => void history.refetch()} />
       ) : (
         <div className="page-stack">
-          <MeasurementTiles history={all} body={dashboard.data?.body} />
-          <Panel
-            title="Measurement trends"
-            action={
-              <Field label="Range">
-                {(props) => <SelectField {...props} options={ranges} value={range} onChange={setRange} />}
-              </Field>
-            }
-          >
-            <Segments label="Measurement metric" value={metric} items={metrics} onChange={setMetric}>
-              <Suspense fallback={<Loading label="Loading chart" />}>
-                <TrendChart
-                  title={metric}
-                  unit={definitions[metric].unit}
-                  points={points}
-                  from={from ?? points[0]?.date}
-                  to={from ? today : points.at(-1)?.date}
-                  emptyAction={<TextLink to="/?check-in">Check in</TextLink>}
-                />
-              </Suspense>
-            </Segments>
-          </Panel>
+          <MeasurementTiles
+            history={all}
+            body={dashboard.data?.body}
+            shown={metric}
+            onShow={(next) => {
+              setMetric(next)
+              trend.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            }}
+          />
+          <div ref={trend}>
+            <Panel
+              title="Measurement trends"
+              action={
+                <Field label="Range">
+                  {(props) => <SelectField {...props} options={ranges} value={range} onChange={setRange} />}
+                </Field>
+              }
+            >
+              <Segments label="Measurement metric" value={metric} items={metrics} onChange={setMetric}>
+                <Suspense fallback={<Loading label="Loading chart" />}>
+                  <TrendChart
+                    title={metric}
+                    unit={definitions[metric].unit}
+                    points={points}
+                    from={from ?? points[0]?.date}
+                    to={from ? today : points.at(-1)?.date}
+                    emptyAction={<TextLink to="/?check-in">Check in</TextLink>}
+                  />
+                </Suspense>
+              </Segments>
+            </Panel>
+          </div>
           <Panel title="Measurement history">
             {all.length && mobile ? (
               <MeasurementRows history={all} onEdit={setEditing} />

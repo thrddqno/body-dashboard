@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#39291F</color>
-    <color name="reminder">#8B442A</color>
-    <color name="live_accent">#8B442A</color>
+    <color name="ic_launcher_background">#472C1D</color>
+    <color name="reminder">#8F4327</color>
+    <color name="live_accent">#8F4327</color>
     <color name="live_on_accent">#FFF9EE</color>
-    <color name="live_paper">#F2E0D3</color>
-    <color name="widget_background">#FCF9F3</color>
-    <color name="widget_raised">#EEE8DE</color>
-    <color name="widget_text">#251F1A</color>
-    <color name="widget_muted">#65594D</color>
-    <color name="widget_success">#416448</color>
-    <color name="widget_amber">#805216</color>
-    <color name="widget_amber_soft">#F4E7CC</color>
+    <color name="live_paper">#F6D9C5</color>
+    <color name="widget_background">#EBEBEB</color>
+    <color name="widget_raised">#F0DFD0</color>
+    <color name="widget_text">#2B1D15</color>
+    <color name="widget_muted">#574231</color>
+    <color name="widget_success">#3A5E42</color>
+    <color name="widget_amber">#75480F</color>
+    <color name="widget_amber_soft">#F8E2B8</color>
 </resources>

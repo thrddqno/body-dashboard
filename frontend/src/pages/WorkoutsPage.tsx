@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { isApp } from '../api/client'
 import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
@@ -16,7 +16,7 @@ import { isRest, nameKey } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { legacyWorkoutTypes, useWorkoutTypes } from '../features/workouts/types'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
-import { localDate, recordDate, workoutType } from '../utils/format'
+import { dateLabel, localDate, recordDate, workoutType } from '../utils/format'
 
 const HistoryCards = isApp ? lazy(() => import('../local/HistoryCards')) : null
 
@@ -37,7 +37,10 @@ export function WorkoutsPage() {
     queryFn: async () => (await import('../local/photos')).listPhotos(),
     enabled: isApp,
   })
-  const filtering = photosOnly || status !== 'all' || type !== 'all'
+  const [search, setSearch] = useSearchParams()
+  const asked = search.get('month')
+  const month = asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : null
+  const filtering = month != null || photosOnly || status !== 'all' || type !== 'all'
   // A phone loads everything once and shows more when asked; wider screens have pages.
   const filtered = mobile || filtering
   const paginated = useQuery({ ...queries.workoutPage(page, size), enabled: !filtered })
@@ -51,6 +54,7 @@ export function WorkoutsPage() {
   const matches =
     all.data?.filter(
       (workout) =>
+        (!month || workout.date.startsWith(month)) &&
         (status === 'all' || workout.status === status) &&
         (type === 'all' || nameKey(workout.workoutType) === nameKey(type)) &&
         (!photosOnly || String(workout.id) in (photos.data ?? {})),
@@ -64,7 +68,7 @@ export function WorkoutsPage() {
         title="Training"
         tabs={trainingTabs}
         action={
-          // Phones have the round Log button.
+          // Phones have the round button between the tabs.
           !mobile && (
             <Button asChild variant="primary">
               <Link to={workoutLogUrl(today)}>
@@ -90,6 +94,19 @@ export function WorkoutsPage() {
               setPhotosOnly(shown === 'photos')
             }}
           />
+        )}
+        {month && (
+          <Button
+            className="history-month"
+            onClick={() => {
+              setPage(0)
+              setSearch({}, { replace: true })
+            }}
+          >
+            {dateLabel(`${month}-01`, { month: 'long', year: 'numeric' })}
+            <X size={16} aria-hidden="true" />
+            <span className="sr-only">, show all months</span>
+          </Button>
         )}
         <div className="history-filters">
           <Field label="Workout type">

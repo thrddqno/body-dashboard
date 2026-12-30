@@ -15,6 +15,7 @@ import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -73,6 +74,7 @@ class AnalysisContextBuilderTest {
         AnalysisContext context = analysisContextBuilder.buildCurrentDashboardContext();
 
         assertThat(context.generatedAt()).isEqualTo(Instant.parse("2026-08-30T12:00:00Z"));
+        assertThat(context.today().weekday()).isEqualTo(DayOfWeek.SUNDAY);
         assertThat(context.currentWeek().start()).isEqualTo(LocalDate.of(2026, 8, 24));
         assertThat(context.currentWeek().end()).isEqualTo(LocalDate.of(2026, 8, 30));
         assertThat(context.body().latestWeightKg()).isEqualByComparingTo("111.50");
@@ -100,6 +102,9 @@ class AnalysisContextBuilderTest {
         assertThat(context.recentWorkouts())
                 .extracting(AnalysisContext.RecentWorkout::date)
                 .containsExactly(LocalDate.of(2026, 8, 28), LocalDate.of(2026, 8, 26));
+        assertThat(context.upcomingWorkouts())
+                .extracting(AnalysisContext.UpcomingWorkout::weekday)
+                .containsExactly(DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
         assertThat(context.dataGaps()).isEmpty();
     }
 

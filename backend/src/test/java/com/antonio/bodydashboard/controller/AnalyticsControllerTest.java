@@ -80,6 +80,19 @@ class AnalyticsControllerTest {
                 .andExpect(jsonPath("$.training.extraWorkouts").value(1));
     }
 
+    @Test
+    void returnsTheWeekContainingADate() throws Exception {
+        saveDailyLog(LocalDate.of(2026, 8, 17), 420, 7000);
+        saveDailyLog(LocalDate.of(2026, 8, 24), 360, 4600);
+
+        mockMvc.perform(get("/api/analytics/weekly").param("date", "2026-08-23"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period.start").value("2026-08-17"))
+                .andExpect(jsonPath("$.recovery.averageSteps").value(7000))
+                .andExpect(jsonPath("$.recovery.stepsDaysLogged").value(1));
+        mockMvc.perform(get("/api/analytics/weekly").param("date", "soon")).andExpect(status().isBadRequest());
+    }
+
     private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {
         BodyMetric bodyMetric = new BodyMetric();
         bodyMetric.setDate(date);
