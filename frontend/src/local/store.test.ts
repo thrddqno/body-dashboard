@@ -13,7 +13,7 @@ import type {
 import { localDate } from '../utils/format'
 import { schema, type Db } from './db'
 import { Store, type Op, type Reply } from './store'
-import { applySavedReply, notSentCode, readPairingCode, syncOnce } from './sync'
+import { applySavedReply, changesText, countChanges, notSentCode, pending, readPairingCode, syncOnce } from './sync'
 
 function memoryDb(): Db {
   const { DatabaseSync: Sqlite } = process.getBuiltinModule('node:sqlite')
@@ -451,6 +451,54 @@ describe('background worker', () => {
     expect(await applySavedReply(store, JSON.stringify(saved))).toBe(0)
     expect(await store.attention()).toHaveLength(1)
     expect(await applySavedReply(store, 'cut off')).toBe(0)
+  })
+})
+
+describe('changes counted after a sync', () => {
+  const days = ['2026-01-05', '2026-01-06', '2026-01-07']
+  const save = (date: string, steps: number) => store.handle(`/daily-logs/${date}`, 'PUT', { ...blankLog, steps })
+  const run = async (send: (body: string) => Promise<{ status: number; body: string }>, during = async () => {}) => {
+    const before = await pending(store)
+    await syncOnce(store, async (_, body) => {
+      await during()
+      return send(body)
+    }).catch(() => {})
+    return countChanges(before, await pending(store))
+  }
+  const unreachable = () => Promise.reject(Object.assign(new Error('offline'), { code: notSentCode }))
+  const answers = (status: (op: Op) => 'APPLIED' | 'REJECTED') => (body: string) => {
+    const { ops: sent } = JSON.parse(body) as { ops: Op[] }
+    const results = sent.map((op) => answer(op, status(op)))
+    return Promise.resolve({ status: 200, body: JSON.stringify(reply({ results })) })
+  }
+  beforeEach(async () => {
+    await store.setMeta(server)
+    for (const date of days) await save(date, 5000)
+  })
+
+  it('all fail without a connection', async () => {
+    expect(await run(unreachable)).toEqual({ failed: 3, refused: 0, total: 3 })
+  })
+  it('counts an edit merged into an unsent one once', async () => {
+    expect(await run(unreachable, async () => void (await save(days[0]!, 6000)))).toMatchObject({ failed: 3, total: 3 })
+    expect(await ops()).toHaveLength(3)
+  })
+  it('includes a change made while the sync was failing', async () => {
+    expect(await run(unreachable, async () => void (await save('2026-01-08', 1)))).toMatchObject({
+      failed: 4,
+      total: 4,
+    })
+  })
+  it('some are refused, and only the first time', async () => {
+    const send = answers((op) => (op.date === days[1] ? 'REJECTED' : 'APPLIED'))
+    expect(await run(send)).toEqual({ failed: 0, refused: 1, total: 3 })
+    expect(await run(send)).toEqual({ failed: 0, refused: 0, total: 0 })
+  })
+  it('all arrive', async () => {
+    expect(await run(answers(() => 'APPLIED'))).toEqual({ failed: 0, refused: 0, total: 3 })
+  })
+  it('reads naturally', () => {
+    expect([changesText(2, 15), changesText(1, 1)]).toEqual(['2 of 15 changes', '1 of 1 change'])
   })
 })
 

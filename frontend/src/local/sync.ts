@@ -1,4 +1,4 @@
-import type { Reply, Store } from './store'
+import { targetOf, type Op, type Reply, type Store } from './store'
 
 export type Server = { url: string; token: string; certificate: string }
 /** Resolves with the server's answer; rejects when it cannot be reached or its certificate is not the paired one. */
@@ -51,6 +51,30 @@ export async function applySavedReply(store: Store, body: string): Promise<numbe
   await store.acknowledge(reply)
   return reply.results.filter((result) => result.status !== 'APPLIED' && waiting.has(result.id)).length
 }
+
+const recordOf = (op: Op) => `${op.type} ${targetOf(op)}`
+
+/** What is unsent and refused right now, to compare after a sync. */
+export async function pending(store: Store) {
+  return {
+    waiting: (await store.outbox()).map((row) => recordOf(row.op)),
+    refused: (await store.attention()).map((item) => ({ id: item.op.id, record: recordOf(item.op) })),
+  }
+}
+type Pending = Awaited<ReturnType<typeof pending>>
+
+/** Counts changed records. Rows would miscount, because a failed send can merge two edits of one record. */
+export function countChanges(before: Pending, after: Pending) {
+  const known = new Set(before.refused.map((item) => item.id))
+  const failed = new Set(after.waiting)
+  const refused = new Set(after.refused.filter((item) => !known.has(item.id)).map((item) => item.record))
+  const total = new Set([...before.waiting, ...failed, ...refused])
+  return { failed: failed.size, refused: refused.size, total: total.size }
+}
+
+/** Such as "2 of 15 changes". */
+export const changesText = (count: number, total: number) =>
+  `${count} of ${total} ${total === 1 ? 'change' : 'changes'}`
 
 /** Sends waiting changes and takes the server's records. Returns how many need attention, or null when not paired. */
 export async function syncOnce(store: Store, send: Send): Promise<number | null> {

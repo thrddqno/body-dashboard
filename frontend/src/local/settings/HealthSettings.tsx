@@ -3,20 +3,19 @@ import { ExternalLink, HeartPulse } from 'lucide-react'
 import { ErrorState, Loading, PageHeader } from '../../components/shared'
 import { SettingsList, type SettingsItem } from '../../features/settings/SettingsList'
 import { formatValue, minutesToHours, recordDate } from '../../utils/format'
-import { Phone } from '../app'
-import { healthQuery, useSync } from '../phone'
+import { autoSync, Phone } from '../app'
+import { healthQuery } from '../phone'
 
 const privacy =
   'Reads only your steps and sleep, and sends them only to your PC. It fills blank fields and never replaces what you typed.'
 
 export function HealthSettings() {
   const cache = useQueryClient()
-  const sync = useSync()
   // Access is also changed on Android's own screen, so look again on return.
   const health = useQuery({ ...healthQuery, refetchOnWindowFocus: 'always' })
   const connect = useMutation({
     mutationFn: () => Phone.connectHealth(),
-    onSuccess: () => sync.mutate(),
+    onSuccess: () => void autoSync(),
     onSettled: () => cache.invalidateQueries({ queryKey: healthQuery.queryKey }),
   })
   const open = useMutation({ mutationFn: () => Phone.openHealth() })
