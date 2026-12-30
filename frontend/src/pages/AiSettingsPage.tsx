@@ -7,6 +7,7 @@ import type { ConnectorOptions, Settings, SettingsUpdate } from '../api/contract
 import { connectorStatusKey, settingsApi, settingsKey } from '../api/settings'
 import { ErrorState, Loading, Panel } from '../components/shared'
 import { Badge, Button, Field, Input } from '../components/ui'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import { providers } from '../features/settings/providers'
 
 export function AiSettingsPage() {
@@ -38,6 +39,7 @@ function ConnectorForm({ initial }: { initial: Settings }) {
   })
   const payload: SettingsUpdate = { config, ...(apiKey ? { apiKey } : {}), clearApiKey }
   const dirty = JSON.stringify(config) !== JSON.stringify(saved.config) || Boolean(apiKey) || clearApiKey
+  const unsaved = useUnsavedChanges(dirty, 'Your changes to the AI settings will be lost.')
   const save = useMutation({
     mutationFn: settingsApi.save,
     retry: false,
@@ -354,6 +356,7 @@ function ConnectorForm({ initial }: { initial: Settings }) {
         )}
       </form>
       <aside className="page-stack">
+        {unsaved.question}
         <Panel title="How it works">
           <p className="muted">
             The backend calculates your fitness statistics. Your chosen connector receives that snapshot and writes

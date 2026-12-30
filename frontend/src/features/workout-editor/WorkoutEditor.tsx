@@ -10,6 +10,7 @@ import { Empty, ErrorState, Loading } from '../../components/shared'
 import { Button, Field, Input, SelectField } from '../../components/ui'
 import { usePlanSuggestions } from '../../hooks/usePlanSuggestions'
 import { useSave } from '../../hooks/useSave'
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges'
 import { recordDate } from '../../utils/format'
 import { ExercisePicker } from '../exercises/ExercisePicker'
 import { isRest } from '../workouts/rest'
@@ -55,6 +56,9 @@ export function WorkoutEditor({
   const [picking, setPicking] = useState(false)
   const exercise = exercises.find((item) => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
+  const entered = JSON.stringify(workoutPayload({ date: workoutDate, type, status, notes, exercises }).body)
+  const [opened] = useState(entered)
+  const unsaved = useUnsavedChanges(entered !== opened, 'What you entered for this workout will be lost.')
   const saved = useSave({
     save: (body: WorkoutInput) =>
       workout
@@ -66,6 +70,7 @@ export function WorkoutEditor({
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
+      unsaved.release()
       if (workout) onCancel?.()
       else void navigate(`/workouts/${result.id}`)
     },
@@ -319,7 +324,7 @@ export function WorkoutEditor({
         {saved.isError && <ErrorState error={saved.error} retry={saved.retry} />}
         <div className="workout-actions">
           {workout ? (
-            <Button onClick={onCancel}>Cancel edit</Button>
+            <Button onClick={() => unsaved.ask(() => onCancel?.())}>Cancel edit</Button>
           ) : (
             <Button
               aria-pressed={rest}
@@ -339,6 +344,7 @@ export function WorkoutEditor({
           </Button>
         </div>
       </fieldset>
+      {unsaved.question}
     </form>
   )
 }

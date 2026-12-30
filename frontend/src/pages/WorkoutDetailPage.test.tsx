@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Routine, TrainingPlan, Workout } from '../api/contracts'
@@ -23,13 +23,16 @@ function setup() {
   cache.setQueryData(queries.workouts().queryKey, [])
   const routines = ['LOWER_A', 'LOWER_B'].map((name) => ({ id: name, name, exercises: [], archived: false }))
   cache.setQueryData(queries.routines().queryKey, routines as unknown as Routine[])
+  const router = createMemoryRouter(
+    [
+      { path: '/workouts/:id', element: <WorkoutDetailPage /> },
+      { path: '/workouts', element: <p>History</p> },
+    ],
+    { initialEntries: ['/workouts/1'] },
+  )
   render(
     <QueryClientProvider client={cache}>
-      <MemoryRouter initialEntries={['/workouts/1']}>
-        <Routes>
-          <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   )
   return userEvent.setup()
@@ -118,4 +121,22 @@ it('ignores a late plan response after switching again', async () => {
   resolve({ ...plan, workoutType: 'LOWER_A' })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled())
   expect(screen.getByRole('textbox', { name: 'Exercise name' })).toHaveValue('Calf Raise')
+})
+
+it('asks before an edited workout is left or cancelled, and not when nothing changed', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue(plan)
+  const user = setup()
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel edit' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.type(await screen.findByLabelText('Session notes'), 'Tired')
+  await user.click(screen.getByRole('button', { name: 'Cancel edit' }))
+  await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+  expect(screen.getByLabelText('Session notes')).toHaveValue('Tired')
+
+  await user.click(screen.getByRole('link', { name: 'All workouts' }))
+  await user.click(await screen.findByRole('button', { name: 'Leave' }))
+  expect(await screen.findByText('History')).toBeInTheDocument()
 })

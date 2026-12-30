@@ -11,6 +11,7 @@ import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/sha
 import { Button, Field, Input, Segments, SelectField, Table } from '../components/ui'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import { formatValue, isDate, localDate, recordDate, shiftDate } from '../utils/format'
 import { fieldErrors, numberError, numberFrom } from '../utils/validation'
 
@@ -33,16 +34,21 @@ function MeasurementForm({
   today,
   save,
   mobile,
+  onChanged,
 }: {
   today: string
   save: ReturnType<typeof useMeasurementSave>
   mobile: boolean
+  onChanged: (changed: boolean) => void
 }) {
-  const [values, setValues] = useState({ date: today, weightKg: '', waistCm: '', bodyFatPercentage: '' })
+  const [start] = useState({ date: today, weightKg: '', waistCm: '', bodyFatPercentage: '' })
+  const [values, setValues] = useState(start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const pending = save.isPending
   const update = (name: keyof typeof values, value: string) => {
-    setValues((current) => ({ ...current, [name]: value }))
+    const next = { ...values, [name]: value }
+    setValues(next)
+    onChanged((Object.keys(start) as (keyof typeof values)[]).some((key) => next[key] !== start[key]))
     setErrors((current) => ({ ...current, [name]: '' }))
     if (save.isError) save.clear()
   }
@@ -206,11 +212,17 @@ export function MeasurementsPage() {
   const open = opened || search.has('new')
   const setOpen = (next: boolean) => {
     setOpened(next)
+    setChanged(false)
     if (!next && search.has('new')) setSearch({}, { replace: true })
   }
   const mobile = useMedia(mobileMedia)
   const today = dashboard.data?.today.date ?? localDate()
-  const save = useMeasurementSave(() => setOpen(false))
+  const [changed, setChanged] = useState(false)
+  const unsaved = useUnsavedChanges(changed, 'This measurement will not be saved.')
+  const save = useMeasurementSave(() => {
+    unsaved.release()
+    setOpen(false)
+  })
   const all = history.data ?? []
   const from = range === 'all' ? undefined : shiftDate(today, 1 - Number(range))
   const displayed = from ? all.filter((item) => item.date >= from && item.date <= today) : all
@@ -229,8 +241,10 @@ export function MeasurementsPage() {
             open={open}
             onOpenChange={(next) => {
               if (save.isPending) return
-              save.clear()
-              setOpen(next)
+              unsaved.ask(() => {
+                save.clear()
+                setOpen(next)
+              })
             }}
             title="Add measurement"
             description="Weight is required. Add waist and body fat if you measured them."
@@ -241,10 +255,11 @@ export function MeasurementsPage() {
               </Button>
             }
           >
-            <MeasurementForm today={today} save={save} mobile={mobile} />
+            <MeasurementForm today={today} save={save} mobile={mobile} onChanged={setChanged} />
           </ModalForm>
         }
       />
+      {unsaved.question}
       {history.isPending ? (
         <Loading label="Loading measurements" />
       ) : history.isError ? (

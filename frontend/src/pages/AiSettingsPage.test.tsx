@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { Settings } from '../api/contracts'
 import { settingsApi } from '../api/settings'
@@ -37,7 +38,7 @@ function setup() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}
     >
-      <AiSettingsPage />
+      <RouterProvider router={createMemoryRouter([{ path: '/', element: <AiSettingsPage /> }])} />
     </QueryClientProvider>,
   )
 }

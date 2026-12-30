@@ -13,6 +13,7 @@ import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import { durationText, formatValue, fullDate, workoutType } from '../utils/format'
 
 const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
@@ -22,6 +23,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
   const mobile = useMedia(mobileMedia)
   const id = String(workout.id)
   const [status, setStatus] = useState(workout.status)
+  const unsaved = useUnsavedChanges(status !== workout.status, 'The new status will not be saved.')
   const save = useSave({
     save: (selected: WorkoutStatus) => api.updateStatus(id, selected),
     success: 'Workout status updated.',
@@ -84,6 +86,7 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
         </Button>
         {save.isError && <ErrorState error={save.error} retry={save.retry} />}
       </form>
+      {unsaved.question}
       {note && <p className="muted small completed-note">{note}</p>}
     </Panel>
   )
