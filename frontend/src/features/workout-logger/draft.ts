@@ -55,6 +55,13 @@ export function startDraft(date: string, type: string, plan: TrainingPlan | null
   } satisfies WorkoutDraft
 }
 
+/** Adds exercises at the end and opens `current`. */
+export const withExercises = (draft: WorkoutDraft, names: string[], current: number): WorkoutDraft => ({
+  ...draft,
+  exercises: [...draft.exercises, ...names.map((name) => ({ name, plan: null, targets: [], sets: [] }))],
+  current,
+})
+
 export const loggedSets = (draft: WorkoutDraft) => draft.exercises.reduce((sum, item) => sum + item.sets.length, 0)
 /** Plans give a number or a text such as "2-3 sets", which counts as 3. */
 export const targetSets = ({ targets, plan }: LoggerExercise) =>

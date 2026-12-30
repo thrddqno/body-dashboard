@@ -10,19 +10,18 @@ import { queries } from '../../api/queries'
 import { ModalForm } from '../../components/ModalForm'
 import { ErrorState, Loading, TextLink } from '../../components/shared'
 import { Button, Disclosure, Field } from '../../components/ui'
-import { dateLabel, durationText, shortTimestamp, workoutType } from '../../utils/format'
+import { dateLabel, shortTimestamp, workoutType } from '../../utils/format'
 import { ExerciseFigure } from '../exercises/ExerciseFigure'
 import { saveGuide } from '../session-guide/saveGuide'
 import { DiscardWorkout } from '../workout-logger/DiscardWorkout'
 import { forgotten, loggedSets, targetSets, type WorkoutDraft } from '../workout-logger/draft'
 import { Elapsed } from '../workout-logger/Elapsed'
+import { counted, workoutFacts } from '../workouts/facts'
 import { startUrl, workoutLogUrl } from '../workouts/links'
 import { isRest } from '../workouts/rest'
 import { dayName, missedToDo, nextWorkout } from './model'
 import { PlanDetails } from './PlanDetails'
 import { useDayRecord } from './useDayRecord'
-
-const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 export type CardProps = {
   day: DashboardDay
@@ -153,20 +152,13 @@ function InProgress({ draft }: { draft: WorkoutDraft }) {
 function Finished({ day, today }: { day: DashboardDay; today: string }) {
   const id = String(day.session?.id)
   const workout = useQuery({ ...queries.workout(id), enabled: day.session != null }).data
-  const sets = workout?.exercises.reduce((sum, item) => sum + item.sets.length, 0)
   const url = `/training/workouts/${id}`
   return (
     <section className="today-card day-line" aria-label="Workout">
       <Link to={url}>
         <Check size={20} className="done-mark" aria-label="Done:" />
         <span>
-          {[
-            workoutType(day.session?.workoutType ?? 'Workout'),
-            sets && counted(sets, 'set'),
-            workout?.durationMinutes && durationText(workout.durationMinutes),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {[workoutType(day.session?.workoutType ?? 'Workout'), ...(workout ? workoutFacts(workout) : [])].join(' · ')}
         </span>
         <ChevronRight size={20} aria-hidden="true" />
       </Link>
@@ -192,12 +184,11 @@ function Finished({ day, today }: { day: DashboardDay; today: string }) {
 }
 
 function Planned({ day, plan, mobile }: { day: DashboardDay; plan: TrainingPlan | null; mobile: boolean }) {
-  const { date, session } = day
+  const { date } = day
   const navigate = useNavigate()
   const type = day.workoutType ?? 'Workout'
   const rest = useDayRecord(day, 'Rest day saved.')
   const missed = useDayRecord(day, 'Marked as missed.')
-  const change = workoutLogUrl(date, type)
   const exercises = plan?.exercises ?? []
   return (
     <Card tone="today" label="Today’s workout" title={workoutType(type)} figure={exercises[0]?.name}>
@@ -210,13 +201,12 @@ function Planned({ day, plan, mobile }: { day: DashboardDay; plan: TrainingPlan 
         </Disclosure>
       )}
       <div className="card-actions">
-        {/* The web form always makes a new record, so an existing one is opened and edited instead. */}
-        <LinkButton primary to={mobile ? startUrl(date, type) : session ? `/training/workouts/${session.id}` : change}>
+        <LinkButton primary to={startUrl(date, type)}>
           Start workout
         </LinkButton>
         <Menu
           items={[
-            ...(mobile ? [{ label: 'Change workout', onSelect: () => void navigate(change) }] : []),
+            { label: 'Change workout', onSelect: () => void navigate(workoutLogUrl(date, type)) },
             { label: 'Rest today instead', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) },
             { label: 'Mark as missed', onSelect: () => missed.submit({ type, status: 'MISSED' }) },
             ...(!isApp && plan && exercises.length
@@ -263,11 +253,7 @@ function Missed({
         <Menu
           items={[{ label: 'It was a rest day', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) }]}
         />
-        {!isToday && (
-          <LinkButton to={!mobile && session ? `/training/workouts/${session.id}` : workoutLogUrl(date, type)}>
-            I did this
-          </LinkButton>
-        )}
+        {!isToday && <LinkButton to={workoutLogUrl(date, type)}>I did this</LinkButton>}
         <Button onClick={() => edit(saved)}>{saved ? 'Change note' : 'Add a note'}</Button>
       </div>
       <ModalForm

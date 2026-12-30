@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { LoggerExercise, WorkoutDraft } from '../features/workout-logger/draft'
-import { liveWorkout } from './live'
+import type { LoggerExercise, WorkoutDraft } from './draft'
+import { liveWorkout } from './liveWorkout'
 
 const set = (weightKg: number, reps: number, warmup = false) => ({ weightKg, reps, rir: null, warmup })
 const target = [set(50, 10), set(50, 10), set(50, 10)]

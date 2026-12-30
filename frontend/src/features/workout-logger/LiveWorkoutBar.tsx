@@ -2,19 +2,21 @@ import { useQuery } from '@tanstack/react-query'
 import { Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExerciseFigure } from '../features/exercises/ExerciseFigure'
-import { DiscardWorkout } from '../features/workout-logger/DiscardWorkout'
-import { draftQuery } from '../features/workout-logger/draftStorage'
-import { Elapsed } from '../features/workout-logger/Elapsed'
-import { liveWorkout, showLive } from './live'
+import { isApp } from '../../api/client'
+import { ExerciseFigure } from '../exercises/ExerciseFigure'
+import { DiscardWorkout } from './DiscardWorkout'
+import { draftQuery, useOtherTabs } from './draftStorage'
+import { Elapsed } from './Elapsed'
+import { liveWorkout } from './liveWorkout'
 
-/** The unfinished workout, above the tabs. */
-export default function LiveWorkoutBar() {
+/** The unfinished workout, at the bottom of every screen but its own. */
+export function LiveWorkoutBar() {
   const draft = useQuery(draftQuery).data
   const [discarding, setDiscarding] = useState(false)
+  useOtherTabs()
   // Android removes the card when the phone restarts or the app is updated.
   useEffect(() => {
-    if (draft) void showLive(draft)
+    if (isApp && draft) void import('../../local/live').then(({ showLive }) => showLive(draft))
   }, [draft])
   if (!draft) return null
   const live = liveWorkout(draft)

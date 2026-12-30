@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { isApp } from '../api/client'
 import { inSection, sections } from '../app/navigation'
 import { PhoneNav } from '../features/phone/PhoneNav'
+import { LiveWorkoutBar } from '../features/workout-logger/LiveWorkoutBar'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { Notifications } from './Notifications'
 import { QuickActions } from './QuickActions'
@@ -12,7 +13,6 @@ import { Button, Hint } from './ui'
 
 /** In the phone app, asks to pair before showing any screen. */
 const PhoneGate = isApp ? lazy(() => import('../local/Pairing').then((x) => ({ default: x.PhoneGate }))) : null
-const LiveWorkoutBar = isApp ? lazy(() => import('../local/LiveWorkoutBar')) : null
 
 type Theme = 'light' | 'dark'
 export type ThemePreference = Theme | 'system'
@@ -115,11 +115,7 @@ export function AppShell() {
             <Outlet context={context} />
           )}
         </main>
-        {LiveWorkoutBar && !logging && (
-          <Suspense>
-            <LiveWorkoutBar />
-          </Suspense>
-        )}
+        {!logging && <LiveWorkoutBar />}
         {mobile && <PhoneNav />}
         <Notifications theme={theme} mobile={mobile} />
       </div>

@@ -1931,8 +1931,7 @@ textarea.control {
   .page-header .eyebrow {
     display: none;
   }
-  .page-header h1,
-  .phone-page h1 {
+  .page-header h1 {
     font-family: var(--display-font);
     font-size: 30px;
     font-weight: var(--fw-regular);
@@ -2184,12 +2183,6 @@ textarea.control {
   }
   .error-state .button {
     background: var(--surface);
-  }
-
-  .phone-page {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
   }
 }
 
@@ -2474,105 +2467,112 @@ textarea.control {
   color: var(--amber);
 }
 
-@media (max-width: 767px) {
-  .logger-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: -8px -12px -8px;
+/* The screen that logs a workout. */
+.phone-page h1 {
+  font-family: var(--display-font);
+  font-size: 30px;
+  font-weight: var(--fw-regular);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.phone-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+/* One screen on a phone, one card on a wide screen. */
+.exercise-logger {
+  display: contents;
+}
+.logger-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.logger-bar .button {
+  padding-inline: 12px;
+  color: var(--muted);
+  font-weight: var(--fw-regular);
+}
+.logger-bar .finish {
+  color: var(--accent);
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-semibold);
+}
+.set-logger,
+.set-entry {
+  gap: 12px;
+}
+.exercise-heading {
+  display: flow-root;
+}
+.exercise-guidance {
+  margin-top: 6px;
+  font-size: var(--fs-small);
+}
+.set-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.set-chips li {
+  display: grid;
+  flex: 1 0 68px;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  font-size: var(--fs-label);
+  white-space: nowrap;
+}
+.set-chips li,
+.set-chips button {
+  padding-top: 2px;
+}
+.set-chips .mark {
+  width: 44px;
+  height: 44px;
+  font-size: var(--fs-heading);
+}
+.set-chips button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 68px;
+  margin-top: -2px;
+  padding-inline: 8px;
+  border-radius: var(--radius-md);
+}
+.set-chips button[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.set-chips button:focus-visible {
+  outline-offset: -2px;
+}
+.set-done .mark {
+  clip-path: var(--cookie);
+  background: var(--success);
+  color: var(--surface);
+  animation: set-logged 500ms var(--spring);
+}
+.set-now .mark {
+  border-radius: var(--control-radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@keyframes set-logged {
+  from {
+    transform: scale(0.6) rotate(-40deg);
   }
-  .logger-bar .button {
-    padding-inline: 12px;
-    color: var(--muted);
-    font-weight: var(--fw-regular);
-  }
-  .logger-bar .finish {
-    color: var(--accent);
-    font-size: var(--fs-heading);
-    font-weight: var(--fw-semibold);
-  }
-  .set-logger,
-  .set-entry {
-    gap: 12px;
-  }
-  .set-logger {
-    /* The last row sits at the bottom of the screen, within reach of a thumb. */
-    grid-template-rows: repeat(4, auto) 1fr;
-    min-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 40px);
-  }
-  .exercise-heading {
-    display: flow-root;
-  }
-  .exercise-guidance {
-    margin-top: 6px;
-    font-size: var(--fs-small);
-  }
-  .set-chips {
-    display: flex;
-    gap: 6px;
-    margin-inline: -16px;
-    padding-inline: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .set-chips li {
-    display: grid;
-    flex: 1 0 68px;
-    justify-items: center;
-    align-content: start;
-    gap: 4px;
-    font-size: var(--fs-label);
-    white-space: nowrap;
-  }
-  .set-chips li,
-  .set-chips button {
-    padding-top: 2px;
-  }
-  .set-chips .mark {
-    width: 44px;
-    height: 44px;
-    font-size: var(--fs-heading);
-  }
-  .set-chips button {
-    display: grid;
-    justify-items: center;
-    gap: 4px;
-    min-height: 68px;
-    margin-top: -2px;
-    padding-inline: 8px;
-    border-radius: var(--radius-md);
-  }
-  .set-chips button[aria-pressed='true'] {
-    background: var(--accent-soft);
-  }
-  .set-chips button:focus-visible {
-    outline-offset: -2px;
-  }
-  .set-done .mark {
-    clip-path: var(--cookie);
-    background: var(--success);
-    color: var(--surface);
-    animation: set-logged 500ms var(--spring);
-  }
-  .set-now .mark {
-    border-radius: var(--control-radius);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  @keyframes set-logged {
-    from {
-      transform: scale(0.6) rotate(-40deg);
-    }
-  }
-  .set-entry,
-  .set-actions-phone {
-    display: grid;
-  }
-  .set-actions-phone {
-    gap: 12px;
-    align-content: start;
-  }
+}
+.set-entry,
+.set-actions-phone {
+  display: grid;
+}
+.set-actions-phone {
+  gap: 12px;
+  align-content: start;
 }
 
 /* A number with large minus and plus buttons. */
@@ -2620,78 +2620,141 @@ textarea.control {
   text-align: center;
 }
 
+.reserve-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -10px;
+  padding-left: 4px;
+  font-size: var(--fs-small);
+}
+.warmup-toggle {
+  min-height: 48px;
+  padding-inline: 14px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.warmup-toggle[aria-pressed='true'] {
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-weight: var(--fw-semibold);
+}
+.reserve {
+  display: flex;
+  gap: 4px;
+}
+.reserve button {
+  flex: 1;
+  min-height: 48px;
+  border-radius: var(--control-radius);
+  background: var(--surface-raised);
+}
+.reserve button[aria-pressed='true'] {
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.set-entry .log-set {
+  min-height: 64px;
+  border-radius: var(--radius-lg);
+  font-size: 18px;
+}
+.set-edit-actions,
+.overview-links {
+  display: flex;
+  justify-content: space-between;
+}
+.save-note {
+  text-align: center;
+}
+.exercise-nav {
+  display: flex;
+  align-self: end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-inline: -12px;
+}
+.exercise-nav .button {
+  min-width: 0;
+  max-width: 50%;
+  padding-inline: 12px;
+  color: var(--muted);
+}
+.exercise-nav .exercise-after {
+  margin-left: auto;
+  color: var(--accent);
+}
+.exercise-nav span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finish-hint {
+  text-align: center;
+}
 @media (max-width: 767px) {
-  .reserve-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: -10px;
-    padding-left: 4px;
-    font-size: var(--fs-small);
+  .logger-bar {
+    margin: -8px -12px -8px;
   }
-  .warmup-toggle {
-    min-height: 48px;
-    padding-inline: 14px;
+  .set-logger {
+    /* The last row sits at the bottom of the screen, within reach of a thumb. */
+    grid-template-rows: repeat(4, auto) 1fr;
+    min-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 40px);
+  }
+  .set-chips {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+}
+@media (min-width: 768px) {
+  .workout-overview,
+  .set-logger {
+    max-width: 640px;
+  }
+  .logger-list {
+    display: grid;
+    gap: 12px;
+  }
+  .logger-list [aria-current] {
+    background: var(--accent-soft);
+  }
+  .exercise-logger {
+    display: grid;
+    gap: 16px;
+    padding: 24px;
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    color: var(--muted);
+    background: var(--surface);
   }
-  .warmup-toggle[aria-pressed='true'] {
-    background: var(--amber-soft);
-    color: var(--amber);
-    font-weight: var(--fw-semibold);
+  .set-chips li {
+    flex-grow: 0;
   }
-  .reserve {
-    display: flex;
-    gap: 4px;
-  }
-  .reserve button {
-    flex: 1;
-    min-height: 48px;
-    border-radius: var(--control-radius);
-    background: var(--surface-raised);
-  }
-  .reserve button[aria-pressed='true'] {
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  .set-entry .log-set {
-    min-height: 64px;
+  .button.log-set {
+    width: 100%;
+    min-height: 56px;
     border-radius: var(--radius-lg);
-    font-size: 18px;
+    font-size: var(--fs-heading);
   }
-  .set-edit-actions,
-  .overview-links {
-    display: flex;
-    justify-content: space-between;
+}
+/* Narrower screens keep the list under the sets, so the numbers have room. */
+@media (min-width: 1000px) {
+  .set-logger {
+    grid-template-columns: minmax(220px, 300px) minmax(0, 620px);
+    align-items: start;
+    gap: 16px var(--gap);
+    max-width: none;
   }
-  .save-note {
-    text-align: center;
+  .set-logger > .logger-bar,
+  .set-logger > .error-state {
+    grid-column: 1 / -1;
   }
-  .exercise-nav {
-    display: flex;
-    align-self: end;
-    justify-content: space-between;
-    gap: 8px;
-    margin-inline: -12px;
+  .logger-list {
+    grid-column: 1;
+    grid-row: 2 / span 2;
   }
-  .exercise-nav .button {
-    min-width: 0;
-    max-width: 50%;
-    padding-inline: 12px;
-    color: var(--muted);
-  }
-  .exercise-nav .exercise-after {
-    margin-left: auto;
-    color: var(--accent);
-  }
-  .exercise-nav span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .finish-hint {
-    text-align: center;
+  .set-logger > .exercise-logger,
+  .set-logger > .save-note {
+    grid-column: 2;
   }
 }
 
@@ -3374,7 +3437,7 @@ textarea.control {
   outline-offset: 2px;
 }
 
-/* The unfinished workout above the tabs, only in the Android app. */
+/* The unfinished workout, above the tabs or at the bottom of a wide screen. */
 .app-shell:has(.live-bar) .main-content {
   padding-bottom: calc(var(--tabs-height) + 112px);
 }
@@ -3467,6 +3530,15 @@ textarea.control {
   border-radius: var(--radius-md);
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+@media (min-width: 768px) {
+  .app-shell:has(.live-bar) .main-content {
+    padding-bottom: 136px;
+  }
+  .live-bar {
+    inset: auto auto 24px calc(var(--sidebar-width) + 24px);
+    width: min(440px, calc(100% - var(--sidebar-width) - 48px));
+  }
 }
 
 /* Last, so it wins over each component's own display. */

@@ -111,6 +111,9 @@ function setup({
         session('COMPLETED', {
           id: Number(id),
           durationMinutes: 58,
+          sets: 2,
+          volumeKg: 1234,
+          newRecords: 1,
           exercises: [{ sets: [{}, {}] }] as unknown as Workout['exercises'],
         }),
       ),
@@ -162,18 +165,13 @@ afterEach(() => {
 })
 
 describe('the workout card', () => {
-  it('starts today’s workout, or changes it first, on a phone', async () => {
-    const { user, router } = setup({ narrow: true })
+  it.each([true, false])('starts today’s workout, or changes it first (phone: %s)', async (narrow) => {
+    const { user, router } = setup({ narrow, now: day(today, 'TODAY', { session: session('PLANNED') }) })
     expect(await link('Start workout')).toHaveAttribute('href', `/workout/${today}?type=LOWER_A&start`)
     expect(await screen.findByText(/2 exercises · starts with Leg Press/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'More for this workout' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Change workout' }))
     expect(at(router)).toBe(`/workout/${today}?type=LOWER_A`)
-  })
-
-  it('opens a planned record on the website, where the form would make a second one', async () => {
-    setup({ now: day(today, 'TODAY', { session: session('PLANNED') }) })
-    expect(await link('Start workout')).toHaveAttribute('href', '/training/workouts/8')
   })
 
   it.each([
@@ -186,10 +184,10 @@ describe('the workout card', () => {
     await waitFor(() => expect(addWorkout).toHaveBeenCalledWith(expect.objectContaining({ date: today, ...record })))
   })
 
-  it('continues or finishes a workout in progress', async () => {
+  it.each([true, false])('continues or finishes a workout in progress (phone: %s)', async (narrow) => {
     const exercises = [{ name: 'Leg Press', plan: { sets: 3 }, targets: [], sets: [{ weightKg: 1, reps: 1 }] }]
     const draft = { date: today, type: 'LOWER_A', exercises, current: 0, startedAt: new Date().toISOString() }
-    setup({ narrow: true, draft: draft as unknown as WorkoutDraft })
+    setup({ narrow, draft: draft as unknown as WorkoutDraft })
     expect(await screen.findByText(/1 of 3 sets/)).toBeVisible()
     expect(screen.getByText('Next: Leg Press, set 2')).toBeVisible()
     expect(await link('Continue')).toHaveAttribute('href', `/workout/${today}`)
@@ -215,7 +213,10 @@ describe('the workout card', () => {
       logs: { [today]: done },
       metrics: [metric],
     })
-    expect(await link(/Lower A · 2 sets · 58 min/)).toHaveAttribute('href', '/training/workouts/8')
+    expect(await link(/Lower A · 2 sets · 1,234 kg · 1 new record · 58 min/)).toHaveAttribute(
+      'href',
+      '/training/workouts/8',
+    )
     expect(await screen.findByText(/84 kg · 7\.5 h · 3,000 steps · Energy high/)).toBeVisible()
     expect(await screen.findByText('All done. Next: Upper B, tomorrow.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Save check-in' })).toBeNull()

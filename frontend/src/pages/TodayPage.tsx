@@ -90,9 +90,7 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
   const coming =
     useQuery({ ...queries.days({ from: shiftDate(today, 1), to: shiftDate(today, 7) }), enabled: isToday }).data ?? []
   const log = useQuery({ ...queries.dailyLog(date), enabled: date <= today }).data
-  // shortcut: only the narrow layout has the logger that keeps a workout in progress, until phase 4b.
-  const saved = useQuery({ ...draftQuery, enabled: mobile }).data
-  const draft = mobile ? (saved ?? null) : null
+  const draft = useQuery(draftQuery).data ?? null
 
   const [dirty, setDirty] = useState({ checkIn: false, note: false })
   const checkInDirty = useCallback((checkIn: boolean) => setDirty((current) => ({ ...current, checkIn })), [])

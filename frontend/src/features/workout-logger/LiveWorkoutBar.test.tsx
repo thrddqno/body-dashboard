@@ -2,8 +2,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { makeQueryClient } from '../api/queries'
-import LiveWorkoutBar from './LiveWorkoutBar'
+import { makeQueryClient } from '../../api/queries'
+import { LiveWorkoutBar } from './LiveWorkoutBar'
 
 const key = 'body-dashboard-workout'
 

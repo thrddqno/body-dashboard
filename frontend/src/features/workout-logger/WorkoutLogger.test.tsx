@@ -38,7 +38,7 @@ const stored = () => JSON.parse(localStorage.getItem('body-dashboard-workout') |
 const press20 = async () => {
   fireEvent.change(await screen.findByLabelText('weight'), { target: { value: '20' } })
   fireEvent.click(screen.getByRole('button', { name: 'Log set 1' }))
-  await screen.findByText('Saved on this phone')
+  await screen.findByText('Saved in this browser')
 }
 const finish = () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)
@@ -68,7 +68,7 @@ it('keeps a logged set after the app is closed, and forgets it once saved', asyn
   const { router } = view()
   await screen.findByRole('button', { name: 'Change set 1, 20 × 8' })
   finish()
-  await waitFor(() => expect(router.state.location.pathname).toBe('/training/workouts/new'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   expect(create.mock.calls[0]![0]).toMatchObject({ status: 'COMPLETED', exercises: [press] })
   expect(create.mock.calls[0]![0].clientId).toBeTruthy()
   expect(localStorage.getItem('body-dashboard-workout')).toBe('')
@@ -102,7 +102,7 @@ it('completes the planned record it was opened from', async () => {
   const { router } = await open('/workout/2026-12-10?id=8')
   await press20()
   finish()
-  await waitFor(() => expect(router.state.location.pathname).toBe('/training/workouts/8'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   expect(update).toHaveBeenCalledWith(
     '8',
     expect.objectContaining({ exercises: [{ ...press, orderIndex: 1 }] }),
@@ -141,6 +141,33 @@ it('does not start a second workout by itself on a day that has a finished one',
   expect(stored()?.startedAt).toBeUndefined()
 })
 
+it('lists the exercises beside the sets on a wide screen, and keeps the keyboard on the weight', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue({
+    workoutType: 'UPPER_B',
+    exercises: [
+      { name: 'Press', sets: 1, reps: '8' },
+      { name: 'Row', sets: 2, reps: '8' },
+    ],
+  } as unknown as TrainingPlan)
+  await open()
+  await waitFor(() => expect(screen.getByLabelText('weight')).toHaveFocus())
+  await press20()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Next: Row' })).toHaveFocus())
+  fireEvent.click(screen.getByRole('button', { name: /^Row/ }))
+  expect(await screen.findByRole('heading', { name: 'Row' })).toBeVisible()
+  await waitFor(() => expect(screen.getByLabelText('weight')).toHaveFocus())
+})
+
+it('follows sets logged in another tab instead of writing over them', async () => {
+  await open()
+  await press20()
+  const other = stored()!
+  other.exercises[0]!.sets = [...other.exercises[0]!.sets, { ...other.exercises[0]!.sets[0]!, weightKg: 25 }]
+  localStorage.setItem('body-dashboard-workout', JSON.stringify(other))
+  window.dispatchEvent(new StorageEvent('storage', { key: 'body-dashboard-workout' }))
+  expect(await screen.findByRole('button', { name: 'Change set 2, 25 × 8' })).toBeVisible()
+})
+
 it('does not suggest a duration for a workout that was left running', async () => {
   const today = localDate()
   const running = view(`/workout/${today}`, today)
@@ -161,7 +188,7 @@ it('keeps the sets as a new record when the planned one was completed elsewhere'
   const { router } = await open('/workout/2026-12-10?id=8')
   await press20()
   finish()
-  await waitFor(() => expect(router.state.location.pathname).toBe('/training/workouts/9'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   expect(create).toHaveBeenCalledOnce()
 })
 

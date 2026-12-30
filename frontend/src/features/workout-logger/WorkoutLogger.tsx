@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, isApp } from '../../api/client'
 import type { Workout } from '../../api/contracts'
@@ -8,10 +8,13 @@ import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
 import { ErrorState, Loading } from '../../components/shared'
 import { Stepper } from '../../components/Stepper'
 import { Button, Field, Input } from '../../components/ui'
+import { mobileMedia, useMedia } from '../../hooks/useMedia'
 import { useSave } from '../../hooks/useSave'
 import { formatValue, fullDate, localDate, shortDate, workoutType } from '../../utils/format'
 import { numberError, numberFrom } from '../../utils/validation'
 import { validateSet } from '../workout-editor/draft'
+import { dayUrl } from '../today/links'
+import { counted } from '../workouts/facts'
 import { workoutLogUrl } from '../workouts/links'
 import { ExerciseFigure } from '../exercises/ExerciseFigure'
 import { ExercisePicker } from '../exercises/ExercisePicker'
@@ -28,12 +31,15 @@ import {
   startDraft,
   targetSets,
   toWorkout,
+  withExercises,
 } from './draft'
-import { draftQuery, saveDraft } from './draftStorage'
+import { draftQuery, saveDraft, useOtherTabs } from './draftStorage'
 import { DiscardWorkout } from './DiscardWorkout'
 import { Elapsed } from './Elapsed'
 
 const setText = (set: LoggedSet) => `${formatValue(set.weightKg)} × ${set.reps}`
+/** Where a workout in progress is kept. */
+const here = isApp ? 'on this phone' : 'in this browser'
 const toText = (value: number | null) => (value == null ? '' : String(value))
 
 function guidance({ plan }: LoggerExercise) {
@@ -53,12 +59,14 @@ function ExerciseLogger({
   exercise,
   date,
   excludeId,
+  wide,
   change,
   next,
 }: {
   exercise: LoggerExercise
   date: string
   excludeId?: Workout['id']
+  wide: boolean
   change: (sets: LoggedSet[]) => void
   next: { label: string; go: () => void }
 }) {
@@ -101,8 +109,17 @@ function ExerciseLogger({
   }
 
   const chips = Math.max(target, sets.length, index + (finished ? 0 : 1))
+  const screen = useRef<HTMLDivElement>(null)
+  // Every set can be typed and logged with Enter. On a phone this would open its keyboard over the screen.
+  useEffect(() => {
+    if (!wide || last.isPending) return
+    const frame = requestAnimationFrame(() =>
+      screen.current?.querySelector<HTMLElement>('.stepper input, .log-set')?.focus(),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [wide, last.isPending, index, finished])
   return (
-    <>
+    <div ref={screen} className="exercise-logger">
       <header className="exercise-heading">
         <ExerciseFigure name={exercise.name} moving />
         <h1>{exercise.name}</h1>
@@ -158,7 +175,11 @@ function ExerciseLogger({
       ) : (
         <form
           className="set-entry"
+          aria-label={`${exercise.name}, set ${index + 1}`}
           noValidate
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && selected != null) leave()
+          }}
           onSubmit={(event) => {
             event.preventDefault()
             log()
@@ -231,7 +252,7 @@ function ExerciseLogger({
           )}
         </form>
       )}
-    </>
+    </div>
   )
 }
 
@@ -257,7 +278,7 @@ function Overview({
   draft: WorkoutDraft
   started: boolean
   start: () => void
-  /** Clears the workout in progress. False when the phone could not. */
+  /** Clears the workout in progress. False when that failed. */
   end: () => Promise<boolean>
   change: (draft: WorkoutDraft) => Promise<void>
   open: (index: number) => void
@@ -306,13 +327,13 @@ function Overview({
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
-      void end().then(() => navigate(`/training/workouts/${result.id}${isApp ? '?done' : ''}`, { replace: true }))
+      const next = isApp ? `/training/workouts/${result.id}?done` : dayUrl(draft.date, localDate())
+      void end().then(() => navigate(next, { replace: true }))
     },
   })
 
   function add(names: string[]) {
-    const exercises = [...draft.exercises, ...names.map((name) => ({ name, plan: null, targets: [], sets: [] }))]
-    void change({ ...draft, exercises, current: started ? draft.exercises.length : 0 })
+    void change(withExercises(draft, names, started ? draft.exercises.length : 0))
     if (started) back()
   }
 
@@ -337,9 +358,7 @@ function Overview({
       <h1>{draft.type ? workoutType(draft.type) : 'Log workout'}</h1>
       <p className="muted">
         {fullDate(draft.date)}.{' '}
-        {started
-          ? `${count} ${count === 1 ? 'set' : 'sets'} logged.`
-          : `${draft.exercises.length} ${draft.exercises.length === 1 ? 'exercise' : 'exercises'}.`}
+        {started ? `${counted(count, 'set')} logged.` : `${counted(draft.exercises.length, 'exercise')}.`}
       </p>
       <Field label="Workout type">
         {(props) => (
@@ -496,6 +515,8 @@ function Logger({ draft: initial, inProgress, startNow }: Opened) {
   // Stop on the card opens this screen at its last step, also when it is already open.
   const overview = !started || atEnd || finishing
   const [saved, setSaved] = useState<'idle' | 'saved' | 'failed'>('idle')
+  const wide = !useMedia(mobileMedia)
+  const [picking, setPicking] = useState(false)
 
   async function change(next: WorkoutDraft) {
     setDraft(next)
@@ -572,7 +593,7 @@ function Logger({ draft: initial, inProgress, startNow }: Opened) {
   }
   const failure = saved === 'failed' && (
     <div className="error-state" role="alert">
-      <span>This was not saved on the phone. Keep the app open and try again.</span>
+      <span>This was not saved {here}. Keep it open and try again.</span>
       <Button onClick={() => void change(draft)}>Try again</Button>
     </div>
   )
@@ -609,6 +630,7 @@ function Logger({ draft: initial, inProgress, startNow }: Opened) {
         exercise={exercise}
         date={draft.date}
         excludeId={draft.workout?.id}
+        wide={wide}
         change={(sets) =>
           void change({
             ...draft,
@@ -619,23 +641,64 @@ function Logger({ draft: initial, inProgress, startNow }: Opened) {
       />
       {failure || (
         <p className="muted small save-note" aria-live="polite">
-          {saved === 'saved' ? 'Saved on this phone' : 'Every set is saved on this phone'}
+          {saved === 'saved' ? `Saved ${here}` : `Every set is saved ${here}`}
         </p>
       )}
-      <nav className="exercise-nav" aria-label="Exercises">
-        {before && (
-          <Button variant="ghost" onClick={() => open(current - 1)}>
-            <ChevronLeft size={18} aria-hidden="true" />
-            <span>{before.name}</span>
+      {wide ? (
+        <aside className="logger-list" aria-label="Exercises">
+          <ol className="phone-list">
+            {exercises.map((item, index) => {
+              const target = targetSets(item)
+              const done = item.sets.length
+              return (
+                <li key={`${item.name}-${index}`}>
+                  <button
+                    type="button"
+                    className="phone-row"
+                    aria-current={index === current ? 'step' : undefined}
+                    onClick={() => open(index)}
+                  >
+                    <span aria-hidden="true" className={`row-icon ${done && done >= target ? 'row-done' : ''}`}>
+                      {done && done >= target ? <Check size={20} /> : index + 1}
+                    </span>
+                    <span className="row-text">
+                      <strong>{item.name}</strong>
+                      <span className="muted small">
+                        {target > done ? `${done} of ${counted(target, 'set')}` : counted(done, 'set')}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+          <Button onClick={() => setPicking(true)}>
+            <Plus size={20} aria-hidden="true" />
+            Add exercises
           </Button>
-        )}
-        {after && (
-          <Button variant="ghost" className="exercise-after" onClick={() => open(current + 1)}>
-            <span>{after.name}</span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </Button>
-        )}
-      </nav>
+          <ExercisePicker
+            open={picking}
+            close={() => setPicking(false)}
+            taken={exercises.map((item) => item.name)}
+            onAdd={(names) => void change(withExercises(draft, names, exercises.length))}
+          />
+        </aside>
+      ) : (
+        <nav className="exercise-nav" aria-label="Exercises">
+          {before && (
+            <Button variant="ghost" onClick={() => open(current - 1)}>
+              <ChevronLeft size={18} aria-hidden="true" />
+              <span>{before.name}</span>
+            </Button>
+          )}
+          {after && (
+            <Button variant="ghost" className="exercise-after" onClick={() => open(current + 1)}>
+              <span>{after.name}</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Button>
+          )}
+        </nav>
+      )}
     </div>
   )
 }
@@ -644,7 +707,7 @@ function Logger({ draft: initial, inProgress, startNow }: Opened) {
 export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
   const [search] = useSearchParams()
   const id = search.get('id') ?? ''
-  // Read once: from here on, this screen owns the draft.
+  // Read once: from here on, this screen owns the draft until another tab changes it.
   const draft = useQuery({ ...draftQuery, staleTime: Infinity })
   const fresh = draft.isSuccess && !draft.data
   const plan = useQuery({ ...queries.plan(date, type), enabled: fresh })
@@ -652,8 +715,15 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
   // Continues the day's own record when the address does not name one, so the day does not get a second.
   const onDay = useQuery({ ...queries.workouts({ from: date, to: date }), enabled: fresh && id === '' })
   const [initial, setInitial] = useState<Opened | null>(null)
+  const [version, setVersion] = useState(0)
+  useOtherTabs(
+    useCallback(() => {
+      setInitial(null)
+      setVersion((current) => current + 1)
+    }, []),
+  )
 
-  if (initial) return <Logger {...initial} />
+  if (initial) return <Logger key={version} {...initial} />
   if (draft.data?.date === date) {
     setInitial({ draft: draft.data, inProgress: true, startNow: false })
     return null
@@ -665,8 +735,8 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
       <div className="phone-page">
         <h1>Unfinished workout</h1>
         <p className="muted">
-          {workoutType(other.type || 'Workout')} on {fullDate(other.date)} has {count} logged{' '}
-          {count === 1 ? 'set' : 'sets'} and was not finished. Finish or discard it first.
+          {workoutType(other.type || 'Workout')} on {fullDate(other.date)} has {counted(count, 'logged set')} and was
+          not finished. Finish or discard it first.
         </p>
         <Button asChild variant="primary" className="log-set">
           <Link to={workoutLogUrl(other.date)} replace>

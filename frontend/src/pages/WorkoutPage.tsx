@@ -6,12 +6,10 @@ import { Field, Input } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { WorkoutLogger } from '../features/workout-logger/WorkoutLogger'
 import { workoutLogUrl } from '../features/workouts/links'
-import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { fullDate, isDate, localDate } from '../utils/format'
 
 function NewWorkout({ date, type }: { date: string; type?: string }) {
   const plan = useQuery(queries.plan(date, type))
-  const [search] = useSearchParams()
   const navigate = useNavigate()
   return (
     <>
@@ -26,7 +24,7 @@ function NewWorkout({ date, type }: { date: string; type?: string }) {
               value={date}
               onChange={(event) => {
                 if (isDate(event.target.value))
-                  void navigate(workoutLogUrl(event.target.value) + (search.has('form') ? '?form' : ''), {
+                  void navigate(`${workoutLogUrl(event.target.value)}?form`, {
                     replace: true,
                   })
               }}
@@ -55,13 +53,12 @@ function NewWorkout({ date, type }: { date: string; type?: string }) {
 export function WorkoutPage() {
   const { date = '' } = useParams()
   const [search] = useSearchParams()
-  const mobile = useMedia(mobileMedia)
   const type = search.get('type') || undefined
   if (!isDate(date)) return <NotFound title="Date not found" message="Choose a valid workout date." />
   if (date > localDate())
     return (
       <NotFound title="Not yet" message={`${fullDate(date)} is still to come. Log this workout on the day itself.`} />
     )
-  if (mobile && !search.has('form')) return <WorkoutLogger key={date} date={date} type={type} />
+  if (!search.has('form')) return <WorkoutLogger key={date} date={date} type={type} />
   return <NewWorkout date={date} type={type} />
 }
