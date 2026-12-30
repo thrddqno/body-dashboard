@@ -88,7 +88,7 @@ export const routes: RouteObject[] = [
         ? [
             {
               path: 'day/:date',
-              lazy: async () => ({ Component: (await import('./local/SharePeriod')).ShareDay }),
+              lazy: async () => ({ Component: (await import('./local/ShareDay')).ShareDay }),
             },
             {
               path: 'week/:date',

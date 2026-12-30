@@ -7,18 +7,9 @@ import { exercisesQuery } from '../features/exercises/catalog'
 import { muscleHeat } from '../features/exercises/muscles'
 import { monthRange, totals } from '../features/training-year/squares'
 import { isRest } from '../features/workouts/rest'
-import { dateLabel, durationText, isDate, localDate, workoutType } from '../utils/format'
+import { dateLabel, isDate, localDate } from '../utils/format'
 import { drawMonth, drawMonthPoster, drawYear, drawYearPoster, type MonthCard, type YearCard } from './calendarCards'
-import {
-  drawDay,
-  drawSteps,
-  drawWeekBars,
-  drawWeekDays,
-  setsOf,
-  weekLabel,
-  type DayCard,
-  type WeekCard,
-} from './dayCards'
+import { drawWeekBars, drawWeekDays, setsOf, weekLabel, type WeekCard } from './weekCards'
 import { liftedQuery } from './lifted'
 import { drawLifted, type LiftedCard } from './liftedCard'
 import { drawRecordList, drawTopRecords } from './recordCards'
@@ -66,39 +57,6 @@ function useLifted(volumeKg: number | undefined, date: string) {
   }
   // Without its picture there is just no such card.
   return { loading: { ...lifted, isError: false }, cards }
-}
-
-function Day({ date }: { date: string }) {
-  const log = useQuery(queries.dailyLog(date))
-  const workouts = useQuery(queries.workouts({ from: date, to: date }))
-  const today = date === localDate()
-  const title = today ? 'Share today' : `Share ${dateLabel(date, { month: 'short', day: 'numeric' })}`
-  const wait = waiting(title, [log, workouts])
-  if (wait) return wait
-  const done = completed(workouts.data!)
-  const sets = done.reduce((sum, workout) => sum + workout.sets, 0)
-  const minutes = done.reduce((sum, workout) => sum + (workout.durationMinutes ?? 0), 0)
-  const card: DayCard = {
-    date,
-    today,
-    workout: done.length
-      ? {
-          name: done.map((workout) => workoutType(workout.workoutType)).join(' + '),
-          facts: [sets && plural(sets, 'set'), minutes && durationText(minutes)].filter(Boolean).join(' · '),
-        }
-      : null,
-    sleepMinutes: log.data?.sleepMinutes ?? null,
-    steps: log.data?.steps ?? null,
-    energy: log.data?.energy ?? null,
-  }
-  if (!card.workout && card.sleepMinutes == null && card.steps == null && !card.energy)
-    return nothing(title, 'Nothing logged on this day.')
-  const cards: ShareCard[] = [
-    { name: 'My day', draw: (canvas, scale, sticker) => drawDay(canvas, scale, sticker, card) },
-  ]
-  if (card.steps)
-    cards.push({ name: 'Steps', draw: (canvas, scale, sticker) => drawSteps(canvas, scale, sticker, card) })
-  return <ShareCards title={title} cards={cards} />
 }
 
 function Week({ date }: { date: string }) {
@@ -197,10 +155,6 @@ export function ShareRecords() {
   )
 }
 
-export function ShareDay() {
-  const { date = '' } = useParams()
-  return isDate(date) ? <Day date={date} /> : <NotFound />
-}
 export function ShareWeek() {
   const { date = '' } = useParams()
   return isDate(date) ? <Week date={date} /> : <NotFound />

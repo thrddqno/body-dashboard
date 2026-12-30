@@ -1,18 +1,5 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ArrowDownToLine,
-  ArrowUpToLine,
-  Camera,
-  Download,
-  Grid2x2X,
-  ImageIcon,
-  Share2,
-  SwitchCamera,
-  Trash2,
-  Trophy,
-  X,
-} from 'lucide-react'
-import type { ChangeEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowDownToLine, ArrowUpToLine, Camera, Download, Grid2x2X, Share2, Trash2, Trophy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -21,22 +8,12 @@ import { queries } from '../api/queries'
 import { ErrorState, Loading } from '../components/shared'
 import { Button } from '../components/ui'
 import { dateLabel, durationText, formatValue, workoutType } from '../utils/format'
-import {
-  chooseSide,
-  coverCard,
-  drawCard,
-  drawSticker,
-  setLabel,
-  usesPhoto,
-  type Box,
-  type Card,
-  type Side,
-  type Style,
-} from './card'
+import { chooseSide, drawCard, drawSticker, setLabel, usesPhoto, type Card, type Side, type Style } from './card'
 import { muscleHeat } from '../features/exercises/muscles'
 import { liftedQuery } from './lifted'
 import { cardScale } from './pen'
-import { findFaces, openPicture, photosQuery, removePhoto, savePhoto, sendCard } from './photos'
+import { PhotoCamera } from './PhotoCamera'
+import { photoQuery, photosQuery, removePhoto, sendCard, type Photo } from './photos'
 import { CardDots, Cards, ShareScreen, stickerHint } from './ShareScreen'
 import { heaviestSet, newRecords, numberInWeek, workoutVolume } from './rules'
 
@@ -65,19 +42,6 @@ function useCard(workout: Workout) {
     lifted: lifted.data ?? null,
   }
   return { all, card, unknown }
-}
-
-function useSavePhoto(id: string) {
-  const cache = useQueryClient()
-  const navigate = useNavigate()
-  return useMutation({
-    mutationFn: async (picture: Parameters<typeof savePhoto>[1]) => {
-      await savePhoto(id, picture)
-      await cache.invalidateQueries({ queryKey: photosQuery.queryKey })
-    },
-    // Back from the cards returns to the workout, not to the camera.
-    onSuccess: () => navigate('?share', { replace: true }),
-  })
 }
 
 function Done({ workout, card, photo }: { workout: Workout; card: Card; photo?: string }) {
@@ -170,130 +134,6 @@ function Done({ workout, card, photo }: { workout: Workout; card: Card; photo?: 
     </div>
   )
 }
-
-const facingKey = 'body-dashboard-camera'
-
-/** The camera runs in the page, so no other app gets the photo and nothing is left in the gallery. */
-function PhotoCamera({ id }: { id: string }) {
-  const navigate = useNavigate()
-  const video = useRef<HTMLVideoElement>(null)
-  const [facing, setFacing] = useState(() => localStorage.getItem(facingKey) ?? 'user')
-  const [visible, setVisible] = useState(!document.hidden)
-  const [ready, setReady] = useState(false)
-  const [problem, setProblem] = useState('')
-  const save = useSavePhoto(id)
-  const choose = useMutation({ mutationFn: openPicture, onSuccess: (picture) => save.mutate(picture) })
-  const busy = save.isPending || choose.isPending
-
-  useEffect(() => {
-    const update = () => setVisible(!document.hidden)
-    document.addEventListener('visibilitychange', update)
-    return () => document.removeEventListener('visibilitychange', update)
-  }, [])
-
-  // The camera is on only while this screen is.
-  useEffect(() => {
-    if (!visible) return
-    let stream: MediaStream | undefined
-    let left = false
-    const stop = () => stream?.getTracks().forEach((track) => track.stop())
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } } })
-      .then((opened) => {
-        stream = opened
-        if (left) stop()
-        else {
-          setProblem('')
-          video.current!.srcObject = opened
-        }
-      })
-      .catch((error: DOMException) => {
-        if (left) return
-        setProblem(
-          error.name === 'NotAllowedError'
-            ? 'The camera is not allowed. Allow it for Body Dashboard in Android settings, or choose a photo from your gallery.'
-            : 'The camera could not start. You can choose a photo from your gallery.',
-        )
-      })
-    return () => {
-      left = true
-      setReady(false)
-      stop()
-    }
-  }, [facing, visible])
-
-  const flip = () => {
-    const next = facing === 'user' ? 'environment' : 'user'
-    localStorage.setItem(facingKey, next)
-    setFacing(next)
-  }
-  const take = () => {
-    const source = video.current!
-    save.mutate({ source, width: source.videoWidth, height: source.videoHeight })
-  }
-  const pick = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (file) choose.mutate(file)
-  }
-  const error = choose.error?.message ?? save.error?.message ?? problem
-  return (
-    <div className="photo-camera">
-      <h1 className="sr-only">Add photo</h1>
-      <video
-        ref={video}
-        className={`${facing === 'user' ? 'mirrored' : ''} ${ready ? '' : 'starting'}`}
-        autoPlay
-        muted
-        playsInline
-        aria-label="Camera preview"
-        onPlaying={() => setReady(true)}
-      />
-      <button type="button" className="camera-button camera-close" aria-label="Close" onClick={() => void navigate(-1)}>
-        <X size={26} aria-hidden="true" />
-      </button>
-      {error && (
-        <p role="alert" className="camera-problem">
-          {error}
-        </p>
-      )}
-      <div className="camera-controls">
-        <label className="camera-button camera-gallery">
-          <ImageIcon size={26} aria-hidden="true" />
-          <span className="sr-only">Choose from gallery</span>
-          <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={pick} />
-        </label>
-        <button
-          type="button"
-          className="shutter"
-          aria-label={busy ? 'Saving photo' : 'Take photo'}
-          disabled={!ready || busy}
-          onClick={take}
-        />
-        <button type="button" className="camera-button" aria-label="Switch camera" disabled={busy} onClick={flip}>
-          <SwitchCamera size={26} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-const photoQuery = (id: string, url?: string) =>
-  queryOptions({
-    queryKey: ['phone', 'photo', id, url],
-    // Keeps only the photo on screen in memory.
-    gcTime: 0,
-    queryFn: async (): Promise<Photo> => {
-      if (!url) return null
-      const image = new Image()
-      image.src = url
-      await image.decode()
-      // Without faces the text goes at the bottom.
-      const faces = await findFaces(id).catch(() => [])
-      return { image, faces, box: coverCard(image.naturalWidth, image.naturalHeight, faces) }
-    },
-  })
-type Photo = { image: HTMLImageElement; faces: Box[]; box: Box } | null
 
 const styles: { value: Style; label: string }[] = [
   { value: 'stats', label: 'Stats' },
@@ -422,10 +262,12 @@ function Share(props: { workout: Workout; card: Card; unknown: string[]; url?: s
 }
 
 export default function ShareWorkout({ workout, step }: { workout: Workout; step: 'done' | 'camera' | 'share' }) {
+  const navigate = useNavigate()
   const { all, card, unknown } = useCard(workout)
   const photos = useQuery(photosQuery)
   const id = String(workout.id)
-  if (step === 'camera') return <PhotoCamera id={id} />
+  // Back from the cards returns to the workout, not to the camera.
+  if (step === 'camera') return <PhotoCamera id={id} onSaved={() => void navigate('?share', { replace: true })} />
   const failed = [all, photos].find((query) => query.isError)
   if (failed) return <ErrorState error={failed.error} retry={() => void failed.refetch()} />
   if (!card || !photos.data) return <Loading label="Loading workout" />

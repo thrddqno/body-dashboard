@@ -94,8 +94,8 @@ is refused or waits for a decision when the record has changed since. `DeletedRe
 never brings a record back; section 9 of `docs/ux-plan.md` has the rules. A photo is removed only for a workout the server
 lists as deleted, never for one that is merely missing.
 
-Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
-location or other metadata is kept.
+Photos stay in the app's private files and never sync. A workout's is named by its ID, and a day's own, for a day without
+a finished workout, by its date. `savePhoto` redraws each one so no location or other metadata is kept.
 
 Both apps log workouts in `features/workout-logger/`. The workout in progress is one draft (`draftStorage.ts`): in the
 phone's database, or in the browser's storage on the website. `liveWorkout.ts` says what the bar at the bottom of the

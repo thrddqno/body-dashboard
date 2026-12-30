@@ -118,7 +118,7 @@ export function CardDots({ index, count }: { index: number; count: number }) {
 
 export type ShareCard = { name: string; draw: (canvas: HTMLCanvasElement, scale: number, sticker: boolean) => void }
 
-function Preview({ draw, sticker }: { draw: ShareCard['draw']; sticker: boolean }) {
+export function Preview({ draw, sticker }: { draw: ShareCard['draw']; sticker: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => draw(canvas.current!, 3, sticker))
   return <canvas ref={canvas} aria-hidden="true" className={sticker ? 'cut-out' : undefined} />

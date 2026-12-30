@@ -9,7 +9,7 @@ import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
 import { WeekTiles } from '../features/progress/WeekTiles'
 import { CheckIn } from '../features/today/CheckIn'
-import { dayUrl } from '../features/today/links'
+import { dayUrl, shareDayUrl } from '../features/today/links'
 import { checkedIn, dayName, nextWorkout } from '../features/today/model'
 import { NextUp } from '../features/today/NextUp'
 import { WeekStrip } from '../features/today/WeekStrip'
@@ -99,7 +99,6 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
   const noteDirty = useCallback((note: boolean) => setDirty((current) => ({ ...current, note })), [])
   const unsaved = useUnsavedChanges(dirty.checkIn || dirty.note, 'What you entered for this day will be lost.')
 
-  const logged = day?.status === 'DONE' || [log?.sleepMinutes, log?.steps, log?.energy].some((value) => value != null)
   const trained = week?.some((item) => item.status === 'DONE')
   const next = nextWorkout(coming)
   const running = draft?.date === date
@@ -172,13 +171,13 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
         {isToday && <WeekTiles today={today} recent={data.body.recentMetrics} />}
         {mobile && plan}
       </div>
-      {isApp && (logged || trained) && (
+      {isApp && (date <= today || trained) && (
         <nav className="share-links" aria-label="Share">
-          {logged && (
+          {date <= today && (
             <Button asChild>
-              <Link to={`/day/${date}?share`}>
+              <Link to={shareDayUrl(date)}>
                 <Share2 size={18} aria-hidden="true" />
-                Share day
+                {isToday ? 'Share today' : 'Share day'}
               </Link>
             </Button>
           )}

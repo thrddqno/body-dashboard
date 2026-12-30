@@ -18,7 +18,6 @@ import {
   penFor,
   quietCream,
   room,
-  shade,
   statsHeight,
   volumeStat,
   type Stat,
@@ -75,10 +74,9 @@ const blockTop = (style: PhotoStyle, side: Side) =>
 const slipHeight = (exercises: number) => 62 + rowHeight * Math.min(exercises, listRows) + 32 + statsHeight + 16
 
 /** The side where the text covers less of the faces, or the bottom when it makes no difference. */
-export function chooseSide(style: PhotoStyle, photo: Box, faces: Box[]): Side {
+export function clearerSide(area: (side: Side) => [from: number, to: number], photo: Box, faces: Box[]): Side {
   const covered = (side: Side) => {
-    const from = side === 'top' ? 0 : blockTop(style, side)
-    const to = side === 'top' ? blockTop(style, side) + blockHeight[style] : cardSize.height
+    const [from, to] = area(side)
     return faces.reduce((sum, face) => {
       const top = photo.y + face.y * photo.height
       const bottom = top + face.height * photo.height
@@ -87,6 +85,15 @@ export function chooseSide(style: PhotoStyle, photo: Box, faces: Box[]): Side {
   }
   return covered('top') < covered('bottom') ? 'top' : 'bottom'
 }
+export const chooseSide = (style: PhotoStyle, photo: Box, faces: Box[]) =>
+  clearerSide(
+    (side) => {
+      const top = blockTop(style, side)
+      return side === 'top' ? [0, top + blockHeight[style]] : [top, cardSize.height]
+    },
+    photo,
+    faces,
+  )
 
 export const setLabel = ({ weightKg, reps }: Pick<SetRecord, 'weightKg' | 'reps'>) =>
   weightKg ? `${formatValue(weightKg)} kg × ${reps}` : `${reps} ${reps === 1 ? 'rep' : 'reps'}`
@@ -122,12 +129,6 @@ export function drawCard(
   const right = width - margin
   const header = (color: string, dateColor = color) => pen.header(shortDay(card.date), color, dateColor)
   const softShadow = () => pen.softShadow(sticker ? 0.7 : 0.45)
-  const fade = (from: number, to: number, stops: [number, number][]) => {
-    const gradient = ctx.createLinearGradient(0, from, 0, to)
-    for (const [at, opacity] of stops) gradient.addColorStop(at, shade(opacity))
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, from, width, to - from)
-  }
   /** The same three numbers under a line on every card. */
   const stats = (top: number, accent: string, quiet: string, line: string) => {
     const time: Stat = card.durationMinutes
@@ -236,26 +237,7 @@ export function drawCard(
   }
 
   const top = blockTop(style, side)
-  // The photo stays bright: shade only behind the text, and a shadow on the text itself.
-  if (photo && !sticker) {
-    if (side === 'top')
-      fade(0, top + blockHeight[style] + 60, [
-        [0, 0.7],
-        [0.75, 0.6],
-        [1, 0],
-      ])
-    else {
-      fade(0, 80, [
-        [0, 0.42],
-        [1, 0],
-      ])
-      fade(top - 80, height, [
-        [0, 0],
-        [0.45, 0.6],
-        [1, 0.85],
-      ])
-    }
-  }
+  if (photo && !sticker) pen.shadeFor(side, top, blockHeight[style])
   if (photo || sticker) softShadow()
   if (sticker) logo(right - 18, top + (style === 'stats' ? 28 : 16), cream)
   else header(cream)

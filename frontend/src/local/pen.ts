@@ -15,12 +15,13 @@ export const muted = '#574231'
 export const cream = '#fff9ee'
 export const paper = '#fdf6ee'
 export const copper = '#8f4327'
+export const green = '#3a5e42'
 export const gold = '#f3b27f'
 export const onGold = '#2b1508'
 export const quietCream = 'rgba(255, 249, 238, 0.88)'
 export const creamLine = 'rgba(255, 249, 238, 0.35)'
 const sans = 'system-ui, sans-serif'
-export const shade = (opacity: number) => `rgba(15, 10, 7, ${opacity})`
+const shade = (opacity: number) => `rgba(15, 10, 7, ${opacity})`
 
 export const icons = {
   pulse: 'M10 32h12l6-18 10 36 6-18h10',
@@ -30,6 +31,7 @@ export const icons = {
   moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
   footprints:
     'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
+  flame: 'M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4',
   dumbbell:
     'M14.4 14.4 9.6 9.6M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829zM5.343 2.515a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829L6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829z',
 }
@@ -124,6 +126,30 @@ export function penFor(canvas: HTMLCanvasElement, scale: number) {
     ctx.shadowColor = shade(opacity)
     ctx.shadowBlur = 5 * scale
   }
+  const fade = (from: number, to: number, stops: [number, number][]) => {
+    const fill = ctx.createLinearGradient(0, from, 0, to)
+    for (const [at, opacity] of stops) fill.addColorStop(at, shade(opacity))
+    ctx.fillStyle = fill
+    ctx.fillRect(0, from, width, to - from)
+  }
+  /** The photo stays bright: it is darker only behind the date and the text. */
+  const shadeFor = (side: 'top' | 'bottom', top: number, tall: number) => {
+    if (side === 'top')
+      return fade(0, top + tall + 60, [
+        [0, 0.7],
+        [0.75, 0.6],
+        [1, 0],
+      ])
+    fade(0, 80, [
+      [0, 0.42],
+      [1, 0],
+    ])
+    fade(top - 80, height, [
+      [0, 0],
+      [0.45, 0.6],
+      [1, 0.85],
+    ])
+  }
   const logo = (x: number, y: number, color: string) => icon(icons.pulse, x - 4, y - 14, 26, color, 5.5, 64)
   const header = (label: string, color: string, labelColor = color) => {
     logo(margin, 29, color)
@@ -160,7 +186,12 @@ export function penFor(canvas: HTMLCanvasElement, scale: number) {
    * The background, logo and date of a card. A sticker is see-through and has no date. Cards with small text get a dark
    * panel there, so they can be read over any photo.
    */
-  const surface = (kind: 'copper' | 'paper', label: string, sticker: boolean, decorate?: () => void): Colors => {
+  const surface = (
+    kind: 'copper' | 'paper' | 'photo',
+    label: string,
+    sticker: boolean,
+    decorate?: () => void,
+  ): Colors => {
     if (kind === 'paper' && !sticker) {
       ctx.fillStyle = paper
       ctx.fillRect(0, 0, width, height)
@@ -168,7 +199,8 @@ export function penFor(canvas: HTMLCanvasElement, scale: number) {
       return { strong: ink, quiet: muted, line: '#e4d0bf', accent: copper }
     }
     if (!sticker) {
-      copperBackground()
+      // A photo is already drawn.
+      if (kind === 'copper') copperBackground()
       decorate?.()
       header(label, cream)
     } else {
@@ -196,6 +228,7 @@ export function penFor(canvas: HTMLCanvasElement, scale: number) {
     disc,
     discs,
     softShadow,
+    shadeFor,
     logo,
     header,
     stats,

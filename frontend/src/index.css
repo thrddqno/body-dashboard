@@ -3452,6 +3452,7 @@ textarea.control {
   --ink: #fff9ee;
   --muted: #f3ddcc;
   --accent: #e8986a;
+  --accent-hover: #f3b08a;
   --on-accent: #1f120a;
   --shadow-fill: inset 0 2px 3px rgb(255 240 228 / 0.5), inset 0 -5px 8px -2px rgb(110 48 18 / 0.5);
   --card-height: clamp(240px, calc(100dvh - var(--inset-top) - var(--inset-bottom) - 376px), 640px);
