@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import type { DailyLog, DashboardDay, Routine } from '../api/contracts'
 import { localDate, shiftDate } from '../utils/format'
 import { openPhoneDb } from './db'
+import { copyPhoto, listPhotos, removePhoto } from './photos'
 import { days, weekOf } from './rules'
 import { Store } from './store'
 import { applySavedReply, batchSize, changesText, countChanges, pending, syncOnce, type Server } from './sync'
@@ -45,6 +46,7 @@ export function phoneStore() {
   opened ??= openPhoneDb().then((db) => {
     const store = new Store(db)
     store.takeBack = async () => (await Phone.takeBack()).sent
+    store.copyPhoto = copyPhoto
     store.onChange = async () => {
       // Awaited, so a change is with the background worker even if the app is closed right after saving.
       await handOver(store)
@@ -80,6 +82,15 @@ async function handOver(store: Store) {
   } catch (error) {
     // The change itself is saved. Only sending it while the app is closed is affected.
     console.error('Could not prepare background sync', error)
+  }
+}
+
+/** A workout's photo goes with the workout. Whatever is left over goes next time. */
+async function removeOldPhotos(store: Store) {
+  try {
+    for (const id of await store.photosToRemove(Object.keys(await listPhotos()))) await removePhoto(id)
+  } catch (error) {
+    console.warn('Photos of deleted workouts could not be removed', error)
   }
 }
 
@@ -153,6 +164,7 @@ export function syncNow(): Promise<void> {
         duration: 10_000,
         action: { label: 'Review', onClick: () => openPath('/you/data') },
       })
+    await removeOldPhotos(store)
     await handOver(store)
     await client?.invalidateQueries()
     if (failure) throw new SyncFailure(failure.cause, failed, total)

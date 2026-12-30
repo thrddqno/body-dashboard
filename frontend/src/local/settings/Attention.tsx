@@ -5,7 +5,7 @@ import { Button } from '../../components/ui'
 import { planText } from '../../features/routines/prescription'
 import { formatValue, minutesToHours, recordDate, workoutType } from '../../utils/format'
 import { phoneStore } from '../app'
-import type { Attention, Fields } from '../store'
+import { isDeletion, type Attention, type Fields } from '../store'
 
 const fieldLabels: Record<string, string> = {
   name: 'Name',
@@ -68,9 +68,27 @@ function attentionTitle({ op }: Attention) {
   if (op.type === 'SAVE_ROUTINE') return `${workoutType(op.body.name as string)} routine`
   if (op.type === 'SAVE_WORKOUT')
     return `${workoutType(op.body.workoutType as string)}, ${recordDate(op.body.date as string)}`
+  if (op.type === 'DELETE_WORKOUT')
+    return `${workoutType(op.base?.workoutType as string)}, ${recordDate(op.base?.date as string)}`
+  if (op.type === 'DELETE_BODY_METRIC') return `Measurement, ${recordDate(op.date!)}`
   return op.type === 'SAVE_DAILY_LOG'
     ? `Daily log, ${recordDate(op.date!)}`
     : `Measurement, ${recordDate(op.body.date as string)}`
+}
+
+function explain({ op, status, message }: Attention) {
+  if (isDeletion(op) && status === 'SUPERSEDED')
+    return 'You deleted this on your phone, but it was changed on the server since. It is kept until you decide.'
+  if (status === 'DELETED')
+    return 'This was deleted on the server, but you also changed it on your phone. It stays deleted until you decide.'
+  if (status === 'REJECTED') return `The server refused this change: ${message}`
+  return 'This was also changed on the server, and that edit was newer.'
+}
+
+/** The words for dropping the phone's change and for using it. */
+function choices({ op, status }: Attention): [string, string] {
+  if (isDeletion(op)) return ['Keep it', 'Delete it anyway']
+  return status === 'DELETED' ? ['Keep it deleted', 'Restore with my edit'] : ['Discard', 'Use mine']
 }
 
 /** A change the server did not take, with both versions to choose from. */
@@ -81,21 +99,25 @@ export function AttentionItem({ item }: { item: Attention & { current: Fields | 
     mutationFn: async (useMine: boolean) => (await phoneStore()).resolve(item, useMine),
     onSuccess: () => cache.invalidateQueries(),
   })
+  const [drop, use] = choices(item)
   return (
     <section className="attention-item">
       <h3>{attentionTitle(item)}</h3>
-      <p className="muted">
-        {item.status === 'REJECTED'
-          ? `The server refused this change: ${item.message}`
-          : 'This was also changed on the server, and that edit was newer.'}
-      </p>
+      <p className="muted">{explain(item)}</p>
       <dl className="stat-rows">
         {item.fields.map((field) => (
           <div key={field}>
             <dt>{fieldLabels[field] ?? workoutType(field)}</dt>
             <dd>
-              <div>Phone: {fieldText(item, field, item.op.body[field], routines)}</div>
-              <div className="muted">Server: {fieldText(item, field, item.current?.[field], routines)}</div>
+              <div>
+                Phone: {fieldText(item, field, (isDeletion(item.op) ? item.op.base : item.op.body)?.[field], routines)}
+              </div>
+              <div className="muted">
+                Server:{' '}
+                {item.status === 'DELETED' && !item.current
+                  ? 'Deleted'
+                  : fieldText(item, field, item.current?.[field], routines)}
+              </div>
             </dd>
           </div>
         ))}
@@ -107,10 +129,10 @@ export function AttentionItem({ item }: { item: Attention & { current: Fields | 
       )}
       <div className="form-footer">
         <Button disabled={resolve.isPending} onClick={() => resolve.mutate(false)}>
-          Discard
+          {drop}
         </Button>
         <Button variant="primary" disabled={resolve.isPending} onClick={() => resolve.mutate(true)}>
-          Use mine
+          {use}
         </Button>
       </div>
     </section>

@@ -102,7 +102,7 @@ function reply(over: Partial<Reply> = {}): Reply {
     ...over,
   }
 }
-const answer = (op: Op, status: 'APPLIED' | 'SUPERSEDED' | 'REJECTED' = 'APPLIED', fields: string[] = []) => ({
+const answer = (op: Op, status: Reply['results'][number]['status'] = 'APPLIED', fields: string[] = []) => ({
   id: op.id,
   status,
   fields,
@@ -393,6 +393,163 @@ describe('sync', () => {
     await store.acknowledge(reply({ results: [answer(first, 'REJECTED')], dailyLogs: [serverLog()] }))
     expect(await store.attention()).toEqual([])
     expect(await take()).toMatchObject({ base: { sleepMinutes: null }, body: { steps: 10, sleepMinutes: 400 } })
+  })
+})
+
+describe('deleting', () => {
+  const other = '33333333-3333-4333-8333-333333333333'
+  const weighIn = { id: 4, date: day, weightKg: 84, waistCm: 90, bodyFatPercentage: null, createdAt: `${day}T08:00:00` }
+  const remove = (path: string, seen: unknown) => store.handle(path, 'DELETE', seen)
+  const workouts = () => get<Workout[]>('/workouts')
+  const weights = () => get<Measurement[]>('/body-metrics')
+
+  it('hides the record at once, and sends the version that was seen until the server confirms', async () => {
+    await store.acknowledge(reply({ workouts: [serverWorkout()], bodyMetrics: [weighIn] }))
+    await remove('/workouts/7', (await workouts())[0])
+    await remove('/body-metrics/4', weighIn)
+    expect(await workouts()).toEqual([])
+    expect(await weights()).toEqual([])
+    expect(await ops()).toMatchObject([
+      { type: 'DELETE_WORKOUT', workoutId: 7, body: {}, base: { status: 'PLANNED', exercises: [bench(8)] } },
+      { type: 'DELETE_BODY_METRIC', date: day, body: {}, base: { weightKg: 84, waistCm: 90 } },
+    ])
+    // A reply from before it arrived does not bring the records back.
+    await store.acknowledge(reply({ workouts: [serverWorkout()], bodyMetrics: [weighIn] }))
+    expect(await workouts()).toEqual([])
+    const { ops: sent } = await store.takeWaiting(100)
+    await store.acknowledge(reply({ results: sent.map((op) => answer(op)), deletedWorkouts: ['7'] }))
+    expect(await ops()).toEqual([])
+    expect(await workouts()).toEqual([])
+    // Again does no harm.
+    await remove('/workouts/7', serverWorkout())
+    expect(await ops()).toEqual([])
+  })
+
+  it('sends nothing for a record the server never had, and drops unsent edits of one it has', async () => {
+    const created = (await store.handle('/workouts', 'POST', session)) as Workout
+    await remove(`/workouts/${created.id}`, created)
+    expect(await ops()).toEqual([])
+    expect(await store.photosToRemove([String(created.id), other])).toEqual([String(created.id)])
+
+    await store.acknowledge(reply({ workouts: [serverWorkout()] }))
+    await store.handle('/workouts/7', 'PUT', { ...session, notes: 'mine' })
+    await remove('/workouts/7', (await workouts())[0])
+    expect(await ops()).toMatchObject([{ type: 'DELETE_WORKOUT', base: { notes: null } }])
+  })
+
+  it('waits for a change of the same record that is already on its way', async () => {
+    const created = (await store.handle('/workouts', 'POST', session)) as Workout
+    const first = await take()
+    await remove(`/workouts/${created.id}`, created)
+    expect(await workouts()).toEqual([])
+    expect(await take()).toEqual(first)
+    await store.notSent([first.id])
+    expect((await ops()).map((op) => op.type)).toEqual(['SAVE_WORKOUT', 'DELETE_WORKOUT'])
+    await store.acknowledge(
+      reply({ results: [answer(first)], workouts: [serverWorkout()], workoutClientIds: { 7: String(created.id) } }),
+    )
+    expect(await workouts()).toEqual([])
+    expect(await take()).toMatchObject({ type: 'DELETE_WORKOUT', clientId: created.id, base: { notes: null } })
+  })
+
+  it('refuses when the record changed after it was opened', async () => {
+    await store.acknowledge(reply({ bodyMetrics: [weighIn] }))
+    await expect(remove('/body-metrics/4', { ...weighIn, weightKg: 80 })).rejects.toMatchObject({ status: 409 })
+    expect(await weights()).toHaveLength(1)
+  })
+
+  it('takes a new weigh-in for the same day as a new record', async () => {
+    await store.acknowledge(reply({ bodyMetrics: [weighIn] }))
+    await remove('/body-metrics/4', weighIn)
+    await store.handle('/body-metrics', 'POST', { date: day, weightKg: 82 })
+    expect(await weights()).toMatchObject([{ weightKg: 82, waistCm: null }])
+    const first = await take()
+    expect(first.type).toBe('DELETE_BODY_METRIC')
+    await store.acknowledge(reply({ results: [answer(first)] }))
+    expect(await take()).toMatchObject({ type: 'SAVE_BODY_METRIC', base: null, body: { weightKg: 82 } })
+  })
+
+  describe('on the server, with an unsent edit here', () => {
+    beforeEach(async () => {
+      await store.acknowledge(reply({ workouts: [serverWorkout()], bodyMetrics: [weighIn] }))
+      await store.handle('/workouts/7', 'PUT', { ...session, notes: 'mine' })
+      await store.handle('/body-metrics/4', 'PUT', { ...weighIn, weightKg: 83 }, weighIn)
+      const { ops: sent } = await store.takeWaiting(100)
+      const later = new Date(Date.now() + 60_000).toISOString()
+      await store.acknowledge(
+        reply({ generatedAt: later, results: sent.map((op) => answer(op, 'DELETED')), deletedWorkouts: ['7'] }),
+      )
+    })
+
+    it('stays deleted, and keeps the edit and the photo until you decide', async () => {
+      expect(await workouts()).toEqual([])
+      expect(await weights()).toEqual([])
+      const waiting = await store.attention()
+      expect(waiting).toMatchObject([
+        { status: 'DELETED', fields: ['notes'], current: null },
+        { status: 'DELETED', fields: ['weightKg'], current: null },
+      ])
+      expect(await store.photosToRemove(['7'])).toEqual([])
+      for (const item of waiting) await store.resolve(item, false)
+      expect(await store.attention()).toEqual([])
+      expect(await ops()).toEqual([])
+      expect(await store.photosToRemove(['7'])).toEqual(['7'])
+    })
+
+    it('is restored whole, as a new record with its photo', async () => {
+      store.copyPhoto = vi.fn(() => Promise.resolve())
+      for (const item of await store.attention()) await store.resolve(item, true)
+      const [workout, metric] = await ops()
+      expect(workout).toMatchObject({ base: null, body: { notes: 'mine', exercises: [bench(8)] } })
+      expect(workout!.workoutId).toBeUndefined()
+      expect(store.copyPhoto).toHaveBeenCalledWith('7', workout!.clientId)
+      expect(await store.photosToRemove(['7', workout!.clientId!])).toEqual(['7'])
+      expect(metric).toMatchObject({ base: null, body: { date: day, weightKg: 83, waistCm: 90 } })
+      // Later than the deletion, also when this phone's clock is behind.
+      expect(Date.parse(metric!.occurredAt)).toBeGreaterThan(Date.now() + 50_000)
+    })
+  })
+
+  describe('here, after an edit on the server', () => {
+    const edited = serverWorkout({ notes: 'from the website' })
+    beforeEach(async () => {
+      await store.acknowledge(reply({ workouts: [serverWorkout()] }))
+      await remove('/workouts/7', serverWorkout())
+      await store.acknowledge(reply({ results: [answer(await take(), 'SUPERSEDED', ['notes'])], workouts: [edited] }))
+    })
+
+    it('waits, and keeps the record when you choose that', async () => {
+      const [item] = await store.attention()
+      expect(await workouts()).toMatchObject([{ notes: 'from the website' }])
+      expect(item).toMatchObject({
+        op: { type: 'DELETE_WORKOUT' },
+        fields: ['notes'],
+        current: { notes: 'from the website' },
+      })
+      await store.resolve(item!, false)
+      expect(await store.attention()).toEqual([])
+      expect(await ops()).toEqual([])
+      expect(await workouts()).toHaveLength(1)
+    })
+
+    it('deletes the version you saw when you choose that', async () => {
+      await store.resolve((await store.attention())[0]!, true)
+      expect(await workouts()).toEqual([])
+      expect(await store.attention()).toEqual([])
+      expect(await ops()).toMatchObject([{ type: 'DELETE_WORKOUT', base: { notes: 'from the website' } }])
+    })
+
+    it('asks again when it changed once more', async () => {
+      const [item] = await store.attention()
+      await store.acknowledge(reply({ workouts: [serverWorkout({ notes: 'and again' })] }))
+      await expect(store.resolve(item!, true)).rejects.toMatchObject({ status: 409 })
+      expect(await store.attention()).toMatchObject([{ current: { notes: 'and again' } }])
+    })
+
+    it('has nothing left to decide once it is deleted there too', async () => {
+      await store.acknowledge(reply({ deletedWorkouts: ['7'] }))
+      expect(await store.attention()).toEqual([])
+    })
   })
 })
 

@@ -43,7 +43,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   signal?: AbortSignal
-  method?: 'POST' | 'PUT' | 'PATCH'
+  method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   /** What the form started from. Only the phone app uses it, to tell edits from fields that were left alone. */
   base?: unknown
@@ -91,6 +91,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(response.status, message, fieldErrors)
   }
 
+  if (response.status === 204) return undefined as T
   try {
     return (await response.json()) as T
   } catch (error) {
@@ -159,6 +160,9 @@ export const api = {
   /** Changes a finished workout, which `updateWorkout` refuses. Its status stays. */
   correctWorkout: (id: string, values: WorkoutInput, base: Workout) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/correction`, changes(values, base)),
+  /** @param seen what is on screen. A version changed since then is refused with 409. */
+  deleteWorkout: (seen: Workout) =>
+    apiRequest<void>(`/workouts/${encodeURIComponent(seen.id)}`, { method: 'DELETE', body: seen }),
   updateStatus: (id: string, status: WorkoutStatus) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   measurements: (range?: DateRange, signal?: AbortSignal) =>
@@ -166,6 +170,9 @@ export const api = {
   createMeasurement: (body: MeasurementInput) => apiRequest<Measurement>('/body-metrics', { method: 'POST', body }),
   correctMeasurement: (values: MeasurementInput, base: Measurement) =>
     apiRequest<Measurement>(`/body-metrics/${encodeURIComponent(base.id)}`, changes(values, base)),
+  /** @param seen what is on screen. A version changed since then is refused with 409. */
+  deleteMeasurement: (seen: Measurement) =>
+    apiRequest<void>(`/body-metrics/${encodeURIComponent(seen.id)}`, { method: 'DELETE', body: seen }),
   dailyLogs: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
   dailyLog: (date: string, signal?: AbortSignal) =>

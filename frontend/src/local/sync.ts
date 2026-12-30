@@ -1,4 +1,4 @@
-import { targetOf, type Op, type Reply, type Store } from './store'
+import { recordOf, type Reply, type Store } from './store'
 
 export type Server = { url: string; token: string; certificate: string }
 /** Resolves with the server's answer; rejects when it cannot be reached or its certificate is not the paired one. */
@@ -51,8 +51,6 @@ export async function applySavedReply(store: Store, body: string): Promise<numbe
   await store.acknowledge(reply)
   return reply.results.filter((result) => result.status !== 'APPLIED' && waiting.has(result.id)).length
 }
-
-const recordOf = (op: Op) => `${op.type} ${targetOf(op)}`
 
 /** What is unsent and refused right now, to compare after a sync. */
 export async function pending(store: Store) {

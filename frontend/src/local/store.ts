@@ -38,7 +38,8 @@ import {
   type ScheduleChange,
 } from './rules'
 
-export type OpType = 'SAVE_WORKOUT' | 'SAVE_DAILY_LOG' | 'SAVE_BODY_METRIC' | 'SAVE_ROUTINE' | 'SAVE_SCHEDULE'
+type SaveType = 'SAVE_WORKOUT' | 'SAVE_DAILY_LOG' | 'SAVE_BODY_METRIC' | 'SAVE_ROUTINE' | 'SAVE_SCHEDULE'
+export type OpType = SaveType | 'DELETE_WORKOUT' | 'DELETE_BODY_METRIC'
 export type Fields = Record<string, unknown>
 /** One change, in the shape POST /api/sync takes. */
 export type Op = {
@@ -48,14 +49,18 @@ export type Op = {
   workoutId?: number
   clientId?: string
   date?: string
+  /** Empty for a deletion. */
   body: Fields
+  /** For a deletion, the version that was on screen. */
   base: Fields | null
 }
 export type Reply = {
   generatedAt: string
-  results: { id: string; status: 'APPLIED' | 'SUPERSEDED' | 'REJECTED'; fields: string[]; message: string | null }[]
+  results: { id: string; status: 'APPLIED' | Attention['status']; fields: string[]; message: string | null }[]
   workouts: Workout[]
   workoutClientIds: Record<string, string>
+  /** Missing from a server that cannot delete yet. */
+  deletedWorkouts?: string[]
   dailyLogs: DailyLog[]
   bodyMetrics: Measurement[]
   routines: Routine[]
@@ -64,8 +69,11 @@ export type Reply = {
   weekly: WeeklyAnalytics
   analysis: Analysis | null
 }
-/** A change the server refused, or fields where it kept a newer edit. */
-export type Attention = { op: Op; status: 'SUPERSEDED' | 'REJECTED'; fields: string[]; message: string }
+/**
+ * A change the server refused, fields where it kept a newer edit, or an edit to a record that was deleted there. A
+ * superseded deletion waits, because the record has an edit it did not know about.
+ */
+export type Attention = { op: Op; status: 'SUPERSEDED' | 'REJECTED' | 'DELETED'; fields: string[]; message: string }
 type OutboxRow = { seq: number; op: Op; sent: boolean }
 export type State = Records & {
   goal?: Dashboard['body']['goal']
@@ -150,7 +158,12 @@ export function changed(from: Fields | null, to: Fields): Fields {
 /** The record a change belongs to: a workout or routine ID, or the day of a log or measurement. There is one schedule. */
 export const targetOf = (op: Op) =>
   op.type === 'SAVE_SCHEDULE' ? 'week' : String(op.clientId ?? op.workoutId ?? op.date ?? op.body.date)
-const sameRecord = (a: Op, b: Op) => a.type === b.type && targetOf(a) === targetOf(b)
+export const isDeletion = (op: Op) => op.type.startsWith('DELETE_')
+/** The change that saves the same kind of record. */
+const saveType = (op: Op) => op.type.replace('DELETE_', 'SAVE_') as SaveType
+/** The same for every change to one record. */
+export const recordOf = (op: Op) => `${saveType(op)} ${targetOf(op)}`
+const sameRecord = (a: Op, b: Op) => recordOf(a) === recordOf(b)
 
 /** Timestamps from the server have no zone, so ours must match to sort with them. */
 function localDateTime(iso: string) {
@@ -158,7 +171,7 @@ function localDateTime(iso: string) {
   return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, -1)
 }
 
-function fieldsOf(state: State, type: OpType, target: string): Fields | null {
+function fieldsOf(state: State, type: SaveType, target: string): Fields | null {
   if (type === 'SAVE_WORKOUT') {
     const workout = state.workouts.find((item) => String(item.id) === target)
     return workout ? workoutFields(workout) : null
@@ -179,6 +192,14 @@ function fieldsOf(state: State, type: OpType, target: string): Fields | null {
 /** Shows an unconfirmed change on top of the server's records, touching only the fields it changed. */
 function overlay(state: State, op: Op) {
   const target = targetOf(op)
+  if (op.type === 'DELETE_WORKOUT') {
+    state.workouts = state.workouts.filter((item) => String(item.id) !== target)
+    return
+  }
+  if (op.type === 'DELETE_BODY_METRIC') {
+    state.bodyMetrics = state.bodyMetrics.filter((item) => item.date !== target)
+    return
+  }
   const now = localDateTime(op.occurredAt)
   const stamps = { createdAt: now, updatedAt: now }
   const changes = changed(op.base, op.body)
@@ -209,6 +230,19 @@ function overlay(state: State, op: Op) {
   } else upsert(state.bodyMetrics, (item) => item.date === target, { id: target, ...stamps })
 }
 
+const settled = (op: Op): Statement => ({ statement: 'DELETE FROM attention WHERE id = ?', values: [op.id] })
+
+function queue(type: OpType, target: string, body: Fields, base: Fields | null, occurredAt: string): Statement {
+  const op: Op = { id: crypto.randomUUID(), type, occurredAt, body, base }
+  if (type === 'SAVE_DAILY_LOG' || type === 'DELETE_BODY_METRIC') op.date = target
+  if (type === 'SAVE_ROUTINE') op.clientId = target
+  if (type === 'SAVE_WORKOUT' || type === 'DELETE_WORKOUT') {
+    if (isUuid(target)) op.clientId = target
+    else op.workoutId = Number(target)
+  }
+  return { statement: 'INSERT INTO outbox (op) VALUES (?)', values: [JSON.stringify(op)] }
+}
+
 export class Store {
   private queue: Promise<unknown> = Promise.resolve()
   /** Awaited after each saved change. */
@@ -218,6 +252,8 @@ export class Store {
    * waiting change is edited: the server would ignore an edit sent under an ID it has already seen.
    */
   takeBack: () => Promise<string[]> = () => Promise.resolve([])
+  /** Gives a restored workout its photo. The copy under the old ID is removed later. */
+  copyPhoto: (from: string, to: string) => Promise<void> = () => Promise.resolve()
   constructor(private db: Db) {}
 
   /** Runs changes one at a time, so none works from stale records. */
@@ -335,7 +371,9 @@ export class Store {
         rows
           .filter((row) => ids.includes(row.op.id) && !sent.includes(row.op.id))
           .flatMap((row) => {
-            const later = rows.find((item) => item.seq > row.seq && sameRecord(item.op, row.op))
+            const next = rows.find((item) => item.seq > row.seq && sameRecord(item.op, row.op))
+            // A deletion stays its own change.
+            const later = next && !isDeletion(next.op) && !isDeletion(row.op) ? next : undefined
             const op = later ? { ...row.op, body: later.op.body, occurredAt: later.op.occurredAt } : row.op
             return [
               { statement: 'UPDATE outbox SET op = ?, sent = 0 WHERE seq = ?', values: [JSON.stringify(op), row.seq] },
@@ -351,6 +389,7 @@ export class Store {
     return this.exclusive(async () => {
       const rows = await this.outbox()
       const statements: Statement[] = []
+      const deleted = new Set(reply.deletedWorkouts)
       let left = rows.length
       for (const result of reply.results) {
         const row = rows.find((item) => item.op.id === result.id)
@@ -358,14 +397,17 @@ export class Store {
         left--
         statements.push({ statement: 'DELETE FROM outbox WHERE seq = ?', values: [row.seq] })
         const later = rows.find((item) => item.seq > row.seq && sameRecord(item.op, row.op))
-        if (result.status === 'REJECTED' && later) {
+        if (result.status === 'APPLIED') {
+          if (row.op.type === 'DELETE_WORKOUT') deleted.add(targetOf(row.op))
+        } else if (result.status !== 'SUPERSEDED' && later) {
           // The later edit contains this one too, so it is now the whole difference from what the server has.
           const op = { ...later.op, base: row.op.base }
           statements.push({
             statement: 'UPDATE outbox SET op = ? WHERE seq = ?',
             values: [JSON.stringify(op), later.seq],
           })
-        } else if (result.status !== 'APPLIED') {
+        } else if (!later || !(isDeletion(later.op) || isDeletion(row.op))) {
+          // Otherwise the later deletion, or the new weigh-in after one, already decides.
           const fields = result.status === 'SUPERSEDED' ? result.fields : Object.keys(changed(row.op.base, row.op.body))
           const undecided = fields.filter((field) => !later || same(later.op.body[field], row.op.body[field]))
           if (undecided.length)
@@ -400,63 +442,149 @@ export class Store {
           put('weekly', '', reply.weekly),
           ...(reply.analysis ? [put('analysis', '', reply.analysis)] : []),
           ...this.metaStatements({ generatedAt: reply.generatedAt, lastSync: reply.generatedAt }),
+          // A deletion that waited has nothing left to decide once the record is gone.
+          ...(await this.waitingAttention())
+            .filter(({ op }) => op.type === 'DELETE_WORKOUT' || op.type === 'DELETE_BODY_METRIC')
+            .filter(({ op }) => {
+              const target = targetOf(op)
+              return op.type === 'DELETE_WORKOUT'
+                ? !reply.workouts.some(({ id }) => String(reply.workoutClientIds[String(id)] ?? id) === target)
+                : !reply.bodyMetrics.some(({ date }) => date === target)
+            })
+            .map(({ op }) => settled(op)),
         )
+      if (deleted.size) statements.push(await this.rememberDeleted(deleted))
       await this.db.write(statements)
       return left > 0
     })
   }
 
-  async attention(): Promise<(Attention & { current: Fields | null })[]> {
+  private async waitingAttention() {
     const rows = await this.db.query<{ data: string }>('SELECT data FROM attention')
-    const state = await this.state()
-    return rows
-      .map((row) => JSON.parse(row.data) as Attention)
-      .sort((a, b) => (a.op.occurredAt < b.op.occurredAt ? -1 : 1))
-      .map((item) => ({ ...item, current: fieldsOf(state, item.op.type, targetOf(item.op)) }))
+    return rows.map((row) => JSON.parse(row.data) as Attention)
   }
 
-  /** "Use mine" saves the phone's values again as a new edit; "Discard" drops them. */
-  async resolve(item: Attention, useMine: boolean) {
+  async attention(): Promise<(Attention & { current: Fields | null })[]> {
+    const items = await this.waitingAttention()
+    const state = await this.state()
+    return items
+      .sort((a, b) => (a.op.occurredAt < b.op.occurredAt ? -1 : 1))
+      .map((item) => ({ ...item, current: fieldsOf(state, saveType(item.op), targetOf(item.op)) }))
+  }
+
+  /** Adds to the deleted workouts, whose photos can go. */
+  private async rememberDeleted(ids: Iterable<string>): Promise<Statement> {
+    const known = JSON.parse((await this.meta()).deletedWorkouts ?? '[]') as string[]
+    return this.metaStatements({ deletedWorkouts: JSON.stringify([...new Set([...known, ...ids])]) })[0]!
+  }
+
+  /**
+   * Which of these photos belong to a deleted workout. Never one that still waits for a decision or an answer, and
+   * never one that is merely missing, such as after the server was restored from a backup.
+   */
+  photosToRemove(ids: string[]): Promise<string[]> {
+    return this.exclusive(async () => {
+      const deleted = JSON.parse((await this.meta()).deletedWorkouts ?? '[]') as string[]
+      const { workouts } = await this.current()
+      const changes = [...(await this.outbox()), ...(await this.waitingAttention())].map(({ op }) => targetOf(op))
+      const kept = new Set([...workouts.map((item) => String(item.id)), ...changes])
+      return ids.filter((id) => deleted.includes(id) && !kept.has(id))
+    })
+  }
+
+  /**
+   * "Use mine" saves the phone's values again as a new edit; "Discard" drops them. For a deletion that waits, mine is
+   * deleting. For a record deleted on the server, mine is restoring it as a new record.
+   */
+  async resolve(item: Attention & { current: Fields | null }, useMine: boolean) {
     await this.exclusive(async () => {
       await this.markSentByWorker()
-      const done = { statement: 'DELETE FROM attention WHERE id = ?', values: [item.op.id] }
+      const done = settled(item.op)
+      const type = saveType(item.op)
+      if (isDeletion(item.op)) {
+        const change = useMine && item.current ? await this.remove(type, targetOf(item.op), item.current) : []
+        await this.db.write([...change, done])
+        return
+      }
       const mine = Object.fromEntries(item.fields.map((field) => [field, item.op.body[field]]))
       // Keeping an edit to a routine that was deleted on the server brings the routine back.
-      if (item.op.type === 'SAVE_ROUTINE') mine.archived = item.op.body.archived
+      if (type === 'SAVE_ROUTINE') mine.archived = item.op.body.archived
       let target = targetOf(item.op)
-      const exists = fieldsOf(await this.current(), item.op.type, target)
-      // The server no longer has the workout, so it is saved as a new one.
-      if (!exists && !isUuid(target) && item.op.type === 'SAVE_WORKOUT') target = crypto.randomUUID()
-      const change = useMine ? await this.change(item.op.type, target, exists ? mine : item.op.body) : []
+      const exists = fieldsOf(await this.current(), type, target)
+      // The server had this workout and no longer does, so it is saved as a new one.
+      const gone = item.status === 'DELETED' || item.op.base || !isUuid(target)
+      if (useMine && !exists && gone && type === 'SAVE_WORKOUT') {
+        target = crypto.randomUUID()
+        await this.copyPhoto(targetOf(item.op), target)
+      }
+      // The server compares a weigh-in's time with the deletion, and this phone's clock may be behind.
+      const after = item.status === 'DELETED' ? (await this.meta()).generatedAt : undefined
+      const change = useMine ? await this.change(type, target, exists ? mine : item.op.body, after) : []
       await this.db.write([...change, done])
     })
     await this.onChange()
   }
 
-  /** Adds the new values to the record's waiting change, or queues a new one if that may have been sent. */
-  private async change(type: OpType, target: string, changes: Fields): Promise<Statement[]> {
-    const pending = (await this.outbox()).filter((row) => row.op.type === type && targetOf(row.op) === target).at(-1)
-    const base = pending?.op.body ?? fieldsOf(await this.synced(), type, target)
+  private async waitingFor(type: SaveType, target: string) {
+    return (await this.outbox()).filter((row) => recordOf(row.op) === `${type} ${target}`)
+  }
+
+  /** What the server has once these changes are applied. */
+  private async known(type: SaveType, target: string, waiting: OutboxRow[]): Promise<Fields | null> {
+    const last = waiting.at(-1)?.op
+    if (last) return isDeletion(last) ? null : last.body
+    return fieldsOf(await this.synced(), type, target)
+  }
+
+  /**
+   * Hides the record at once. The server hears of it unless it never had the record.
+   * @param seen the version on screen when it was deleted
+   */
+  private async remove(type: SaveType, target: string, seen: Fields): Promise<Statement[]> {
+    const current = fieldsOf(await this.current(), type, target)
+    if (!current) return []
+    if (!same(current, seen)) {
+      const record = type === 'SAVE_WORKOUT' ? 'workout' : 'measurement'
+      throw new ApiError(409, `This ${record} was changed after you opened it. Check it, then delete it again.`)
+    }
+    const waiting = await this.waitingFor(type, target)
+    const unsent = waiting.at(-1)?.sent === false ? waiting.pop() : undefined
+    const base = await this.known(type, target, waiting)
+    return [
+      ...(unsent ? [{ statement: 'DELETE FROM outbox WHERE seq = ?', values: [unsent.seq] }] : []),
+      ...(base
+        ? [queue(type.replace('SAVE_', 'DELETE_') as OpType, target, {}, base, new Date().toISOString())]
+        : type === 'SAVE_WORKOUT'
+          ? [await this.rememberDeleted([target])]
+          : []),
+      // Earlier questions about this record are answered by deleting it.
+      ...(await this.waitingAttention())
+        .filter(({ op }) => recordOf(op) === `${type} ${target}`)
+        .map(({ op }) => settled(op)),
+    ]
+  }
+
+  /**
+   * Adds the new values to the record's waiting change, or queues a new one if that may have been sent.
+   * @param after the change is dated no earlier than this
+   */
+  private async change(type: SaveType, target: string, changes: Fields, after?: string): Promise<Statement[]> {
+    const waiting = await this.waitingFor(type, target)
+    const pending = waiting.at(-1)
+    const base = await this.known(type, target, waiting)
     // A day that only has health readings is still new to the server, so what was not typed is sent as blank.
     const blank = type === 'SAVE_DAILY_LOG' ? logFields({} as DailyLogInput) : {}
     const body = { ...(base ?? blank), ...changes }
     if (!Object.keys(changes).length || (base && !Object.keys(changed(base, body)).length)) return []
-    const occurredAt = new Date().toISOString()
-    if (pending && !pending.sent)
+    const occurredAt = new Date(Math.max(Date.now(), after ? Date.parse(after) : 0)).toISOString()
+    if (pending && !pending.sent && !isDeletion(pending.op))
       return [
         {
           statement: 'UPDATE outbox SET op = ? WHERE seq = ?',
           values: [JSON.stringify({ ...pending.op, body, occurredAt }), pending.seq],
         },
       ]
-    const op: Op = { id: crypto.randomUUID(), type, occurredAt, body, base }
-    if (type === 'SAVE_DAILY_LOG') op.date = target
-    if (type === 'SAVE_ROUTINE') op.clientId = target
-    if (type === 'SAVE_WORKOUT') {
-      if (isUuid(target)) op.clientId = target
-      else op.workoutId = Number(target)
-    }
-    return [{ statement: 'INSERT INTO outbox (op) VALUES (?)', values: [JSON.stringify(op)] }]
+    return [queue(type, target, body, base, occurredAt)]
   }
 
   /**
@@ -464,7 +592,7 @@ export class Store {
    *   arrives while a form is open is not undone by saving the form.
    */
   private async save(
-    type: OpType,
+    type: SaveType,
     target: string,
     input: Fields,
     started: Fields | null,
@@ -486,6 +614,18 @@ export class Store {
     const [root, id, sub] = url.pathname.split('/').slice(1).map(decodeURIComponent)
     if (method === 'GET') return this.read(root!, id, url.searchParams)
 
+    if (method === 'DELETE' && id && (root === 'workouts' || root === 'body-metrics')) {
+      const workout = root === 'workouts'
+      const seen = workout ? workoutFields(body as WorkoutInput) : metricFields(body as MeasurementInput)
+      await this.exclusive(async () => {
+        await this.markSentByWorker()
+        await this.db.write(
+          await this.remove(workout ? 'SAVE_WORKOUT' : 'SAVE_BODY_METRIC', workout ? id : String(seen.date), seen),
+        )
+      })
+      await this.onChange()
+      return
+    }
     if (root === 'workouts' && method === 'POST') {
       const input = body as WorkoutInput & { clientId?: string }
       const created = input.clientId ?? crypto.randomUUID()
