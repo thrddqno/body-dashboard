@@ -98,6 +98,7 @@ Severity: **High** loses data, misleads or blocks a task. **Medium** slows a tas
 | Done, photo, share | Enjoy and share | Fine | – | Keep, opened from Today's finished card |
 | Progress | See change | Link list in the middle, week chart far below | Medium | Becomes a section with the same tabs as web |
 | Measurements, Daily log, AI analysis, Training year, Routines | As on web | "Back" leads to different parents. Several are linked from two places. | Medium | One home each (section 4) |
+| Day picture `/day/:date?share` | Share a day: workout or rest, steps, sleep, energy, calories, photo | – | – | Opened from any past day or today on Today |
 | Month picture `/month/:month` | Share a month | Fine | – | Keep under Training › Year |
 | More | Find the rest | 7 groups mixing records and settings | High | Becomes You, settings only |
 | Goals | See goals | Read-only | High | Make editable |

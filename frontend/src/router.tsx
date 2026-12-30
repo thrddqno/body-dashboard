@@ -84,6 +84,9 @@ export const routes: RouteObject[] = [
           return redirect(add === 'workout' ? startUrl(localDate()) : '/')
         },
       },
+      ...(isApp
+        ? [{ path: 'day/:date', lazy: async () => ({ Component: (await import('./local/ShareDay')).ShareDay }) }]
+        : []),
       { path: 'workout/:date', lazy: async () => ({ Component: (await import('./pages/WorkoutPage')).WorkoutPage }) },
       {
         path: 'training',

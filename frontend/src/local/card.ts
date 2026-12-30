@@ -37,13 +37,13 @@ const gold = '#e0925f'
 const green = '#416448'
 export const serif = 'Georgia, "Noto Serif", serif'
 export const sans = 'system-ui, sans-serif'
-/** For the month card. */
-export const cardColors = { ink, muted, cream, paper, copper }
-const shade = (opacity: number) => `rgba(15, 10, 7, ${opacity})`
+/** For the month and day cards. */
+export const cardColors = { ink, muted, cream, paper, copper, green }
+export const shade = (opacity: number) => `rgba(15, 10, 7, ${opacity})`
 
 const trophy =
   'M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3M4 22h16M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1zM6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3'
-const check = 'M20 6 9 17l-5-5'
+export const check = 'M20 6 9 17l-5-5'
 export const pulse = 'M10 32h12l6-18 10 36 6-18h10'
 
 const listRows = 7
@@ -76,9 +76,12 @@ function textArea(style: Style, side: Side, exercises: number): [number, number]
 }
 
 /** The side where the text covers less of the faces, or the bottom when it makes no difference. */
-export function chooseSide(style: Style, exercises: number, photo: Box, faces: Box[]): Side {
+export const chooseSide = (style: Style, exercises: number, photo: Box, faces: Box[]) =>
+  clearerSide((side) => textArea(style, side, exercises), photo, faces)
+
+export function clearerSide(area: (side: Side) => [number, number], photo: Box, faces: Box[]): Side {
   const covered = (side: Side) => {
-    const [from, to] = textArea(style, side, exercises)
+    const [from, to] = area(side)
     return faces.reduce((sum, face) => {
       const top = photo.y + face.y * photo.height
       const bottom = top + face.height * photo.height

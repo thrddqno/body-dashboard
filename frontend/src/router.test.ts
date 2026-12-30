@@ -69,6 +69,7 @@ it.each([
 
 it.each([
   [`/month/2026-01?share`, '/training/year/2026-01?share'],
+  [`/day/${day}?share`, `/day/${day}?share`],
   ['/settings/reminders', '/you/reminders'],
 ])('%s opens %s in the app', async (from, to) => {
   expect(await open(true, from)).toEqual({ address: to, found: true })

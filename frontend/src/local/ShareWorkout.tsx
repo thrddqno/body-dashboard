@@ -1,28 +1,17 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, Download, ImageIcon, Share2, SwitchCamera, Trash2, Trophy, X } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { ErrorState, Loading } from '../components/shared'
 import { Button } from '../components/ui'
 import { dateLabel, durationText, formatValue, workoutType } from '../utils/format'
-import {
-  cardScale,
-  chooseSide,
-  coverCard,
-  drawCard,
-  drawSticker,
-  setLabel,
-  type Box,
-  type Card,
-  type Side,
-  type Style,
-} from './card'
+import { cardScale, chooseSide, drawCard, drawSticker, setLabel, type Card, type Side, type Style } from './card'
 import { muscleHeat } from '../features/exercises/muscles'
-import { findFaces, openPicture, photosQuery, removePhoto, savePhoto, sendCard } from './photos'
+import { openPicture, photoQuery, photosQuery, removePhoto, savePhoto, sendCard, type Photo } from './photos'
 import { heaviestSet, newRecords, numberInWeek, workoutVolume } from './rules'
 
 const shortDay = (date: string) => dateLabel(date, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -50,13 +39,14 @@ function useCard(workout: Workout) {
 function useSavePhoto(id: string) {
   const cache = useQueryClient()
   const navigate = useNavigate()
+  const [search] = useSearchParams()
   return useMutation({
     mutationFn: async (picture: Parameters<typeof savePhoto>[1]) => {
       await savePhoto(id, picture)
       await cache.invalidateQueries({ queryKey: photosQuery.queryKey })
     },
-    // Back from the cards returns to the workout, not to the camera.
-    onSuccess: () => navigate('?share', { replace: true }),
+    // Back from the cards returns to the workout, not to the camera. The day's card opens the camera itself.
+    onSuccess: () => (search.get('camera') === 'day' ? navigate(-1) : navigate('?share', { replace: true })),
   })
 }
 
@@ -257,23 +247,6 @@ function PhotoCamera({ id }: { id: string }) {
     </div>
   )
 }
-
-const photoQuery = (id: string, url?: string) =>
-  queryOptions({
-    queryKey: ['phone', 'photo', id, url],
-    // Keeps only the photo on screen in memory.
-    gcTime: 0,
-    queryFn: async (): Promise<Photo> => {
-      if (!url) return null
-      const image = new Image()
-      image.src = url
-      await image.decode()
-      // Without faces the text goes at the bottom.
-      const faces = await findFaces(id).catch(() => [])
-      return { image, faces, box: coverCard(image.naturalWidth, image.naturalHeight, faces) }
-    },
-  })
-type Photo = { image: HTMLImageElement; faces: Box[]; box: Box } | null
 
 const styles: { value: Style; label: string }[] = [
   { value: 'stats', label: 'Stats' },
