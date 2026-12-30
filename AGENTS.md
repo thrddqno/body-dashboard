@@ -98,6 +98,9 @@ screen may show over the lock screen: `overLock` is on while it is open and must
 `Widgets.java` draws the home screen widgets from the days `Background` keeps. Those days say what was logged, never the
 numbers, because anyone who sees the phone can read a widget.
 
+A check-in is done once sleep and energy are recorded. `checkedIn` in `features/today/model.ts` and `Background.java`
+both decide this, so change them together.
+
 #### Exercise List
 
 `scripts/fetch-exercises.py` writes the exercise list and drawings to `frontend/public/exercises/repdb/`. Their license
