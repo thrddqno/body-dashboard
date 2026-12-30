@@ -30,7 +30,7 @@ codex login
 claude auth login
 ```
 
-Open **Settings → AI connectors**. Check sign-in, choose a connector, test it, and save. Models may be left blank for CLI defaults. A test uses a synthetic prompt and consumes provider allowance, but does not send fitness records or save analysis. Tests and generation are never automatically retried.
+Open **You → AI**. Check sign-in, choose a connector, test it, and save. Models may be left blank for CLI defaults. A test uses a synthetic prompt and consumes provider allowance, but does not send fitness records or save analysis. Tests and generation are never automatically retried.
 
 ## Configuration and credentials
 
@@ -49,7 +49,7 @@ curl --fail http://localhost:8080/api/settings/ai
 curl --fail http://localhost:8080/api/settings/ai/status
 ```
 
-Use **Settings → MCP** to verify tool discovery and copy assistant setup instructions. The old `/integrations/mcp` address redirects there. MCP remains separate from the analysis connector: connecting an assistant to MCP does not select it as the analysis provider.
+Use **You → Assistants** to verify tool discovery and copy assistant setup instructions. The old `/integrations/mcp` address redirects there. MCP remains separate from the analysis connector: connecting an assistant to MCP does not select it as the analysis provider.
 
 ## Roll back
 

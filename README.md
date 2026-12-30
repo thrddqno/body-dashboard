@@ -133,13 +133,13 @@ This starts PostgreSQL and the Spring Boot backend on `http://localhost:8080`.
 
 Flyway is enabled and Hibernate is configured with `ddl-auto: validate`. Add schema changes under `backend/src/main/resources/db/migration/` as versioned migrations.
 
-### AI connectors and Settings
+### AI connectors and assistants
 
-Open **Settings → AI connectors** to select Codex, Claude Code, an OpenAI-compatible API, or Disabled. **Settings → MCP** contains assistant setup and server tool discovery. The old MCP address redirects to Settings.
+Open **You → AI** to select Codex, Claude Code, an OpenAI-compatible API, or Disabled. **You → Assistants** contains assistant setup and server tool discovery. Old addresses lead to the new pages.
 
 Claude and Codex generate analysis through installed CLIs using their existing terminal sign-ins. Use the [host backend deployment guide](deploy/README.md) to run the backend alongside those CLIs while retaining PostgreSQL in Docker. For API settings in Docker, configure `AI_CONNECTOR_SETTINGS_FILE` with a writable persistent mount owned by container user `10001`.
 
-Connector changes apply to the next analysis without restarting. API keys entered in Settings are saved in a private backend configuration file and never returned by settings reads. Connection tests use synthetic input and do not modify fitness records or analysis history. Fitness calculations remain backend-owned. Weekly reports request detailed explanations and prioritized actions across training, recovery, activity, weight, and logging. The API weekly output ceiling is 4,096 tokens; the report can be shorter when evidence is sparse.
+Connector changes apply to the next analysis without restarting. API keys entered there are saved in a private backend configuration file and never returned by settings reads. Connection tests use synthetic input and do not modify fitness records or analysis history. Fitness calculations remain backend-owned. Weekly reports request detailed explanations and prioritized actions across training, recovery, activity, weight, and logging. The API weekly output ceiling is 4,096 tokens; the report can be shorter when evidence is sparse.
 
 ### Environment configuration
 
