@@ -32,7 +32,6 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
       invalidateRecordViews(cache, queryKeys.workouts)
     },
   })
-  const note = workout.status === 'COMPLETED' && 'Completed workout details are read-only.'
   if (mobile)
     return (
       <div>
@@ -51,7 +50,6 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
                   onChange: (next) => save.submit(next as WorkoutStatus),
                 },
               ],
-              note,
             },
           ]}
         />
@@ -87,7 +85,6 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
         {save.isError && <ErrorState error={save.error} retry={save.retry} />}
       </form>
       {unsaved.question}
-      {note && <p className="muted small completed-note">{note}</p>}
     </Panel>
   )
 }
@@ -119,7 +116,7 @@ function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => 
 
 function WorkoutDetails({ workout }: { workout: Workout }) {
   const [editing, setEditing] = useState(false)
-  const canEdit = workout.status !== 'COMPLETED'
+  const completed = workout.status === 'COMPLETED'
   return (
     <>
       <Link className="back-link wide-only" to="/workouts">
@@ -137,25 +134,25 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
           </>
         }
         action={
-          canEdit
-            ? !editing && (
-                <Button variant="primary" onClick={() => setEditing(true)}>
-                  <Pencil size={16} />
-                  <span className="action-label">Edit workout</span>
-                </Button>
-              )
-            : isApp &&
-              !isRest(workout.workoutType) && (
+          !editing && (
+            <>
+              <Button variant={completed ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
+                <Pencil size={16} aria-hidden="true" />
+                <span className="action-label">Edit workout</span>
+              </Button>
+              {isApp && completed && !isRest(workout.workoutType) && (
                 <Button asChild variant="primary">
                   <Link to="?done">
                     <Share2 size={16} aria-hidden="true" />
                     <span className="action-label">Photo and sharing</span>
                   </Link>
                 </Button>
-              )
+              )}
+            </>
+          )
         }
       />
-      {editing && canEdit ? (
+      {editing ? (
         <EditWorkout workout={workout} onCancel={() => setEditing(false)} />
       ) : (
         <div className="detail-grid">

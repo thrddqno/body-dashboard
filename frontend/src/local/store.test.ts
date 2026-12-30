@@ -197,6 +197,38 @@ describe('records on the phone', () => {
     expect(await ops()).toHaveLength(1)
   })
 
+  it('corrects a finished workout and keeps it finished', async () => {
+    const finished = serverWorkout({ status: 'COMPLETED', notes: 'Old', durationMinutes: 60 })
+    await store.acknowledge(reply({ workouts: [finished] }))
+    // The notes were changed elsewhere after the form opened.
+    await store.acknowledge(reply({ workouts: [{ ...finished, notes: 'Changed elsewhere' }] }))
+    const values = { ...finished, status: 'PLANNED', exercises: [bench(9)] }
+    const saved = await store.handle('/workouts/7/correction', 'PUT', values, finished)
+    expect(saved).toMatchObject({ status: 'COMPLETED', notes: 'Changed elsewhere', durationMinutes: 60 })
+    expect((saved as Workout).exercises[0]!.sets[0]!.reps).toBe(9)
+    const [op] = await ops()
+    expect(op).toMatchObject({ workoutId: 7, body: { status: 'COMPLETED' }, base: { exercises: [bench(8)] } })
+    await expect(store.handle('/workouts/8/correction', 'PUT', values, finished)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('corrects a saved measurement, sent or not', async () => {
+    const metric = { id: 4, date: day, weightKg: 84, waistCm: 90, bodyFatPercentage: null, createdAt: '' }
+    await store.acknowledge(reply({ bodyMetrics: [metric] }))
+    const corrected = { ...metric, weightKg: 83, waistCm: null }
+    expect(await store.handle('/body-metrics/4', 'PUT', corrected, metric)).toMatchObject({ id: 4, weightKg: 83 })
+    expect(await ops()).toMatchObject([
+      { type: 'SAVE_BODY_METRIC', body: { date: day, weightKg: 83, waistCm: null }, base: { weightKg: 84 } },
+    ])
+
+    const unsent = { date: '2026-01-06', weightKg: 85, waistCm: null, bodyFatPercentage: null }
+    await store.handle('/body-metrics', 'POST', unsent)
+    await store.handle('/body-metrics/2026-01-06', 'PUT', { ...unsent, weightKg: 82 }, unsent)
+    expect(await ops()).toHaveLength(2)
+    expect((await ops())[1]).toMatchObject({ body: { weightKg: 82 }, base: null })
+    const missing = { ...unsent, date: '2026-01-07' }
+    await expect(store.handle('/body-metrics/9', 'PUT', missing, missing)).rejects.toMatchObject({ status: 404 })
+  })
+
   it('makes several edits of one unsent record a single change', async () => {
     await saveLog({ steps: 5000 })
     await saveLog({ steps: 6000, sleepMinutes: 400 })

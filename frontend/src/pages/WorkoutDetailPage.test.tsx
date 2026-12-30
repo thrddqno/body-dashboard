@@ -17,9 +17,9 @@ const workout = {
 } as unknown as Workout
 const plan = { workoutType: 'UPPER_B', exercises: [{ name: 'Cable Curl', sets: 2 }] } as TrainingPlan
 afterEach(() => vi.restoreAllMocks())
-function setup() {
+function setup(record = workout) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-  cache.setQueryData(queries.workout('1').queryKey, workout)
+  cache.setQueryData(queries.workout('1').queryKey, record)
   cache.setQueryData(queries.workouts().queryKey, [])
   const routines = ['LOWER_A', 'LOWER_B'].map((name) => ({ id: name, name, exercises: [], archived: false }))
   cache.setQueryData(queries.routines().queryKey, routines as unknown as Routine[])
@@ -139,4 +139,30 @@ it('asks before an edited workout is left or cancelled, and not when nothing cha
   await user.click(screen.getByRole('link', { name: 'All workouts' }))
   await user.click(await screen.findByRole('button', { name: 'Leave' }))
   expect(await screen.findByText('History')).toBeInTheDocument()
+})
+
+it('corrects a finished workout, and sends sets nobody touched as they were', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue(plan)
+  const set = { id: 5, setNumber: 1, weightKg: 20, reps: 8, rir: null, warmup: false }
+  // Records from other tools can count from 0.
+  const finished = {
+    ...workout,
+    status: 'COMPLETED',
+    durationMinutes: 60,
+    exercises: [{ id: 3, exerciseName: 'Cable Curl', orderIndex: 0, sets: [set] }],
+  } as Workout
+  const correct = vi.spyOn(api, 'correctWorkout').mockResolvedValue(finished)
+  const update = vi.spyOn(api, 'updateWorkout')
+  const user = setup(finished)
+  await user.click(screen.getByRole('button', { name: 'Edit workout' }))
+  await user.type(await screen.findByLabelText('Session notes'), 'Tired')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(correct).toHaveBeenCalled())
+  expect(correct).toHaveBeenCalledWith(
+    '1',
+    expect.objectContaining({ notes: 'Tired', durationMinutes: 60, exercises: finished.exercises }),
+    finished,
+  )
+  expect(update).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: 'Edit workout' })).toBeVisible()
 })

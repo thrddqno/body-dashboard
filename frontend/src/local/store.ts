@@ -501,7 +501,8 @@ export class Store {
       delete details.status
       await this.save('SAVE_WORKOUT', id, details, base ? workoutFields(base as WorkoutInput) : null, (current) => {
         if (!current) throw new ApiError(404, 'Workout not found')
-        if (current.status === 'COMPLETED') throw new ApiError(409, 'Cannot update a workout that is already completed')
+        if (current.status === 'COMPLETED' && sub !== 'correction')
+          throw new ApiError(409, 'Cannot update a workout that is already completed')
       })
       return this.workout(id)
     }
@@ -515,8 +516,10 @@ export class Store {
     if (root === 'body-metrics') {
       const input = metricFields(body as MeasurementInput)
       const date = String(input.date)
-      await this.save('SAVE_BODY_METRIC', date, input, null, (current) => {
-        if (current) throw new ApiError(409, `Body metric already exists for date: ${date}`)
+      const started = id ? metricFields(base as MeasurementInput) : null
+      await this.save('SAVE_BODY_METRIC', date, input, started, (current) => {
+        if (id && !current) throw new ApiError(404, `No measurement for ${date}`)
+        if (!id && current) throw new ApiError(409, `Body metric already exists for date: ${date}`)
       })
       return (await this.state()).bodyMetrics.find((item) => item.date === date)
     }

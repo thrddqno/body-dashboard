@@ -301,6 +301,8 @@ fieldset {
   color: var(--muted);
 }
 .page-action {
+  display: flex;
+  gap: 8px;
   flex-shrink: 0;
   padding-bottom: 4px;
 }
@@ -815,9 +817,6 @@ fieldset {
 }
 .record-notes {
   white-space: pre-wrap;
-}
-.completed-note {
-  margin-top: 12px;
 }
 
 .table-scroll {

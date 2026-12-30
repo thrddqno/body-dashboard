@@ -20,6 +20,8 @@ import type { DraftExercise } from './draft'
 import { hasValues, initialExercises, newExercise, switchPlanExercises, validateSet, workoutPayload } from './draft'
 import { SetEditor } from './SetEditor'
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
 function setProgress(exercise: DraftExercise) {
   const entered = exercise.sets.filter((set) => hasValues(set) && Object.keys(validateSet(set)).length === 0).length
   const target = exercise.prescription?.sets ?? exercise.sets.length
@@ -56,14 +58,23 @@ export function WorkoutEditor({
   const [picking, setPicking] = useState(false)
   const exercise = exercises.find((item) => item.key === selectedKey) ?? exercises[0]
   const activeKey = exercise?.key
-  const entered = JSON.stringify(workoutPayload({ date: workoutDate, type, status, notes, exercises }).body)
+  const entered = workoutPayload({ date: workoutDate, type, status, notes, exercises }).body
   const [opened] = useState(entered)
-  const unsaved = useUnsavedChanges(entered !== opened, 'What you entered for this workout will be lost.')
+  const unsaved = useUnsavedChanges(!same(entered, opened), 'What you entered for this workout will be lost.')
   const saved = useSave({
-    save: (body: WorkoutInput) =>
-      workout
-        ? api.updateWorkout(String(workout.id), { ...body, durationMinutes: workout.durationMinutes }, started)
-        : api.createWorkout(body),
+    save: (body: WorkoutInput) => {
+      if (!workout || !started) return api.createWorkout(body)
+      const values = {
+        ...body,
+        durationMinutes: workout.durationMinutes,
+        // The form renumbers and trims. Sets nobody touched go back as they were, so they do not count as a change.
+        exercises: same(body.exercises, opened.exercises) ? started.exercises : body.exercises,
+      }
+      const id = String(started.id)
+      return started.status === 'COMPLETED'
+        ? api.correctWorkout(id, values, started)
+        : api.updateWorkout(id, values, started)
+    },
     success: (result) => (isRest(result.workoutType) ? 'Rest day saved.' : 'Workout saved.'),
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)

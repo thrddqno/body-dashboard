@@ -115,6 +115,11 @@ function dateQuery(range?: DateRange) {
   return query(range && { from: range.from, to: range.to })
 }
 
+/** @param base what the form started from, so fields changed elsewhere since then are kept */
+function changes(values: object, base: object | null): RequestOptions {
+  return isApp ? { method: 'PUT', body: values, base } : { method: 'PATCH', body: { values, base } }
+}
+
 export const api = {
   dashboard: (signal?: AbortSignal) => apiRequest<Dashboard>('/dashboard', { signal }),
   weekly: (signal?: AbortSignal) => apiRequest<WeeklyAnalytics>('/analytics/weekly', { signal }),
@@ -149,21 +154,22 @@ export const api = {
     apiRequest<Workout>('/workouts', { method: 'POST', body }),
   updateWorkout: (id: string, body: WorkoutInput, base?: Workout) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
+  /** Changes a finished workout, which `updateWorkout` refuses. Its status stays. */
+  correctWorkout: (id: string, values: WorkoutInput, base: Workout) =>
+    apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/correction`, changes(values, base)),
   updateStatus: (id: string, status: WorkoutStatus) =>
     apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   measurements: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Measurement[]>(`/body-metrics${dateQuery(range)}`, { signal }),
   createMeasurement: (body: MeasurementInput) => apiRequest<Measurement>('/body-metrics', { method: 'POST', body }),
+  correctMeasurement: (values: MeasurementInput, base: Measurement) =>
+    apiRequest<Measurement>(`/body-metrics/${encodeURIComponent(base.id)}`, changes(values, base)),
   dailyLogs: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
   dailyLog: (date: string, signal?: AbortSignal) =>
     optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
-  /** @param base what the form started from, so fields changed elsewhere since then are kept */
   saveDailyLog: (date: string, values: DailyLogInput, base: DailyLogInput | null) =>
-    apiRequest<DailyLog>(
-      `/daily-logs/${encodeURIComponent(date)}`,
-      isApp ? { method: 'PUT', body: values, base } : { method: 'PATCH', body: { values, base } },
-    ),
+    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, changes(values, base)),
   latestAnalysis: (signal?: AbortSignal) => optional(apiRequest<Analysis>('/ai-analysis/weekly/latest', { signal })),
   generateAnalysis: () => apiRequest<Analysis>('/ai-analysis/weekly', { method: 'POST', body: {} }),
 }

@@ -1,6 +1,6 @@
 # UX plan: one Body Dashboard on web and phone
 
-Status: approved on 30 December 2026 with changes, which are included below. Phase 1 is built on `feat/safe-daily-log`. Work then follows the order in section 10.
+Status: approved on 30 December 2026 with changes, which are included below. Phase 1 is built on `feat/safe-daily-log` and phase 2a on `feat/correct-entries`. Work then follows the order in section 10.
 
 Audited 30 December 2026 on branch `feat/workout-sessions` (623b4ee), five commits ahead of `master`.
 This repository is public, so the plan contains no recorded values. Wireframes use `00.0`.
