@@ -46,7 +46,7 @@ export function weekOf(date: string) {
   return { start, end: shiftDate(start, 6) }
 }
 
-/** DashboardService.scheduledStatus */
+/** WorkoutWeek.status */
 function dayStatus(date: string, today: string, scheduled: string | null, records: Workout[]): DashboardDay['status'] {
   const has = (status: WorkoutStatus) => records.some((item) => !isRest(item.workoutType) && item.status === status)
   if (has('COMPLETED')) return 'DONE'
@@ -92,13 +92,43 @@ export function days(records: Records, start: string, end: string, today: string
   return result
 }
 
+/** WorkoutWeek.count. A made-up day is in both `done` and `missed`. */
+function weekCounts(records: Records, week: DashboardDay[]) {
+  const open: string[] = []
+  let [onTheirDay, missed, madeUp, extra] = [0, 0, 0, 0]
+  for (const day of week) {
+    if (day.status === 'MISSED') {
+      missed++
+      open.push(nameKey(day.workoutType ?? ''))
+    }
+    const finished = records.workouts
+      .filter((item) => item.date === day.date && item.status === 'COMPLETED' && !isRest(item.workoutType))
+      .map((item) => nameKey(item.workoutType))
+    if (finished.length && day.plannedWorkoutType != null && !isRest(day.plannedWorkoutType)) {
+      onTheirDay++
+      finished.splice(Math.max(0, finished.indexOf(nameKey(day.plannedWorkoutType))), 1)
+    }
+    for (const routine of finished) {
+      const missedDay = open.indexOf(routine)
+      if (missedDay < 0) extra++
+      else {
+        open.splice(missedDay, 1)
+        madeUp++
+      }
+    }
+  }
+  const due = onTheirDay + missed
+  const done = onTheirDay + madeUp
+  // Rounded in two steps, as on the server.
+  const percentDone = due ? Math.round(Math.round((done * 10_000) / due) / 10) / 10 : null
+  return { done, missed, extra, percentDone }
+}
+
 /** DashboardService.getDashboard */
 export function dashboard(records: Records, goal: Dashboard['body']['goal'], today: string): Dashboard {
   const { start, end } = weekOf(today)
-  const thisWeek = records.workouts.filter(
-    (item) => item.date >= start && item.date <= end && !isRest(item.workoutType),
-  )
-  const count = (status: WorkoutStatus) => thisWeek.filter((item) => item.status === status).length
+  const week = days(records, start, end, today)
+  const { done, missed } = weekCounts(records, week)
   const recentMetrics = [...records.bodyMetrics].sort(byDate).reverse().slice(0, 30)
   const current = recentMetrics[0]?.weightKg ?? null
   const latest = [...records.workouts].sort(byDate).at(-1)
@@ -113,10 +143,10 @@ export function dashboard(records: Records, goal: Dashboard['body']['goal'], tod
     },
     training: {
       latestWorkout: latest ? summary(latest) : null,
-      completedThisWeek: count('COMPLETED'),
-      missedThisWeek: count('MISSED'),
+      completedThisWeek: done,
+      missedThisWeek: missed,
     },
-    week: days(records, start, end, today),
+    week,
   }
 }
 
@@ -133,11 +163,7 @@ export function weekly(records: Records, today: string): Omit<WeeklyAnalytics, '
   const weights = inWeek(records.bodyMetrics)
     .sort(byDate)
     .map((metric) => metric.weightKg)
-  const count = (status: WorkoutStatus) =>
-    inWeek(records.workouts).filter((item) => !isRest(item.workoutType) && item.status === status).length
-  const completedWorkouts = count('COMPLETED')
-  const missedWorkouts = count('MISSED')
-  const due = completedWorkouts + missedWorkouts
+  const { done, missed, extra, percentDone } = weekCounts(records, days(records, period.start, period.end, today))
   return {
     period,
     body: {
@@ -151,9 +177,10 @@ export function weekly(records: Records, today: string): Omit<WeeklyAnalytics, '
       stepsDaysLogged: steps.length,
     },
     training: {
-      completedWorkouts,
-      missedWorkouts,
-      adherencePercentage: due ? Math.round(Math.round((completedWorkouts * 10_000) / due) / 10) / 10 : null,
+      completedWorkouts: done,
+      missedWorkouts: missed,
+      adherencePercentage: percentDone,
+      extraWorkouts: extra,
     },
   }
 }

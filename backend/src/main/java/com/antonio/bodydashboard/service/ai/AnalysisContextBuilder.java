@@ -121,6 +121,8 @@ public class AnalysisContextBuilder {
                 training.weekEnd(),
                 training.completedWorkoutsThisWeek(),
                 training.missedWorkoutsThisWeek(),
+                training.madeUpWorkoutsThisWeek(),
+                training.extraWorkoutsThisWeek(),
                 training.adherencePercentage().orElse(null),
                 training.workoutVolumes().stream()
                         .map(volume -> new AnalysisContext.WorkoutVolumeFact(

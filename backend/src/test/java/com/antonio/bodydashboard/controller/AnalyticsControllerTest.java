@@ -63,6 +63,7 @@ class AnalyticsControllerTest {
         saveWorkout(LocalDate.of(2026, 8, 26), WorkoutStatus.COMPLETED);
         saveWorkout(LocalDate.of(2026, 8, 27), WorkoutStatus.MISSED);
 
+        // The schedule the database starts with has Monday, Tuesday, Saturday and Sunday. Today is Sunday.
         mockMvc.perform(get("/api/analytics/weekly"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.period.start").value("2026-08-24"))
@@ -73,9 +74,10 @@ class AnalyticsControllerTest {
                 .andExpect(jsonPath("$.recovery.averageSteps").value(4800))
                 .andExpect(jsonPath("$.recovery.sleepDaysLogged").value(3))
                 .andExpect(jsonPath("$.recovery.stepsDaysLogged").value(3))
-                .andExpect(jsonPath("$.training.completedWorkouts").value(3))
-                .andExpect(jsonPath("$.training.missedWorkouts").value(1))
-                .andExpect(jsonPath("$.training.adherencePercentage").value(75.0));
+                .andExpect(jsonPath("$.training.completedWorkouts").value(2))
+                .andExpect(jsonPath("$.training.missedWorkouts").value(2))
+                .andExpect(jsonPath("$.training.adherencePercentage").value(50.0))
+                .andExpect(jsonPath("$.training.extraWorkouts").value(1));
     }
 
     private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {

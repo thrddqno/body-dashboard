@@ -49,6 +49,10 @@ describe('rules shared with the backend', () => {
     expect(period).toEqual({ start, end })
     expect({ ...body, ...recovery, ...training }).toEqual(expected)
   })
+  it.each(contract.weekCounts)('workouts done: $name', ({ name, today, workouts, ...expected }) => {
+    const training = weekly({ ...records, workouts: workouts as unknown as Workout[] }, today).training
+    expect(training, name).toEqual(expected)
+  })
   it.each(contract.healthImports)('health $name', ({ imported, typed, reading, expected }) => {
     const date = '2026-01-20'
     let logs = imported ? fillHealth([], [{ date, ...imported }]) : []

@@ -50,6 +50,9 @@ public final class AiPrompts {
                 Treat currentWeek as a week-to-date snapshot, not a finished week. Use generatedAt and the supplied date
                 ranges to distinguish current-week training, the recovery window, and recent history. Do not criticize
                 future sessions as missed or infer that the whole week failed from an early-week snapshot.
+                completedWorkoutsThisWeek counts scheduled workouts done, on their day or made up later in the week. A
+                made-up workout stays in missedWorkoutsThisWeek and is counted in madeUpWorkoutsThisWeek, so do not treat
+                it as skipped. extraWorkoutsThisWeek were done beyond the schedule.
 
                 Aim for about 500-800 words when the evidence supports it. With sparse data, write a shorter but still
                 useful explanation of each relevant domain, the uncertainty, and practical next steps. Never pad the report

@@ -181,8 +181,6 @@ public class WeeklyAiAnalysisService {
         return context.body().latestWeightKg() == null
                 && context.recovery().averageSleepHours() == null
                 && context.recovery().averageSteps() == null
-                && context.training().completedWorkoutsThisWeek() == 0
-                && context.training().missedWorkoutsThisWeek() == 0
                 && context.recentDailyLogs().isEmpty()
                 && context.recentWorkouts().isEmpty();
     }
@@ -197,8 +195,15 @@ public class WeeklyAiAnalysisService {
         addIfPresent(facts, "Thirty-day weight change", context.body().thirtyDayWeightChangeKg(), "kg");
         addIfPresent(facts, "Average sleep", context.recovery().averageSleepHours(), "hours");
         addIfPresent(facts, "Average steps", context.recovery().averageSteps(), "steps");
-        facts.add("Completed workouts: " + context.training().completedWorkoutsThisWeek());
-        facts.add("Missed workouts: " + context.training().missedWorkoutsThisWeek());
+        AnalysisContext.TrainingFacts training = context.training();
+        facts.add("Scheduled workouts done: " + training.completedWorkoutsThisWeek());
+        facts.add("Missed workouts: " + training.missedWorkoutsThisWeek()
+                + (training.madeUpWorkoutsThisWeek() > 0
+                        ? ", " + training.madeUpWorkoutsThisWeek() + " made up later"
+                        : ""));
+        if (training.extraWorkoutsThisWeek() > 0) {
+            facts.add("Extra workouts: " + training.extraWorkoutsThisWeek());
+        }
         addIfPresent(facts, "Adherence", context.training().adherencePercentage(), "%");
         return facts;
     }

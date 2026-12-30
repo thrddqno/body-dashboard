@@ -202,7 +202,13 @@ export interface WeeklyAnalytics {
     sleepDaysLogged: number
     stepsDaysLogged: number
   }
-  training: { completedWorkouts: number; missedWorkouts: number; adherencePercentage: number | null }
+  /** Scheduled workouts only. Extra ones are finished workouts beyond the schedule. */
+  training: {
+    completedWorkouts: number
+    missedWorkouts: number
+    adherencePercentage: number | null
+    extraWorkouts: number
+  }
   decision: { verdict: string; sufficientData: boolean; factors: string[] }
 }
 

@@ -46,6 +46,8 @@ public record AnalysisContext(
             LocalDate weekEnd,
             long completedWorkoutsThisWeek,
             long missedWorkoutsThisWeek,
+            long madeUpWorkoutsThisWeek,
+            long extraWorkoutsThisWeek,
             BigDecimal adherencePercentage,
             List<WorkoutVolumeFact> workoutVolumes,
             List<PersonalRecordFact> personalRecords) {

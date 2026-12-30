@@ -14,8 +14,7 @@ public record DataGap(Code code, String message) {
                 "Seven-day weight change is unavailable because an exact comparison date is missing."),
         AVERAGE_SLEEP_UNAVAILABLE("Average sleep is unavailable for the current seven-day recovery window."),
         AVERAGE_STEPS_UNAVAILABLE("Average steps are unavailable for the current seven-day recovery window."),
-        ADHERENCE_UNAVAILABLE(
-                "Workout adherence is unavailable because no planned workout data exists for the current week."),
+        ADHERENCE_UNAVAILABLE("Workout adherence is unavailable because no scheduled workout is due yet this week."),
         NO_RECENT_DAILY_LOGS("No recent daily logs are available for recovery context."),
         NO_RECENT_WORKOUTS("No recent workouts are available for training context."),
         /** Stored text from an older version that matches no current code. */

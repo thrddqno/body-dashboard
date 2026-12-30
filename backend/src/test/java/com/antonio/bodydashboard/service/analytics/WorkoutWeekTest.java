@@ -1,4 +1,4 @@
-package com.antonio.bodydashboard.service;
+package com.antonio.bodydashboard.service.analytics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class DashboardServiceTest {
+class WorkoutWeekTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 9);
     private static final LocalDate PAST = TODAY.minusDays(1);
@@ -51,7 +51,7 @@ class DashboardServiceTest {
     }
 
     private static DayStatus status(LocalDate date, String scheduledType, Workout... records) {
-        return DashboardService.scheduledStatus(date, TODAY, scheduledType, List.of(records));
+        return WorkoutWeek.status(date, TODAY, scheduledType, List.of(records));
     }
 
     private static Workout workout(String type, WorkoutStatus status) {

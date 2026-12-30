@@ -261,7 +261,8 @@ class OpenAiCompatibleHttpContractTest {
                 new AnalysisContext.Period(start, end),
                 new AnalysisContext.BodyFacts(new BigDecimal("80.00"), end, null, null),
                 new AnalysisContext.RecoveryFacts(start, end, new BigDecimal("7.3"), 8000, 5),
-                new AnalysisContext.TrainingFacts(start, end, 2, 1, new BigDecimal("66.67"), List.of(), List.of()),
+                new AnalysisContext.TrainingFacts(
+                        start, end, 2, 1, 0, 0, new BigDecimal("66.67"), List.of(), List.of()),
                 new AnalysisContext.ReadinessFacts("MAINTAIN", true, List.of("Workout adherence was 66.7%.")),
                 List.of(),
                 List.of(),

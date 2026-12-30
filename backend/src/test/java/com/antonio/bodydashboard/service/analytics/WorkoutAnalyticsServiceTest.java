@@ -8,13 +8,17 @@ import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class WorkoutAnalyticsServiceTest {
 
-    private final WorkoutAnalyticsService service = new WorkoutAnalyticsService(Clock.systemUTC(), null);
+    private final WorkoutAnalyticsService service =
+            new WorkoutAnalyticsService(Clock.fixed(Instant.parse("2026-08-30T12:00:00Z"), ZoneOffset.UTC), null, null);
 
     @Test
     void countsCompletedAndMissedWorkoutsThisWeekAndCalculatesAdherenceWhenPlansExist() {
@@ -24,6 +28,7 @@ class WorkoutAnalyticsServiceTest {
         WorkoutAnalyticsSummary summary = service.summarize(
                 weekStart,
                 weekEnd,
+                Map.of(weekStart, "Strength"),
                 List.of(
                         workout(weekStart.minusDays(1), WorkoutStatus.COMPLETED),
                         workout(weekStart, WorkoutStatus.COMPLETED),
@@ -45,7 +50,7 @@ class WorkoutAnalyticsServiceTest {
         LocalDate weekStart = LocalDate.of(2026, 8, 24);
         LocalDate weekEnd = LocalDate.of(2026, 8, 30);
 
-        WorkoutAnalyticsSummary summary = service.summarize(weekStart, weekEnd, List.of(), List.of());
+        WorkoutAnalyticsSummary summary = service.summarize(weekStart, weekEnd, Map.of(), List.of(), List.of());
 
         assertThat(summary.completedWorkoutsThisWeek()).isZero();
         assertThat(summary.missedWorkoutsThisWeek()).isZero();
@@ -62,7 +67,7 @@ class WorkoutAnalyticsServiceTest {
         missedRest.setWorkoutType("rest");
 
         WorkoutAnalyticsSummary summary = service.summarize(
-                weekStart, weekEnd, List.of(completedRest, missedRest), List.of(completedRest, missedRest));
+                weekStart, weekEnd, Map.of(), List.of(completedRest, missedRest), List.of(completedRest, missedRest));
 
         assertThat(summary.completedWorkoutsThisWeek()).isZero();
         assertThat(summary.missedWorkoutsThisWeek()).isZero();
@@ -84,7 +89,7 @@ class WorkoutAnalyticsServiceTest {
         assertThat(service.workoutVolume(workout)).isEqualByComparingTo("1600.00");
 
         WorkoutAnalyticsSummary summary = service.summarize(
-                LocalDate.of(2026, 8, 24), LocalDate.of(2026, 8, 30), List.of(workout), List.of(workout));
+                LocalDate.of(2026, 8, 24), LocalDate.of(2026, 8, 30), Map.of(), List.of(workout), List.of(workout));
 
         assertThat(summary.workoutVolumes()).singleElement().satisfies(volume -> assertThat(volume.totalVolume())
                 .isEqualByComparingTo("1600.00"));
@@ -110,6 +115,7 @@ class WorkoutAnalyticsServiceTest {
         WorkoutAnalyticsSummary summary = service.summarize(
                 LocalDate.of(2026, 8, 10),
                 LocalDate.of(2026, 8, 16),
+                Map.of(),
                 List.of(newerCompleted),
                 List.of(olderCompleted, newerCompleted, plannedWorkout, missedWorkout));
 

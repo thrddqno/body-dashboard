@@ -71,7 +71,7 @@ it('renders the training week from the dashboard snapshot with a single plan req
     period: { start: '2026-12-14', end: '2026-12-20' },
     body: { latestWeightKg: null, weightChangeKg: null },
     recovery: { averageSleepHours: 6.5, averageSteps: null, sleepDaysLogged: 3, stepsDaysLogged: 0 },
-    training: { completedWorkouts: 1, missedWorkouts: 1, adherencePercentage: 50 },
+    training: { completedWorkouts: 1, missedWorkouts: 1, adherencePercentage: 50, extraWorkouts: 1 },
     decision: { verdict: 'MAINTAIN', sufficientData: true, factors: [] },
   } satisfies WeeklyAnalytics)
   cache.setQueryData(queries.analysis().queryKey, null)

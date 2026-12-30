@@ -87,8 +87,8 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath(
                         "$.knownFacts", hasItem("Analysis period: Monday, Aug 24, 2026 to Sunday, Aug 30, 2026")))
                 .andExpect(jsonPath("$.knownFacts", hasItem("Average sleep: 6.0 hours")))
-                .andExpect(jsonPath("$.knownFacts", hasItem("Completed workouts: 1")))
-                .andExpect(jsonPath("$.knownFacts", hasItem("Missed workouts: 1")))
+                .andExpect(jsonPath("$.knownFacts", hasItem("Scheduled workouts done: 1")))
+                .andExpect(jsonPath("$.knownFacts", hasItem("Missed workouts: 3")))
                 .andExpect(jsonPath(
                         "$.interpretation",
                         hasItem("Training adherence is mixed because one workout was completed and one was missed.")))
@@ -106,7 +106,7 @@ class AiAnalysisControllerTest {
         assertThat(aiProvider.capturedContext.training().completedWorkoutsThisWeek())
                 .isEqualTo(1);
         assertThat(aiProvider.capturedContext.training().missedWorkoutsThisWeek())
-                .isEqualTo(1);
+                .isEqualTo(3);
         assertThat(weeklyAiAnalysisRepository.count()).isEqualTo(1);
     }
 
@@ -187,7 +187,7 @@ class AiAnalysisControllerTest {
                                         "Log body metrics, daily recovery data, and workout outcomes before requesting weekly AI analysis.")))
                 .andExpect(jsonPath("$.dataGaps[*].code", hasItem("NO_BODY_WEIGHT")))
                 .andExpect(jsonPath("$.dataGaps[*].message", hasItem("No body weight metrics are available.")))
-                .andExpect(jsonPath("$.dataGaps[*].code", hasItem("ADHERENCE_UNAVAILABLE")));
+                .andExpect(jsonPath("$.dataGaps[*].code", hasItem("NO_RECENT_WORKOUTS")));
 
         assertThat(aiProvider.analysisCallCount).isZero();
     }

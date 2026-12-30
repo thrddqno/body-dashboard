@@ -185,7 +185,7 @@ public class RoutineService {
     }
 
     /** UPPER_A, "Upper A" and "upper-a" are the same routine. */
-    static String nameKey(String name) {
+    public static String nameKey(String name) {
         return name.toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
     }
 

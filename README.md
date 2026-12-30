@@ -198,7 +198,7 @@ Docker publishes the backend only on host loopback at `127.0.0.1:8080`. `SERVER_
 |---|---|---|
 | `get_workouts` | `from`, `to` as `YYYY-MM-DD` | Workouts in an inclusive range of at most 366 days |
 | `get_workout_by_date` | `date` as `YYYY-MM-DD` | All workouts for the date and a `found` flag |
-| `get_weekly_workout_summary` | Monday `weekStart` as `YYYY-MM-DD` | Deterministic completed/missed counts, adherence, volume, and personal records |
+| `get_weekly_workout_summary` | Monday `weekStart` as `YYYY-MM-DD` | Deterministic counts of scheduled workouts done, missed, made up and extra, adherence, volume, and personal records |
 | `get_training_plan` | `date` as `YYYY-MM-DD` | Persisted recurring plan for the date |
 | `get_latest_analysis` | None | Latest stored weekly AI analysis, without generating one |
 | `get_daily_logs` / `get_body_metrics` | `from`, `to` | Records in an inclusive range of at most 366 days |

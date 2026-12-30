@@ -361,7 +361,7 @@ Analytics logic should be testable without an AI provider.
 ### Phone app exception
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
-status, completed and missed counts, latest weight and distance to target, the last time an exercise was done,
+status, workouts done, missed and extra (`WorkoutWeek`), latest weight and distance to target, the last time an exercise was done,
 which routine applies to a date, a workout's volume, each exercise's heaviest set, sets and volume per training day,
 this week's averages (not the readiness verdict), and which health readings to keep.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.

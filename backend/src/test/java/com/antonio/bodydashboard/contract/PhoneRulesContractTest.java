@@ -163,6 +163,24 @@ class PhoneRulesContractTest {
         }
     }
 
+    @Test
+    void sharedWeekCountsHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        load(contract, new HashMap<>(), new HashMap<>());
+        for (JsonNode expected : contract.get("weekCounts")) {
+            workoutRepository.deleteAll();
+            expected.get("workouts")
+                    .forEach(workout -> workouts.create(mapper.convertValue(workout, WorkoutRequest.class)));
+            JsonNode actual = week(LocalDate.parse(text(expected.get("today"))));
+            for (String field :
+                    List.of("completedWorkouts", "missedWorkouts", "adherencePercentage", "extraWorkouts")) {
+                assertThat(actual.get(field))
+                        .as("%s: %s", expected.get("name"), field)
+                        .isEqualTo(expected.get(field));
+            }
+        }
+    }
+
     private void load(JsonNode contract, Map<String, Long> ids, Map<Long, String> keys) {
         assertThat(goals.activeTargetKg()).isEqualByComparingTo(number(contract.get("activeTargetKg")));
         workoutRepository.deleteAll();
@@ -203,9 +221,14 @@ class PhoneRulesContractTest {
         }
     }
 
+    private WorkoutAnalyticsService workoutAnalytics(Clock clock) {
+        return new WorkoutAnalyticsService(clock, workoutRepository, plans);
+    }
+
     private JsonNode week(LocalDate today) {
         Clock clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        var actual = new WeeklyAnalyticsService(bodyAnalytics, recoveryAnalytics, workoutAnalytics, readiness, clock)
+        var actual = new WeeklyAnalyticsService(
+                        bodyAnalytics, recoveryAnalytics, workoutAnalytics(clock), readiness, clock)
                 .getCurrentWeekSummary();
         ObjectNode result = mapper.createObjectNode();
         result.put("today", today.toString());
@@ -220,6 +243,7 @@ class PhoneRulesContractTest {
         result.put("completedWorkouts", (int) actual.training().completedWorkouts());
         result.put("missedWorkouts", (int) actual.training().missedWorkouts());
         result.set("adherencePercentage", plain(actual.training().adherencePercentage()));
+        result.put("extraWorkouts", (int) actual.training().extraWorkouts());
         return result;
     }
 
@@ -227,7 +251,13 @@ class PhoneRulesContractTest {
     private JsonNode dashboard(LocalDate today, Map<Long, String> keys) {
         Clock clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         DashboardResponse actual = new DashboardService(
-                        clock, goals, metricRepository, dailyLogRepository, workoutRepository, workoutAnalytics, plans)
+                        clock,
+                        goals,
+                        metricRepository,
+                        dailyLogRepository,
+                        workoutRepository,
+                        workoutAnalytics(clock),
+                        plans)
                 .getDashboard();
         ObjectNode result = mapper.createObjectNode();
         result.put("today", today.toString());

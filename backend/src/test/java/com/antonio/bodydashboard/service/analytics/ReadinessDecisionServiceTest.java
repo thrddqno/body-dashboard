@@ -161,7 +161,7 @@ class ReadinessDecisionServiceTest {
                 new RecoveryAnalyticsSummary(
                         monday, sunday, Optional.of(new BigDecimal("330")), Optional.empty(), 0, 1, 0),
                 new WorkoutAnalyticsSummary(
-                        monday, sunday, 3, 0, Optional.of(new BigDecimal("90.0")), List.of(), List.of()));
+                        monday, sunday, 3, 0, 0, 0, Optional.of(new BigDecimal("90.0")), List.of(), List.of()));
 
         ReadinessDecision expected = service.decide(new ReadinessDecision.Inputs(
                 Optional.of(new BigDecimal("-0.30")),

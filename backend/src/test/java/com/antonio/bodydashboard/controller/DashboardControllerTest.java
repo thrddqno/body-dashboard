@@ -36,7 +36,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 class DashboardControllerTest {
 
+    /** A Sunday. The schedule the database starts with has Monday, Tuesday, Saturday and Sunday. */
     private static final LocalDate FIXED_TODAY = LocalDate.of(2026, 8, 30);
+
     private static final ZoneId TEST_ZONE = ZoneId.systemDefault();
 
     @Autowired
@@ -89,7 +91,7 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.training.latestWorkout.workoutType").value("Strength"))
                 .andExpect(jsonPath("$.training.latestWorkout.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.training.completedThisWeek").value(1))
-                .andExpect(jsonPath("$.training.missedThisWeek").value(0));
+                .andExpect(jsonPath("$.training.missedThisWeek").value(3));
     }
 
     @Test
@@ -119,7 +121,7 @@ class DashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.training.latestWorkout").doesNotExist())
                 .andExpect(jsonPath("$.training.completedThisWeek").value(0))
-                .andExpect(jsonPath("$.training.missedThisWeek").value(0));
+                .andExpect(jsonPath("$.training.missedThisWeek").value(3));
     }
 
     @Test
@@ -137,7 +139,7 @@ class DashboardControllerTest {
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.training.completedThisWeek").value(2))
-                .andExpect(jsonPath("$.training.missedThisWeek").value(1));
+                .andExpect(jsonPath("$.training.missedThisWeek").value(2));
     }
 
     @Test
@@ -148,7 +150,7 @@ class DashboardControllerTest {
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.training.completedThisWeek").value(0))
-                .andExpect(jsonPath("$.training.missedThisWeek").value(0));
+                .andExpect(jsonPath("$.training.missedThisWeek").value(2));
     }
 
     @Test

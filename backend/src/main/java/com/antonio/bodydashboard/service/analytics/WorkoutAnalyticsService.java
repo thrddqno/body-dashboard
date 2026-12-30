@@ -8,6 +8,7 @@ import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.TrainingPlanService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -27,10 +28,13 @@ public class WorkoutAnalyticsService {
 
     private final Clock clock;
     private final WorkoutRepository workoutRepository;
+    private final TrainingPlanService trainingPlanService;
 
-    public WorkoutAnalyticsService(Clock clock, WorkoutRepository workoutRepository) {
+    public WorkoutAnalyticsService(
+            Clock clock, WorkoutRepository workoutRepository, TrainingPlanService trainingPlanService) {
         this.clock = clock;
         this.workoutRepository = workoutRepository;
+        this.trainingPlanService = trainingPlanService;
     }
 
     @Transactional(readOnly = true)
@@ -38,27 +42,39 @@ public class WorkoutAnalyticsService {
         List<Workout> workouts = workoutRepository.findAllByOrderByDateDescCreatedAtDesc();
         List<Workout> workoutsThisWeek = workouts.stream()
                 .filter(workout -> isInPeriod(workout, weekStart, weekEnd))
-                .toList();
-        return summarize(weekStart, weekEnd, workoutsThisWeek, workouts);
+                .toList()
+                .reversed();
+        return summarize(
+                weekStart,
+                weekEnd,
+                trainingPlanService.scheduledWorkoutTypes(weekStart, weekEnd),
+                workoutsThisWeek,
+                workouts);
     }
 
     public WorkoutAnalyticsSummary summarize(
-            LocalDate weekStart, LocalDate weekEnd, List<Workout> workoutsThisWeek, List<Workout> allWorkouts) {
+            LocalDate weekStart,
+            LocalDate weekEnd,
+            Map<LocalDate, String> schedule,
+            List<Workout> workoutsThisWeek,
+            List<Workout> allWorkouts) {
+        WorkoutWeek.Counts counts =
+                WorkoutWeek.count(weekStart, weekEnd, LocalDate.now(clock), schedule, nullSafe(workoutsThisWeek));
         List<Workout> weeklyWorkouts = nullSafe(workoutsThisWeek).stream()
                 .filter(workout -> isInPeriod(workout, weekStart, weekEnd))
                 .filter(this::isTrainingWorkout)
                 .toList();
         List<Workout> trainingHistory =
                 nullSafe(allWorkouts).stream().filter(this::isTrainingWorkout).toList();
-        long completedWorkouts = countByStatus(weeklyWorkouts, WorkoutStatus.COMPLETED);
-        long missedWorkouts = countByStatus(weeklyWorkouts, WorkoutStatus.MISSED);
 
         return new WorkoutAnalyticsSummary(
                 weekStart,
                 weekEnd,
-                completedWorkouts,
-                missedWorkouts,
-                adherencePercentage(completedWorkouts, missedWorkouts),
+                counts.done(),
+                counts.missed(),
+                counts.madeUp(),
+                counts.extra(),
+                counts.percentDone(),
                 weeklyWorkoutVolumes(weeklyWorkouts),
                 personalRecords(trainingHistory));
     }
@@ -96,16 +112,6 @@ public class WorkoutAnalyticsService {
                                         .map(this::workoutVolume)
                                         .reduce(BigDecimal.ZERO, BigDecimal::add)))
                         .toList());
-    }
-
-    private Optional<BigDecimal> adherencePercentage(long completedWorkouts, long missedWorkouts) {
-        long adherenceEligibleWorkouts = completedWorkouts + missedWorkouts;
-        if (adherenceEligibleWorkouts == 0) {
-            return Optional.empty();
-        }
-
-        return Optional.of(BigDecimal.valueOf(completedWorkouts * 100L)
-                .divide(BigDecimal.valueOf(adherenceEligibleWorkouts), 2, RoundingMode.HALF_UP));
     }
 
     private List<WorkoutAnalyticsSummary.WorkoutVolume> weeklyWorkoutVolumes(List<Workout> weeklyWorkouts) {
@@ -192,14 +198,7 @@ public class WorkoutAnalyticsService {
     }
 
     private boolean isTrainingWorkout(Workout workout) {
-        return workout.getWorkoutType() == null
-                || !workout.getWorkoutType().trim().equalsIgnoreCase("REST");
-    }
-
-    private long countByStatus(List<Workout> workouts, WorkoutStatus status) {
-        return workouts.stream()
-                .filter(workout -> workout.getStatus() == status)
-                .count();
+        return !WorkoutWeek.isRest(workout.getWorkoutType());
     }
 
     private record SetWithContext(Workout workout, WorkoutExercise exercise, ExerciseSet set) {}
