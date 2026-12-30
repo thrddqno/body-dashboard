@@ -24,11 +24,14 @@ import {
   byDate,
   currentChange,
   dashboard,
+  fillHealth,
   lastExercise,
   planFor,
   setDay,
   trainingDays,
   weekdays,
+  weekly,
+  type HealthDay,
   type Records,
   type ScheduleChange,
 } from './rules'
@@ -244,13 +247,15 @@ export class Store {
     return rows.map((row) => ({ seq: row.seq, op: JSON.parse(row.op) as Op, sent: !!row.sent }))
   }
 
-  /** What the screens show: the server's records with waiting changes on top. */
+  /** What the screens show: the server's records, then this phone's health readings, then waiting changes on top. */
   state(): Promise<State> {
     return this.exclusive(() => this.current())
   }
 
   private async current(): Promise<State> {
     const state = await this.synced()
+    const { health } = await this.meta()
+    if (health) state.dailyLogs = fillHealth(state.dailyLogs, JSON.parse(health) as HealthDay[])
     for (const { op } of await this.outbox()) overlay(state, op)
     return state
   }
@@ -262,6 +267,11 @@ export class Store {
 
   setMeta(values: Record<string, string>) {
     return this.exclusive(() => this.db.write(this.metaStatements(values)))
+  }
+
+  /** Kept apart from the records and changes: the native code sends readings, and nobody typed them. */
+  setHealth(days: HealthDay[]) {
+    return this.setMeta({ health: JSON.stringify(days) })
   }
 
   private metaStatements(values: Record<string, string>): Statement[] {
@@ -424,8 +434,10 @@ export class Store {
   private async change(type: OpType, target: string, changes: Fields): Promise<Statement[]> {
     const pending = (await this.outbox()).filter((row) => row.op.type === type && targetOf(row.op) === target).at(-1)
     const base = pending?.op.body ?? fieldsOf(await this.synced(), type, target)
-    const body = { ...base, ...changes }
-    if (base && !Object.keys(changed(base, body)).length) return []
+    // A day that only has health readings is still new to the server, so what was not typed is sent as blank.
+    const blank = type === 'SAVE_DAILY_LOG' ? logFields({} as DailyLogInput) : {}
+    const body = { ...(base ?? blank), ...changes }
+    if (!Object.keys(changes).length || (base && !Object.keys(changed(base, body)).length)) return []
     const occurredAt = new Date().toISOString()
     if (pending && !pending.sent)
       return [
@@ -556,7 +568,8 @@ export class Store {
     if (root === 'analytics' && id === 'training-days') return trainingDays(state.workouts, from!, to!)
     if (root === 'analytics') {
       if (!state.weekly) throw notFound('Weekly summary')
-      return { ...state.weekly, syncedAt: (await this.meta()).lastSync }
+      // Only the verdict is the server's.
+      return { ...state.weekly, ...weekly(state, localDate()), syncedAt: (await this.meta()).lastSync }
     }
     if (root === 'ai-analysis') {
       if (!state.analysis) throw notFound('Analysis')

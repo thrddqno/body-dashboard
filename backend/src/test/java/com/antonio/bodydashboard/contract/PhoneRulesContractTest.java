@@ -15,8 +15,12 @@ import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.DashboardService;
 import com.antonio.bodydashboard.service.TrainingPlanService;
+import com.antonio.bodydashboard.service.WeeklyAnalyticsService;
 import com.antonio.bodydashboard.service.WorkoutService;
+import com.antonio.bodydashboard.service.analytics.BodyAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.FitnessGoals;
+import com.antonio.bodydashboard.service.analytics.ReadinessDecisionService;
+import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -69,6 +73,15 @@ class PhoneRulesContractTest {
     WorkoutAnalyticsService workoutAnalytics;
 
     @Autowired
+    BodyAnalyticsService bodyAnalytics;
+
+    @Autowired
+    RecoveryAnalyticsService recoveryAnalytics;
+
+    @Autowired
+    ReadinessDecisionService readiness;
+
+    @Autowired
     WorkoutRepository workoutRepository;
 
     @Autowired
@@ -87,6 +100,9 @@ class PhoneRulesContractTest {
         for (JsonNode expected : contract.get("dashboards")) {
             LocalDate today = LocalDate.parse(expected.get("today").asString());
             assertThat(dashboard(today, keys)).as("dashboard on %s", today).isEqualTo(expected);
+        }
+        for (JsonNode expected : contract.get("weeks")) {
+            assertThat(week(LocalDate.parse(text(expected.get("today"))))).isEqualTo(expected);
         }
         for (JsonNode expected : contract.get("lastExercises")) {
             Long exclude = ids.get(expected.get("exclude").asString(""));
@@ -185,6 +201,26 @@ class PhoneRulesContractTest {
         for (JsonNode metric : contract.get("bodyMetrics")) {
             metrics.create(mapper.convertValue(metric, BodyMetricRequest.class));
         }
+    }
+
+    private JsonNode week(LocalDate today) {
+        Clock clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        var actual = new WeeklyAnalyticsService(bodyAnalytics, recoveryAnalytics, workoutAnalytics, readiness, clock)
+                .getCurrentWeekSummary();
+        ObjectNode result = mapper.createObjectNode();
+        result.put("today", today.toString());
+        result.put("start", actual.period().start().toString());
+        result.put("end", actual.period().end().toString());
+        result.set("latestWeightKg", plain(actual.body().latestWeightKg()));
+        result.set("weightChangeKg", plain(actual.body().weightChangeKg()));
+        result.set("averageSleepHours", plain(actual.recovery().averageSleepHours()));
+        result.put("averageSteps", actual.recovery().averageSteps());
+        result.put("sleepDaysLogged", (int) actual.recovery().sleepDaysLogged());
+        result.put("stepsDaysLogged", (int) actual.recovery().stepsDaysLogged());
+        result.put("completedWorkouts", (int) actual.training().completedWorkouts());
+        result.put("missedWorkouts", (int) actual.training().missedWorkouts());
+        result.set("adherencePercentage", plain(actual.training().adherencePercentage()));
+        return result;
     }
 
     /** The dashboard in the shape of the contract, with records named by their keys. */

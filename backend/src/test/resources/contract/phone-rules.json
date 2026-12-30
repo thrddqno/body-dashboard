@@ -1,5 +1,5 @@
 {
-  "description": "Fake data. Run by PhoneRulesContractTest (Java) and rules.test.ts (phone), so both versions of these rules must agree.",
+  "description": "Fake data. Run by PhoneRulesContractTest and SyncScenarios (Java) and rules.test.ts (phone), so both versions of these rules must agree.",
   "activeTargetKg": 82,
   "routines": [
     {
@@ -358,6 +358,18 @@
       "sleepMinutes": null,
       "steps": null,
       "estimatedCalories": 2100
+    },
+    {
+      "date": "2026-01-08",
+      "sleepMinutes": 445,
+      "steps": 8001,
+      "estimatedCalories": null
+    },
+    {
+      "date": "2026-01-19",
+      "sleepMinutes": 393,
+      "steps": null,
+      "estimatedCalories": null
     }
   ],
   "bodyMetrics": [
@@ -418,8 +430,8 @@
           "plannedWorkoutType": "REST",
           "workoutType": "UPPER_B",
           "session": "thursdayFirst",
-          "sleepMinutes": null,
-          "steps": null,
+          "sleepMinutes": 445,
+          "steps": 8001,
           "estimatedCalories": null,
           "weightKg": null
         },
@@ -505,8 +517,8 @@
           "plannedWorkoutType": "REST",
           "workoutType": "UPPER_B",
           "session": "thursdayFirst",
-          "sleepMinutes": null,
-          "steps": null,
+          "sleepMinutes": 445,
+          "steps": 8001,
           "estimatedCalories": null,
           "weightKg": null
         },
@@ -592,8 +604,8 @@
           "plannedWorkoutType": "REST",
           "workoutType": "UPPER_B",
           "session": "thursdayFirst",
-          "sleepMinutes": null,
-          "steps": null,
+          "sleepMinutes": 445,
+          "steps": 8001,
           "estimatedCalories": null,
           "weightKg": null
         },
@@ -646,7 +658,7 @@
           "plannedWorkoutType": "UPPER_A",
           "workoutType": "UPPER_A",
           "session": null,
-          "sleepMinutes": null,
+          "sleepMinutes": 393,
           "steps": null,
           "estimatedCalories": null,
           "weightKg": null
@@ -726,56 +738,42 @@
       "before": "2026-01-05",
       "exclude": null,
       "workout": "oldBench",
-      "weights": [
-        50
-      ]
+      "weights": [50]
     },
     {
       "name": "BENCH PRESS ",
       "before": "2026-01-06",
       "exclude": null,
       "workout": "monday",
-      "weights": [
-        52.5,
-        52.5
-      ]
+      "weights": [52.5, 52.5]
     },
     {
       "name": "bench press",
       "before": "2026-01-08",
       "exclude": null,
       "workout": "monday",
-      "weights": [
-        52.5,
-        52.5
-      ]
+      "weights": [52.5, 52.5]
     },
     {
       "name": "bench press",
       "before": "2026-01-09",
       "exclude": null,
       "workout": "thursdaySecond",
-      "weights": [
-        57.5
-      ]
+      "weights": [57.5]
     },
     {
       "name": "bench press",
       "before": "2026-01-09",
       "exclude": "thursdaySecond",
       "workout": "thursdayFirst",
-      "weights": [
-        55
-      ]
+      "weights": [55]
     },
     {
       "name": "squat",
       "before": "2026-01-10",
       "exclude": null,
       "workout": "sundayBefore",
-      "weights": [
-        80
-      ]
+      "weights": [80]
     },
     {
       "name": "curl",
@@ -949,6 +947,130 @@
       "from": "2023-01-01",
       "to": "2023-12-31",
       "days": []
+    }
+  ],
+  "weeks": [
+    {
+      "today": "2026-01-10",
+      "start": "2026-01-05",
+      "end": "2026-01-11",
+      "latestWeightKg": 83.25,
+      "weightChangeKg": -1.25,
+      "averageSleepHours": 7.3,
+      "averageSteps": 8001,
+      "sleepDaysLogged": 2,
+      "stepsDaysLogged": 2,
+      "completedWorkouts": 3,
+      "missedWorkouts": 1,
+      "adherencePercentage": 75
+    },
+    {
+      "today": "2026-01-13",
+      "start": "2026-01-12",
+      "end": "2026-01-18",
+      "latestWeightKg": null,
+      "weightChangeKg": null,
+      "averageSleepHours": null,
+      "averageSteps": null,
+      "sleepDaysLogged": 0,
+      "stepsDaysLogged": 0,
+      "completedWorkouts": 1,
+      "missedWorkouts": 0,
+      "adherencePercentage": 100
+    },
+    {
+      "today": "2026-01-19",
+      "start": "2026-01-19",
+      "end": "2026-01-25",
+      "latestWeightKg": null,
+      "weightChangeKg": null,
+      "averageSleepHours": 6.6,
+      "averageSteps": null,
+      "sleepDaysLogged": 1,
+      "stepsDaysLogged": 0,
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "adherencePercentage": null
+    }
+  ],
+  "healthImports": [
+    {
+      "name": "fills a day without a log",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "steps": 5000,
+        "sleepMinutes": 430
+      },
+      "expected": {
+        "steps": 5000,
+        "sleepMinutes": 430,
+        "importedFields": ["sleepMinutes", "steps"]
+      }
+    },
+    {
+      "name": "refreshes what it filled before",
+      "imported": {
+        "steps": 5000,
+        "sleepMinutes": 430
+      },
+      "typed": null,
+      "reading": {
+        "steps": 7000,
+        "sleepMinutes": 430
+      },
+      "expected": {
+        "steps": 7000,
+        "sleepMinutes": 430,
+        "importedFields": ["sleepMinutes", "steps"]
+      }
+    },
+    {
+      "name": "keeps a typed number and refreshes the other",
+      "imported": {
+        "steps": 5000,
+        "sleepMinutes": 430
+      },
+      "typed": {
+        "steps": 6000,
+        "sleepMinutes": 430
+      },
+      "reading": {
+        "steps": 7000,
+        "sleepMinutes": 440
+      },
+      "expected": {
+        "steps": 6000,
+        "sleepMinutes": 440,
+        "importedFields": ["sleepMinutes"]
+      }
+    },
+    {
+      "name": "fills only the blank field",
+      "imported": null,
+      "typed": {
+        "steps": null,
+        "sleepMinutes": 400
+      },
+      "reading": {
+        "steps": 8000,
+        "sleepMinutes": 450
+      },
+      "expected": {
+        "steps": 8000,
+        "sleepMinutes": 400,
+        "importedFields": ["steps"]
+      }
+    },
+    {
+      "name": "ignores impossible readings",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "steps": 0,
+        "sleepMinutes": 1441
+      },
+      "expected": null
     }
   ]
 }

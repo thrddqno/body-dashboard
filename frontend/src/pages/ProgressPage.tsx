@@ -6,7 +6,7 @@ import { queries } from '../api/queries'
 import { ErrorState, Loading } from '../components/shared'
 import { WeeklyTrends } from '../features/dashboard/WeeklyTrends'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
-import { formatChange, formatValue, recordDate, shortDate, shortTimestamp, syncTime } from '../utils/format'
+import { formatChange, formatValue, recordDate, shortDate, shortTimestamp } from '../utils/format'
 
 /** Newest first. Positioned by date, so a gap between weigh-ins looks like one. */
 function WeightLine({ metrics }: { metrics: Measurement[] }) {
@@ -59,7 +59,6 @@ function Averages({ weekly }: { weekly: WeeklyAnalytics }) {
       </dl>
       <p className="muted small tiles-note">
         {shortDate(weekly.period.start)} to {shortDate(weekly.period.end)}
-        {weekly.syncedAt && `, as of last sync, ${syncTime(weekly.syncedAt)}`}
       </p>
     </section>
   )

@@ -234,6 +234,40 @@ describe('records on the phone', () => {
   })
 })
 
+describe('health readings', () => {
+  const log = () => get<DailyLog>(`/daily-logs/${day}`)
+  beforeEach(() => store.setHealth([{ date: day, steps: 5000, sleepMinutes: 430 }]))
+
+  it('show before the server has them, without becoming a change', async () => {
+    expect(await log()).toMatchObject({ steps: 5000, sleepMinutes: 430, importedFields: ['sleepMinutes', 'steps'] })
+    expect(await ops()).toEqual([])
+  })
+  it('survive a server reply that does not have them yet', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ estimatedCalories: 2100 })] }))
+    expect(await log()).toMatchObject({ steps: 5000, estimatedCalories: 2100 })
+  })
+  it('never replace what was typed, here or on the server', async () => {
+    await store.acknowledge(reply({ dailyLogs: [serverLog({ steps: 9000 })] }))
+    expect((await log()).steps).toBe(9000)
+    await saveLog({ steps: 9000, sleepMinutes: 400 }, await log())
+    expect(await log()).toMatchObject({ steps: 9000, sleepMinutes: 400, importedFields: [] })
+  })
+  it('are left out of a change to another field', async () => {
+    await saveLog({ ...(await log()), energy: 'HIGH' }, await log())
+    expect(await ops()).toMatchObject([{ base: null, body: { energy: 'HIGH', steps: null, sleepMinutes: null } }])
+    expect(await log()).toMatchObject({ energy: 'HIGH', steps: 5000 })
+  })
+  it('queue nothing when their form is saved as it was', async () => {
+    await saveLog(await log(), await log())
+    expect(await ops()).toEqual([])
+  })
+  it('count toward this week’s averages at once', async () => {
+    await store.acknowledge(reply())
+    await store.setHealth([{ date: localDate(), steps: 5000 }])
+    expect(await get('/analytics/weekly')).toMatchObject({ recovery: { averageSteps: 5000, averageSleepHours: null } })
+  })
+})
+
 describe('sync', () => {
   it('keeps the phone ID of a workout after the server gives it a number', async () => {
     const created = (await store.handle('/workouts', 'POST', session)) as Workout

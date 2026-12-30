@@ -85,8 +85,9 @@ Do not independently redesign existing components.
 Build the APK with `./gradlew assembleDebug` in `frontend/android/`.
 
 While the app is closed, `SyncWorker` syncs and `Reminders` notifies. They share `Background.java` with the app and
-must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync; which of them to
-keep is decided only by `SyncService`. A change that may have been sent must not be edited in place; see `takeBack`.
+must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync, and the app
+also keeps them (`Store.setHealth`) to show them before the server has them. `SyncService` and `fillHealth` share the rule
+for which to keep: only what nobody typed. Readings never become changes in the outbox. A change that may have been sent must not be edited in place; see `takeBack`.
 
 Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
 location or other metadata is kept.
@@ -358,7 +359,8 @@ Analytics logic should be testable without an AI provider.
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
 status, completed and missed counts, latest weight and distance to target, the last time an exercise was done,
-which routine applies to a date, a workout's volume, each exercise's heaviest set, and sets and volume per training day.
+which routine applies to a date, a workout's volume, each exercise's heaviest set, sets and volume per training day,
+this week's averages (not the readiness verdict), and which health readings to keep.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 

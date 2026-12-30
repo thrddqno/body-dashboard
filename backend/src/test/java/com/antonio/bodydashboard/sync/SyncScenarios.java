@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
@@ -386,6 +387,40 @@ abstract class SyncScenarios {
                 Instant.now());
         assertThat(status(sync(form))).isEqualTo("APPLIED");
         assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(7000);
+    }
+
+    /** The phone shows readings by the same rule before they are synced. Its rules.test.ts runs these cases too. */
+    @Test
+    void healthCasesSharedWithThePhoneHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        for (JsonNode expected : contract.get("healthImports")) {
+            dailyLogRepository.deleteAll();
+            JsonNode imported = expected.get("imported");
+            if (!imported.isNull()) {
+                importHealth(number(imported, "steps"), number(imported, "sleepMinutes"));
+            }
+            JsonNode typed = expected.get("typed");
+            if (!typed.isNull()) {
+                dailyLogs.upsert(DAY, logRequest(number(typed, "sleepMinutes"), number(typed, "steps"), null));
+            }
+            JsonNode reading = expected.get("reading");
+            JsonNode log = importHealth(number(reading, "steps"), number(reading, "sleepMinutes"));
+
+            JsonNode result = expected.get("expected");
+            String name = expected.get("name").asString();
+            assertThat(log.isMissingNode()).as(name).isEqualTo(result.isNull());
+            if (!result.isNull()) {
+                assertThat(number(log, "steps")).as(name).isEqualTo(number(result, "steps"));
+                assertThat(number(log, "sleepMinutes")).as(name).isEqualTo(number(result, "sleepMinutes"));
+                assertThat(log.get("importedFields"))
+                        .as(name)
+                        .containsExactlyInAnyOrderElementsOf(result.get("importedFields"));
+            }
+        }
+    }
+
+    private static Integer number(JsonNode node, String field) {
+        return node.path(field).isNumber() ? node.path(field).asInt() : null;
     }
 
     /** Returns the day's log as the phone receives it. */

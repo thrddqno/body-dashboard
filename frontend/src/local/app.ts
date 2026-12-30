@@ -83,6 +83,16 @@ async function handOver(store: Store) {
   }
 }
 
+/** So today's steps and sleep show without the server. Without an answer, the last ones stay. */
+async function readHealth(store: Store) {
+  try {
+    const { connected, days: read } = await Phone.getHealth()
+    await store.setHealth((connected && read) || [])
+  } catch (error) {
+    console.warn('Health Connect could not be read', error)
+  }
+}
+
 /** Takes in what the worker fetched while the app was closed. This works offline too. */
 async function applyBackgroundReply(store: Store) {
   const { number, body } = await Phone.savedReply()
@@ -113,6 +123,7 @@ export function syncNow(): Promise<void> {
     try {
       const missed = await applyBackgroundReply(store)
       if (missed) warnRefused()
+      await readHealth(store)
       // Show those records now: the sync below can take a while to fail when away from home.
       await client?.invalidateQueries()
       do {
