@@ -30,6 +30,7 @@ import {
   toWorkout,
 } from './draft'
 import { draftQuery, saveDraft } from './draftStorage'
+import { DiscardWorkout } from './DiscardWorkout'
 import { Elapsed } from './Elapsed'
 
 const setText = (set: LoggedSet) => `${formatValue(set.weightKg)} × ${set.reps}`
@@ -453,6 +454,11 @@ function Overview({
             )}
           </Field>
           {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+          {(!count || !draft.type) && (
+            <p className="muted small finish-hint">
+              {count ? 'Choose a workout type to finish.' : 'Log at least one set to finish this workout.'}
+            </p>
+          )}
           <Button
             variant="primary"
             className="log-set"
@@ -461,33 +467,15 @@ function Overview({
           >
             {save.isPending ? 'Saving…' : 'Finish workout'}
           </Button>
-          {(!count || !draft.type) && (
-            <p className="muted small">
-              {count ? 'Choose a workout type to finish.' : 'Log at least one set to finish this workout.'}
-            </p>
-          )}
-          {discarding ? (
-            <div className="discard" role="group" aria-label="Discard workout">
-              <p>
-                {count
-                  ? `Discard ${count} logged ${count === 1 ? 'set' : 'sets'}? This can’t be undone.`
-                  : 'Discard this workout?'}
-              </p>
-              <Button onClick={() => setDiscarding(false)}>Keep</Button>
-              <Button
-                className="button-danger"
-                onClick={() => void end().then((cleared) => cleared && navigate('/', { replace: true }))}
-              >
-                Discard
-              </Button>
-            </div>
-          ) : (
-            <div className="overview-links">
-              <Button variant="ghost" disabled={save.isPending} onClick={() => setDiscarding(true)}>
-                Discard workout
-              </Button>
-            </div>
-          )}
+          <Button className="log-set" disabled={save.isPending} onClick={() => setDiscarding(true)}>
+            Discard workout
+          </Button>
+          <DiscardWorkout
+            draft={draft}
+            open={discarding}
+            close={() => setDiscarding(false)}
+            onDiscarded={() => void navigate('/', { replace: true })}
+          />
         </>
       )}
     </div>

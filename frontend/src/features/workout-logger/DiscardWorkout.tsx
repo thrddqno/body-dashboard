@@ -6,7 +6,17 @@ import { loggedSets, type WorkoutDraft } from './draft'
 import { draftQuery, saveDraft } from './draftStorage'
 
 /** Asks, then throws away the workout in progress. */
-export function DiscardWorkout({ draft, open, close }: { draft: WorkoutDraft; open: boolean; close: () => void }) {
+export function DiscardWorkout({
+  draft,
+  open,
+  close,
+  onDiscarded,
+}: {
+  draft: WorkoutDraft
+  open: boolean
+  close: () => void
+  onDiscarded?: () => void
+}) {
   const cache = useQueryClient()
   const sets = loggedSets(draft)
   async function discard() {
@@ -19,6 +29,7 @@ export function DiscardWorkout({ draft, open, close }: { draft: WorkoutDraft; op
     }
     cache.setQueryData(draftQuery.queryKey, null)
     if (isApp) void import('../../local/live').then(({ hideLive }) => hideLive())
+    onDiscarded?.()
   }
   return (
     <Confirm

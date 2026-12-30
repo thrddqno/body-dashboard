@@ -2690,20 +2690,8 @@ textarea.control {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .discard {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    padding: 16px;
-    border-radius: var(--radius);
-    background: var(--amber-soft);
-  }
-  .discard p {
-    grid-column: 1 / -1;
-  }
-  .discard .button-danger {
-    background: var(--amber);
-    color: var(--surface);
+  .finish-hint {
+    text-align: center;
   }
 }
 
