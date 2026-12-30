@@ -44,7 +44,7 @@ class RecordMcpToolsTest {
     private final LocalDate date = LocalDate.of(2020, 1, 2);
 
     private WorkoutRequest workout(WorkoutStatus status, List<WorkoutExerciseRequest> exercises) {
-        return new WorkoutRequest(date, "Upper", status, "Test", exercises);
+        return new WorkoutRequest(date, "Upper", status, "Test", exercises, null);
     }
 
     @Test
@@ -65,7 +65,8 @@ class RecordMcpToolsTest {
 
     @Test
     void supportsRestDayAndRejectsMissingId() {
-        var rest = tools.createWorkout(new WorkoutRequest(date, "Rest", WorkoutStatus.COMPLETED, null, List.of()));
+        var rest =
+                tools.createWorkout(new WorkoutRequest(date, "Rest", WorkoutStatus.COMPLETED, null, List.of(), null));
         assertThat(rest.exercises()).isEmpty();
         assertThatThrownBy(() ->
                         tools.updateWorkoutStatus(Long.MAX_VALUE, new WorkoutStatusUpdateRequest(WorkoutStatus.MISSED)))

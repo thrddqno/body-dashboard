@@ -76,6 +76,6 @@ class WorkoutMcpToolsTest {
     }
 
     private WorkoutResponse workout(LocalDate date, Long id) {
-        return new WorkoutResponse(id, date, "PUSH", WorkoutStatus.COMPLETED, null, List.of(), null, null);
+        return new WorkoutResponse(id, date, "PUSH", WorkoutStatus.COMPLETED, null, List.of(), null, null, null);
     }
 }

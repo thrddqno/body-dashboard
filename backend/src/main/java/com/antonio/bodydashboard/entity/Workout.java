@@ -41,6 +41,9 @@ public class Workout {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "duration_minutes")
+    private Integer durationMinutes;
+
     @OneToMany(mappedBy = "workout", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orderIndex ASC")
     private List<WorkoutExercise> exercises = new ArrayList<>();
@@ -116,6 +119,14 @@ public class Workout {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public Integer getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public void setDurationMinutes(Integer durationMinutes) {
+        this.durationMinutes = durationMinutes;
     }
 
     public List<WorkoutExercise> getExercises() {

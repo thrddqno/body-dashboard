@@ -121,6 +121,19 @@ class WorkoutControllerTest {
     }
 
     @Test
+    void rejectsADurationOutsideOneDay() throws Exception {
+        for (int minutes : List.of(0, 1441)) {
+            var request =
+                    new WorkoutRequest(LocalDate.of(2026, 8, 26), "PULL", WorkoutStatus.COMPLETED, null, null, minutes);
+            mockMvc.perform(post("/api/workouts")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(workoutRepository.count()).isZero();
+    }
+
+    @Test
     void rejectsInvalidReps() throws Exception {
         WorkoutRequest request = workoutRequest(
                 LocalDate.of(2026, 8, 26),
@@ -400,7 +413,8 @@ class WorkoutControllerTest {
                 "UPPER",
                 WorkoutStatus.PLANNED,
                 "Bench press focus",
-                List.of(exerciseRequest("Bench Press", 1, List.of(setRequest(1, "60.00", 8, 1, false)))));
+                List.of(exerciseRequest("Bench Press", 1, List.of(setRequest(1, "60.00", 8, 1, false)))),
+                55);
         Long workoutId = createWorkout(request);
 
         mockMvc.perform(patch("/api/workouts/{id}/status", workoutId)
@@ -412,6 +426,7 @@ class WorkoutControllerTest {
                 .andExpect(jsonPath("$.workoutType").value("UPPER"))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.notes").value("Bench press focus"))
+                .andExpect(jsonPath("$.durationMinutes").value(55))
                 .andExpect(jsonPath("$.exercises", hasSize(1)))
                 .andExpect(jsonPath("$.exercises[0].exerciseName").value("Bench Press"))
                 .andExpect(jsonPath("$.exercises[0].orderIndex").value(1))
@@ -440,7 +455,8 @@ class WorkoutControllerTest {
                 "Updated notes",
                 List.of(
                         exerciseRequest("Incline Press", 1, List.of(setRequest(1, "50.00", 10, 2, true))),
-                        exerciseRequest("Dumbbell Fly", 2, List.of(setRequest(1, "15.00", 12, 3, false)))));
+                        exerciseRequest("Dumbbell Fly", 2, List.of(setRequest(1, "15.00", 12, 3, false)))),
+                null);
 
         mockMvc.perform(put("/api/workouts/{id}", workoutId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -556,7 +572,7 @@ class WorkoutControllerTest {
 
     private WorkoutRequest workoutRequest(
             LocalDate date, String workoutType, WorkoutStatus status, List<WorkoutExerciseRequest> exercises) {
-        return new WorkoutRequest(date, workoutType, status, null, exercises);
+        return new WorkoutRequest(date, workoutType, status, null, exercises, null);
     }
 
     private WorkoutExerciseRequest exerciseRequest(

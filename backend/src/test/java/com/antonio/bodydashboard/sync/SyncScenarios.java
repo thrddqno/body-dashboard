@@ -273,6 +273,22 @@ abstract class SyncScenarios {
     }
 
     @Test
+    void anAppWithoutDurationsDoesNotEraseThem() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var timed = new HashMap<>(workoutBody("COMPLETED", "20", 8));
+        timed.put("durationMinutes", 55);
+        var first = sync(workout(null, clientId, timed, null, Instant.now().minusSeconds(60)));
+        assertThat(first.path("workouts").get(0).path("durationMinutes").asInt())
+                .isEqualTo(55);
+
+        var older = sync(workout(
+                null, clientId, workoutBody("COMPLETED", "25", 8), workoutBody("COMPLETED", "20", 8), Instant.now()));
+        assertThat(status(older)).isEqualTo("APPLIED");
+        assertThat(older.path("workouts").get(0).path("durationMinutes").asInt())
+                .isEqualTo(55);
+    }
+
+    @Test
     void separateWorkoutsOnOneDayStaySeparate() throws Exception {
         workouts.create(workoutRequest(WorkoutStatus.PLANNED, "20", 8));
         var op = workout(null, UUID.randomUUID(), workoutBody("COMPLETED", "25", 8), null, Instant.now());
@@ -558,7 +574,7 @@ abstract class SyncScenarios {
     private static WorkoutRequest workoutRequest(WorkoutStatus status, String weight, int reps) {
         var set = new ExerciseSetRequest(1, new BigDecimal(weight), reps, null, false);
         return new WorkoutRequest(
-                DAY, "UPPER_B", status, null, List.of(new WorkoutExerciseRequest("Press", 1, List.of(set))));
+                DAY, "UPPER_B", status, null, List.of(new WorkoutExerciseRequest("Press", 1, List.of(set))), null);
     }
 
     private static DailyLogRequest logRequest(Integer sleep, Integer steps, Integer calories) {

@@ -126,6 +126,7 @@ public class WorkoutService {
         workout.setDate(request.date());
         workout.setWorkoutType(request.workoutType());
         workout.setNotes(request.notes());
+        workout.setDurationMinutes(request.durationMinutes());
 
         for (WorkoutExerciseRequest exerciseRequest : nullSafe(request.exercises())) {
             WorkoutExercise exercise = toExercise(exerciseRequest);
@@ -167,7 +168,8 @@ public class WorkoutService {
                         .map(this::toExerciseResponse)
                         .toList(),
                 workout.getCreatedAt(),
-                workout.getUpdatedAt());
+                workout.getUpdatedAt(),
+                workout.getDurationMinutes());
     }
 
     /**

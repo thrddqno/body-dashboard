@@ -2,6 +2,8 @@ package com.antonio.bodydashboard.dto;
 
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -22,4 +24,9 @@ public record WorkoutRequest(
         String notes,
 
         @McpToolParam(required = false)
-        List<@NotNull(message = "exercise must not be null") @Valid WorkoutExerciseRequest> exercises) {}
+        List<@NotNull(message = "exercise must not be null") @Valid WorkoutExerciseRequest> exercises,
+
+        @Min(value = 1, message = "durationMinutes must be at least 1")
+        @Max(value = 1440, message = "durationMinutes must be at most 1440")
+        @McpToolParam(required = false)
+        Integer durationMinutes) {}

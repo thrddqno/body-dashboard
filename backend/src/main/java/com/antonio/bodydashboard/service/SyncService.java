@@ -212,7 +212,9 @@ public class SyncService {
                 merge.pick("workoutType", base.workoutType(), server.workoutType(), phone.workoutType()),
                 merge.pick("status", base.status(), server.status(), phone.status()),
                 merge.pick("notes", base.notes(), server.notes(), phone.notes()),
-                merge.pick("exercises", base.exercises(), server.exercises(), phone.exercises()));
+                merge.pick("exercises", base.exercises(), server.exercises(), phone.exercises()),
+                merge.pick(
+                        "durationMinutes", base.durationMinutes(), server.durationMinutes(), phone.durationMinutes()));
         if (isNew || !merged.equals(server)) {
             Instant editedAt = latest(op, workout.getEditedAt());
             workoutService.replaceDetails(workout, merged);
@@ -472,7 +474,8 @@ public class SyncService {
                                         .sorted(Comparator.comparing(ExerciseSetRequest::setNumber))
                                         .toList()))
                         .sorted(Comparator.comparing(WorkoutExerciseRequest::orderIndex))
-                        .toList());
+                        .toList(),
+                request.durationMinutes());
     }
 
     private static DailyLogRequest canonical(DailyLogRequest request) {
@@ -524,7 +527,8 @@ public class SyncService {
                 workout.getWorkoutType(),
                 workout.getStatus(),
                 workout.getNotes(),
-                workout.getExercises().stream().map(SyncService::toRequest).toList());
+                workout.getExercises().stream().map(SyncService::toRequest).toList(),
+                workout.getDurationMinutes());
     }
 
     private static WorkoutExerciseRequest toRequest(WorkoutExercise exercise) {

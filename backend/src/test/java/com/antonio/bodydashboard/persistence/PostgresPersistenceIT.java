@@ -108,7 +108,7 @@ class PostgresPersistenceIT {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied())
                 .extracting(info -> info.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
     }
 
     @Test
@@ -173,7 +173,8 @@ class PostgresPersistenceIT {
                 WorkoutStatus.COMPLETED,
                 null,
                 List.of(new WorkoutExerciseRequest(
-                        "Bench Press", 1, List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))));
+                        "Bench Press", 1, List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))),
+                55);
         Long workoutId = workoutService.create(workout).id();
         assertThat(jdbcTemplate.queryForObject(
                         "select count(*) from workout_exercises where workout_id = ?", Long.class, workoutId))
@@ -193,14 +194,16 @@ class PostgresPersistenceIT {
                         List.of(new WorkoutExerciseRequest(
                                 " Bench Press ",
                                 1,
-                                List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false))))))
+                                List.of(new ExerciseSetRequest(1, new BigDecimal("80.25"), 8, 2, false)))),
+                        null))
                 .id();
         workoutService.create(new WorkoutRequest(
                 LocalDate.of(2026, 2, 3),
                 "UPPER",
                 WorkoutStatus.COMPLETED,
                 null,
-                List.of(new WorkoutExerciseRequest("bench press", 1, List.of()))));
+                List.of(new WorkoutExerciseRequest("bench press", 1, List.of())),
+                null));
 
         assertThat(workoutService.findLastExercise("BENCH PRESS", LocalDate.of(2026, 2, 10), null))
                 .hasValueSatisfying(last -> {

@@ -13,4 +13,5 @@ public record WorkoutResponse(
         String notes,
         List<WorkoutExerciseResponse> exercises,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) {}
+        LocalDateTime updatedAt,
+        Integer durationMinutes) {}
