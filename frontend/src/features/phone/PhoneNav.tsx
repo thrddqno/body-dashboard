@@ -1,19 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChartLine, Dumbbell, Menu, Moon, Plus, Scale } from 'lucide-react'
+import { Dumbbell, Moon, Plus, Scale } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Drawer } from 'vaul'
 import { queries } from '../../api/queries'
+import { inSection, sections } from '../../app/navigation'
 import { formatValue, localDate, shortDate, workoutType } from '../../utils/format'
 import { draftQuery } from '../workout-logger/draftStorage'
 import { sessionUrl } from '../workouts/links'
 import { isRest } from '../workouts/rest'
-
-const tabs = [
-  { to: '/', label: 'Today', icon: CalendarDays, also: [] },
-  { to: '/workouts', label: 'Workouts', icon: Dumbbell, also: ['/routines'] },
-  { to: '/progress', label: 'Progress', icon: ChartLine, also: ['/measurements', '/analysis', '/training-year'] },
-  { to: '/more', label: 'More', icon: Menu, also: ['/settings', '/daily-log'] },
-]
 
 /** `workout` skips the choice, for the home screen widget. */
 function LogChooser({ open, workout, close }: { open: boolean; workout: boolean; close: () => void }) {
@@ -50,7 +44,7 @@ function LogChooser({ open, workout, close }: { open: boolean; workout: boolean;
               {workoutHint}
             </span>
           </Link>
-          <Link replace className="log-tile log-weight" to={weighed ? '/measurements' : '/measurements?new'}>
+          <Link replace className="log-tile log-weight" to={weighed ? '/progress' : '/progress?new'}>
             <Scale size={26} aria-hidden="true" />
             <strong>Weight</strong>
             <span>
@@ -78,10 +72,10 @@ export function PhoneNav() {
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
   const open = search.has('add')
-  const link = ({ to, label, icon: Icon, also }: (typeof tabs)[number]) => {
-    const active = to === '/' ? pathname === '/' : [to, ...also].some((path) => pathname.startsWith(path))
+  const link = (section: (typeof sections)[number]) => {
+    const { to, label, icon: Icon } = section
     return (
-      <Link key={to} to={to} aria-current={active ? 'page' : undefined}>
+      <Link key={to} to={to} aria-current={inSection(section, pathname) ? 'page' : undefined}>
         <span className="tab-icon">
           <Icon size={22} aria-hidden="true" />
         </span>
@@ -92,7 +86,7 @@ export function PhoneNav() {
   return (
     <>
       <nav className="mobile-nav" aria-label="Main navigation">
-        {tabs.slice(0, 2).map(link)}
+        {sections.slice(0, 2).map(link)}
         <button
           type="button"
           className="log-button"
@@ -102,7 +96,7 @@ export function PhoneNav() {
         >
           <Plus size={26} aria-hidden="true" />
         </button>
-        {tabs.slice(2).map(link)}
+        {sections.slice(2).map(link)}
       </nav>
       <LogChooser
         open={open}

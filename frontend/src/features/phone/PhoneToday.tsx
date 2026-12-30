@@ -64,7 +64,7 @@ function Session({
   else if (session && !resting && session.status !== 'PLANNED')
     action = (
       <Button asChild variant={status === 'DONE' ? 'secondary' : 'primary'} className="hero-action">
-        <Link to={`/workouts/${session.id}`}>View workout</Link>
+        <Link to={`/training/workouts/${session.id}`}>View workout</Link>
       </Button>
     )
   else if (date <= today)
@@ -163,7 +163,7 @@ function StillToLog({ data, draft }: { data: Dashboard; draft: WorkoutDraft | nu
         />
       )}
       <CheckRow
-        to={weighed ? '/progress' : '/measurements?new'}
+        to={weighed ? '/progress' : '/progress?new'}
         done={weighed}
         icon={Scale}
         title="Weight"
@@ -194,7 +194,7 @@ function MonthRecap({ today }: { today: string }) {
   if (!month || !days?.length) return null
   return (
     <nav className="phone-list" aria-label="Month recap">
-      <Link className="phone-row" to={`/month/${month}?share`}>
+      <Link className="phone-row" to={`/training/year/${month}?share`}>
         <span className="row-icon">
           <Grid3x3 size={20} aria-hidden="true" />
         </span>
@@ -224,7 +224,7 @@ export function PhoneToday({ data, weekly }: { data: Dashboard; weekly?: WeeklyA
           {dateLabel(today, { weekday: 'long' })}
         </h1>
         {weekly?.syncedAt && (
-          <Link to="/settings/sync" className="muted small">
+          <Link to="/you/data" className="muted small">
             <CloudCheck size={16} aria-hidden="true" />
             Synced {syncTime(weekly.syncedAt)}
           </Link>

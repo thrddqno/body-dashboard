@@ -294,7 +294,7 @@ function Overview({
       invalidateRecordViews(cache, queryKeys.workouts)
     },
     onSaved: (result) => {
-      void end().then(() => navigate(`/workouts/${result.id}${isApp ? '?done' : ''}`, { replace: true }))
+      void end().then(() => navigate(`/training/workouts/${result.id}${isApp ? '?done' : ''}`, { replace: true }))
     },
   })
 
@@ -401,7 +401,7 @@ function Overview({
           </Button>
           <div className="overview-links">
             <Button asChild variant="ghost">
-              <Link replace to={`${workoutLogUrl(draft.date)}&form`}>
+              <Link replace to={`${workoutLogUrl(draft.date)}?form`}>
                 Log a rest day or missed workout
               </Link>
             </Button>

@@ -91,7 +91,7 @@ export function SessionPanel({
   const rest = isRest(plan.data?.workoutType)
   const action = session ? (
     <Button asChild variant="primary">
-      <Link to={`/workouts/${session.id}`}>
+      <Link to={`/training/workouts/${session.id}`}>
         View workout
         <ArrowRight size={16} />
       </Link>

@@ -7,7 +7,7 @@ import { workoutLogUrl } from '../workouts/links'
 export function RecentSessions({ date }: { date: string }) {
   const recent = useQuery(queries.workoutPage(0, 7))
   return (
-    <Panel title="Recent sessions" action={<TextLink to="/workouts">View all</TextLink>}>
+    <Panel title="Recent sessions" action={<TextLink to="/training/history">View all</TextLink>}>
       {recent.isPending ? (
         <Loading compact label="Loading sessions" />
       ) : recent.isError ? (

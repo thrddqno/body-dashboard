@@ -25,10 +25,10 @@ function setup(record = workout) {
   cache.setQueryData(queries.routines().queryKey, routines as unknown as Routine[])
   const router = createMemoryRouter(
     [
-      { path: '/workouts/:id', element: <WorkoutDetailPage /> },
-      { path: '/workouts', element: <p>History</p> },
+      { path: '/training/workouts/:id', element: <WorkoutDetailPage /> },
+      { path: '/training/history', element: <p>History</p> },
     ],
-    { initialEntries: ['/workouts/1'] },
+    { initialEntries: ['/training/workouts/1'] },
   )
   render(
     <QueryClientProvider client={cache}>
@@ -136,7 +136,7 @@ it('asks before an edited workout is left or cancelled, and not when nothing cha
   await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
   expect(screen.getByLabelText('Session notes')).toHaveValue('Tired')
 
-  await user.click(screen.getByRole('link', { name: 'All workouts' }))
+  await user.click(screen.getByRole('link', { name: 'Back' }))
   await user.click(await screen.findByRole('button', { name: 'Leave' }))
   expect(await screen.findByText('History')).toBeInTheDocument()
 })

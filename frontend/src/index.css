@@ -141,10 +141,7 @@ fieldset {
 }
 
 .app-shell {
-  --sidebar-width: 208px;
-}
-.app-shell.sidebar-collapsed {
-  --sidebar-width: 72px;
+  --sidebar-width: 200px;
 }
 .skip-link {
   position: fixed;
@@ -210,49 +207,41 @@ fieldset {
   border-right: 1px solid var(--line);
   overflow: auto;
 }
-.sidebar nav,
-.sidebar-tools {
+.sidebar nav {
   display: grid;
   gap: 4px;
 }
 .sidebar nav a,
-.sidebar-tools .theme-button {
+.you-layout nav a {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
   gap: 12px;
   min-height: 44px;
-  width: 100%;
   padding: 0 12px;
   border-radius: var(--control-radius);
   color: var(--muted);
   font-size: var(--fs-small);
   font-weight: var(--fw-semibold);
-  white-space: nowrap;
 }
 .sidebar nav a:hover,
-.sidebar-tools .theme-button:hover {
+.you-layout nav a:hover {
   color: var(--ink);
   background: var(--surface-raised);
 }
-.sidebar nav a.active {
+.sidebar nav a[aria-current],
+.you-layout nav a[aria-current] {
   color: var(--accent);
   background: var(--accent-soft);
+}
+.sidebar nav a[aria-current] {
   box-shadow: inset 2px 0 var(--accent);
 }
 .sidebar-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding-top: 12px;
   border-top: 1px solid var(--line);
-}
-.sidebar-collapsed .brand-name,
-.sidebar-collapsed .sidebar a span,
-.sidebar-collapsed .sidebar button span {
-  display: none;
-}
-.sidebar-collapsed .sidebar a,
-.sidebar-collapsed .sidebar-tools .theme-button {
-  justify-content: center;
-  padding: 0;
 }
 .main-content {
   margin-left: var(--sidebar-width);
@@ -306,22 +295,71 @@ fieldset {
   flex-shrink: 0;
   padding-bottom: 4px;
 }
-/* Only phones need it: the sidebar is always there on wider screens. */
-.button.page-back {
-  display: none;
+/* On its own line, so the title stays in line with the page. */
+@media (min-width: 768px) {
+  .page-header:has(.page-back) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .button.page-back {
+    margin: -12px calc(100% - 44px) 0 -12px;
+  }
+  .page-header:has(.page-back) .page-heading {
+    flex: 1;
+  }
 }
-.back-link {
-  display: inline-flex;
-  align-items: center;
+.section-tabs {
+  display: flex;
+  flex-basis: 100%;
   gap: 8px;
-  min-height: 40px;
-  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.page-header:has(.section-tabs) {
+  flex-wrap: wrap;
+}
+.section-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
   color: var(--muted);
-  font-size: var(--fs-small);
+}
+.section-tabs a:hover {
+  color: var(--ink);
+}
+.section-tabs a[aria-current] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
   font-weight: var(--fw-semibold);
 }
-.back-link:hover {
-  color: var(--accent);
+.you-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 36px;
+}
+.you-layout nav {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+/* With room for the categories beside the page, they lead everywhere. Without it, the back button does. */
+@media (min-width: 901px) {
+  .you-layout .button.page-back {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .you-layout {
+    display: block;
+  }
+  .you-layout > nav {
+    display: none;
+  }
+}
+.you-index {
+  max-width: 720px;
 }
 .muted {
   color: var(--muted);
@@ -1362,17 +1400,8 @@ textarea.control {
 }
 
 @media (max-width: 1080px) and (min-width: 768px) {
-  .app-shell {
-    --sidebar-width: 174px;
-  }
-  .app-shell.sidebar-collapsed {
-    --sidebar-width: 72px;
-  }
   .main-content {
     padding-inline: 20px;
-  }
-  .sidebar-tools kbd {
-    display: none;
   }
   .dashboard-layout {
     grid-template-columns: minmax(0, 1fr) minmax(235px, 30%);
@@ -1433,7 +1462,6 @@ textarea.control {
 }
 
 .sidebar-tools kbd {
-  margin-inline-start: auto;
   color: var(--muted);
   font: inherit;
   font-size: var(--fs-label-sm);
@@ -1752,23 +1780,6 @@ textarea.control {
 }
 
 /* Settings reuses the journal's panels, controls, and palette. */
-.settings-tabs {
-  display: flex;
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
-}
-.settings-tabs a {
-  padding: 12px 16px;
-  color: var(--muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-.settings-tabs a.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  font-weight: var(--fw-semibold);
-}
 /* Side by side only on phones; elsewhere the pair is not there for layout. */
 .field-pair {
   display: contents;
@@ -1913,8 +1924,43 @@ textarea.control {
     width: 100%;
   }
 }
-.settings-actions,
-.settings-section-heading {
+.settings-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.settings-command {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 16px;
+  color: var(--ink);
+}
+.connection-panel .settings-command svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.connection-panel .settings-command code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .connection-panel {
+    padding: 20px;
+  }
+  .connection-status {
+    padding: 16px;
+  }
+  .connection-status > div {
+    flex-basis: calc(100% - 60px);
+  }
+  .connection-status > .button {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+.settings-actions {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
@@ -2235,7 +2281,6 @@ textarea.control {
     margin-bottom: 20px;
   }
   .button.page-back {
-    display: inline-flex;
     margin-left: -12px;
     color: var(--ink);
   }
@@ -2299,9 +2344,6 @@ textarea.control {
   }
   .page-action:not(:has(.action-label, [form])) {
     margin-top: 8px;
-  }
-  .page-action:has(> .wide-only) {
-    display: none;
   }
   /* Beside the title only the icon fits. The label stays for screen readers. */
   .page-action .button:has(.action-label) {
@@ -2596,8 +2638,7 @@ textarea.control {
     gap: 6px;
     min-height: 48px;
   }
-  .hero,
-  .weight-card {
+  .hero {
     display: grid;
     gap: 6px;
     padding: 20px;
@@ -3013,78 +3054,6 @@ textarea.control {
   }
   .log-day svg {
     color: var(--amber);
-  }
-
-  .weight-card {
-    background: var(--surface);
-  }
-  .weight-card h2 {
-    color: var(--muted);
-    font-size: var(--fs-control);
-    font-weight: var(--fw-regular);
-  }
-  .weight-value {
-    font-family: var(--display-font);
-    font-size: 46px;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-  }
-  .weight-line {
-    margin: 10px 0 0;
-  }
-  .weight-line svg {
-    display: block;
-    width: 100%;
-    overflow: visible;
-  }
-  .weight-line polyline {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 3;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .weight-line circle {
-    fill: var(--accent);
-  }
-  .weight-line figcaption {
-    display: flex;
-    justify-content: space-between;
-  }
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .tiles > div {
-    display: grid;
-    align-content: end;
-    min-height: 92px;
-    padding: 16px;
-    border-radius: var(--radius);
-    background: var(--surface-raised);
-  }
-  .tiles dd {
-    font-family: var(--display-font);
-    font-size: 26px;
-    line-height: 1.2;
-  }
-  .tiles dt {
-    font-size: var(--fs-small);
-  }
-  .tiles .tile-empty {
-    font-family: var(--ui-font);
-    font-size: var(--fs-control);
-    color: var(--muted);
-  }
-  .tiles .tile-success {
-    background: var(--success-soft);
-  }
-  .tiles .tile-accent {
-    background: var(--accent-soft);
-  }
-  .tiles-note {
-    margin: 8px 4px 0;
   }
 
   .logger-bar {
@@ -3521,9 +3490,6 @@ textarea.control {
   .routine-form {
     padding-bottom: 72px;
   }
-  .workouts-links {
-    margin-bottom: 16px;
-  }
 }
 .routine-top {
   display: grid;
@@ -3559,6 +3525,47 @@ textarea.control {
   }
   .steppers {
     background: var(--surface-raised);
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tiles > div {
+  display: grid;
+  align-content: end;
+  min-height: 92px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.tiles dd {
+  font-family: var(--display-font);
+  font-size: 26px;
+  line-height: 1.2;
+}
+.tiles dt {
+  font-size: var(--fs-small);
+}
+.tiles .tile-empty {
+  font-family: var(--ui-font);
+  font-size: var(--fs-control);
+  color: var(--muted);
+}
+.tiles .tile-success {
+  background: var(--success-soft);
+}
+.tiles .tile-accent {
+  background: var(--accent-soft);
+}
+.tiles-note {
+  margin: 8px 4px 0;
+}
+@media (min-width: 768px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -4060,5 +4067,13 @@ textarea.control {
   /* Messages stay clear of a save button or the unfinished workout, which they would otherwise block. */
   body:has(.page-action [form], .workout-actions, .bottom-sheet .form-footer, .live-bar) {
     --message-gap: 100px;
+  }
+}
+
+/* The sidebar and the category list leave these pages little room, so their columns stack sooner. */
+@media (min-width: 768px) and (max-width: 1200px) {
+  .you-layout .settings-ai-layout,
+  .you-layout .mcp-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

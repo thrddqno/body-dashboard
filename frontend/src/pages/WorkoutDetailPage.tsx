@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleCheck, Pencil, Share2 } from 'lucide-react'
+import { CircleCheck, Pencil, Share2 } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isApp } from '../api/client'
@@ -119,13 +119,8 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
   const completed = workout.status === 'COMPLETED'
   return (
     <>
-      <Link className="back-link wide-only" to="/workouts">
-        <ArrowLeft size={16} />
-        All workouts
-      </Link>
       <PageHeader
-        back="/workouts"
-        context="Workout record"
+        back="/training/history"
         title={workoutType(workout.workoutType)}
         description={
           <>
@@ -221,7 +216,7 @@ export function WorkoutDetailPage() {
   if (!workout.data)
     return (
       <>
-        <PageHeader back="/workouts" context="Workout record" title="Workout detail" />
+        <PageHeader back="/training/history" title="Workout detail" />
         {workout.isError ? (
           <ErrorState error={workout.error} retry={() => void workout.refetch()} />
         ) : (

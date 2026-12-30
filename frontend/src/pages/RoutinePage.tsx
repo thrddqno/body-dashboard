@@ -68,7 +68,7 @@ function RoutineForm({
     onCommitted: () => invalidatePlans(cache),
     onSaved: () => {
       unsaved.release()
-      void navigate('/routines', { replace: true })
+      void navigate('/training', { replace: true })
     },
   })
   const error = submitted ? nameError(name, id, routines) : undefined
@@ -101,7 +101,7 @@ function RoutineForm({
   return (
     <>
       <PageHeader
-        back="/routines"
+        back="/training"
         context="Routines"
         title={routine ? 'Edit routine' : 'New routine'}
         description={days.length ? `On ${listed.format(days)}` : undefined}
@@ -157,7 +157,7 @@ function RoutineForm({
           <div className="quiet-actions">
             <Button
               onClick={() =>
-                void navigate('/routines/new', {
+                void navigate('/training/routines/new', {
                   state: {
                     name: `${workoutType(routine.name)} copy`,
                     exercises,

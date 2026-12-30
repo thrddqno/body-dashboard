@@ -2,8 +2,8 @@ import type { DataGap, DataGapCode } from '../../api/contracts'
 
 // Codes are recorded backend facts; labels and routes are presentation only.
 const gapActions: Partial<Record<DataGapCode, { to: string; label: string }>> = {
-  NO_BODY_WEIGHT: { to: '/measurements', label: 'Log weight' },
-  SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE: { to: '/measurements', label: 'Log weight' },
+  NO_BODY_WEIGHT: { to: '/progress', label: 'Log weight' },
+  SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE: { to: '/progress', label: 'Log weight' },
   AVERAGE_SLEEP_UNAVAILABLE: { to: '/daily-log', label: 'Log sleep' },
   AVERAGE_STEPS_UNAVAILABLE: { to: '/daily-log', label: 'Log steps' },
   NO_RECENT_DAILY_LOGS: { to: '/daily-log', label: 'Open daily log' },

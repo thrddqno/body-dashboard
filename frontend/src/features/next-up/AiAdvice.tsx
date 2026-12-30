@@ -35,7 +35,7 @@ export function AiAdvice({ recommendations }: { recommendations: string[] }) {
       ) : (
         <p className="muted next-up-empty">No recommendations in this analysis.</p>
       )}
-      <TextLink to="/analysis">Read full weekly analysis</TextLink>
+      <TextLink to="/progress/analysis">Read full weekly analysis</TextLink>
     </section>
   )
 }

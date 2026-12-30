@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { ApiError } from '../api/client'
 import type { ConnectorOptions, Settings, SettingsUpdate } from '../api/contracts'
 import { connectorStatusKey, settingsApi, settingsKey } from '../api/settings'
-import { ErrorState, Loading, Panel } from '../components/shared'
+import { ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Badge, Button, Field, Input } from '../components/ui'
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import { providers } from '../features/settings/providers'
@@ -18,9 +18,18 @@ export function AiSettingsPage() {
     retry: false,
     refetchOnWindowFocus: false,
   })
-  if (settings.isPending) return <Loading label="Loading AI settings" />
-  if (settings.isError) return <ErrorState error={settings.error} retry={() => void settings.refetch()} />
-  return <ConnectorForm initial={settings.data} />
+  return (
+    <>
+      <PageHeader back="/you" title="AI" description="Writes the weekly analysis." />
+      {settings.isPending ? (
+        <Loading label="Loading AI settings" />
+      ) : settings.isError ? (
+        <ErrorState error={settings.error} retry={() => void settings.refetch()} />
+      ) : (
+        <ConnectorForm initial={settings.data} />
+      )}
+    </>
+  )
 }
 
 function ConnectorForm({ initial }: { initial: Settings }) {

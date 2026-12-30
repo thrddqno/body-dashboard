@@ -10,11 +10,11 @@ import { MeasurementsPage } from './MeasurementsPage'
 
 afterEach(() => vi.restoreAllMocks())
 
-function setup(history: Measurement[] = [], start = '/measurements?new') {
+function setup(history: Measurement[] = [], start = '/progress?new') {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   cache.setQueryData(queries.measurements().queryKey, history)
   vi.spyOn(api, 'dashboard').mockReturnValue(new Promise(() => undefined))
-  const router = createMemoryRouter([{ path: '/measurements', element: <MeasurementsPage /> }], {
+  const router = createMemoryRouter([{ path: '/progress', element: <MeasurementsPage /> }], {
     initialEntries: [start],
   })
   render(
@@ -56,7 +56,7 @@ it('corrects a saved measurement and keeps its date', async () => {
   const metric = { id: 4, date: '2026-01-05', weightKg: 84, waistCm: 90, bodyFatPercentage: null, createdAt: '' }
   const save = vi.spyOn(api, 'correctMeasurement').mockResolvedValue(metric)
   const create = vi.spyOn(api, 'createMeasurement')
-  const { user } = setup([metric], '/measurements')
+  const { user } = setup([metric], '/progress')
   await user.click(screen.getByRole('button', { name: /^Edit .*5/ }))
   expect(await screen.findByLabelText('Date')).toBeDisabled()
   const weight = screen.getByLabelText('Weight (kg)')

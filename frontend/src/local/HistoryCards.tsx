@@ -26,7 +26,7 @@ export default function HistoryCards({ workouts }: { workouts: Workout[] }) {
         )
         return (
           <li key={workout.id}>
-            <Link to={`/workouts/${workout.id}`}>
+            <Link to={`/training/workouts/${workout.id}`}>
               {photo && (
                 <span className="history-photo">
                   <img src={photo} alt="" loading="lazy" decoding="async" />

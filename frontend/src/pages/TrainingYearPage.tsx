@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { isApp } from '../api/client'
 import type { TrainingDay } from '../api/contracts'
 import { queries } from '../api/queries'
+import { trainingTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader } from '../components/shared'
 import { Button, Choices, Disclosure, Table } from '../components/ui'
 import { bestOf, level, rangeOf, squares, totals, type Metric } from '../features/training-year/squares'
@@ -89,7 +90,7 @@ function Day({ date, day }: { date: string; day?: TrainingDay }) {
       {day &&
         done.map((workout) => (
           <Button asChild key={workout.id}>
-            <Link to={`/workouts/${workout.id}`}>View {workoutType(workout.workoutType)}</Link>
+            <Link to={`/training/workouts/${workout.id}`}>View {workoutType(workout.workoutType)}</Link>
           </Button>
         ))}
     </div>
@@ -146,7 +147,7 @@ export function TrainingYearPage() {
   const month = selected?.slice(0, 7)
   return (
     <>
-      <PageHeader back="/progress" context="Training" title="Training year" />
+      <PageHeader title="Training" tabs={trainingTabs} />
       {training.isError ? (
         <ErrorState error={training.error} retry={() => void training.refetch()} />
       ) : !training.data ? (
@@ -227,14 +228,16 @@ export function TrainingYearPage() {
           </section>
           {isApp && month && days.some((day) => day.date.startsWith(month)) && (
             <Button asChild>
-              <Link to={`/month/${month}?share`}>
+              <Link to={`/training/year/${month}?share`}>
                 <Share2 size={18} aria-hidden="true" />
                 Share {dateLabel(`${month}-01`, { month: 'long', year: 'numeric' })}
               </Link>
             </Button>
           )}
           {days.length > 0 && <MonthTable days={days} />}
-          <p className="muted small">Every logged set counts, warm-ups too. Stronger color means closer to your best day.</p>
+          <p className="muted small">
+            Every logged set counts, warm-ups too. Stronger color means closer to your best day.
+          </p>
         </div>
       )}
     </>

@@ -12,10 +12,10 @@ const plan = (type: string, name: string) =>
   ({ workoutType: type, exercises: [{ name, sets: 1, reps: '8' }] }) as unknown as TrainingPlan
 const press = { exerciseName: 'Press', sets: [{ weightKg: 20, reps: 8, setNumber: 1, rir: null, warmup: false }] }
 
-function view(url = '/workouts?log=2026-12-10', date = '2026-12-10') {
+function view(url = '/workout/2026-12-10', date = '2026-12-10') {
   const router = createMemoryRouter(
     [
-      { path: '/workouts', element: <WorkoutLogger date={date} type="UPPER_B" /> },
+      { path: '/workout/:date', element: <WorkoutLogger date={date} type="UPPER_B" /> },
       { path: '*', element: <p>Elsewhere</p> },
     ],
     { initialEntries: [url] },
@@ -67,7 +67,7 @@ it('keeps a logged set after the app is closed, and forgets it once saved', asyn
   const { router } = view()
   await screen.findByRole('button', { name: 'Change set 1, 20 × 8' })
   finish()
-  await waitFor(() => expect(router.state.location.pathname).toBe('/workouts/new'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/training/workouts/new'))
   expect(create.mock.calls[0]![0]).toMatchObject({ status: 'COMPLETED', exercises: [press] })
   expect(create.mock.calls[0]![0].clientId).toBeTruthy()
   expect(localStorage.getItem('body-dashboard-workout')).toBe('')
@@ -98,10 +98,10 @@ it('completes the planned record it was opened from', async () => {
   const update = vi.spyOn(api, 'updateWorkout').mockResolvedValue(record)
   const status = vi.spyOn(api, 'updateStatus').mockResolvedValue({ ...record, status: 'COMPLETED' })
   const create = vi.spyOn(api, 'createWorkout')
-  const { router } = await open('/workouts?log=2026-12-10&id=8')
+  const { router } = await open('/workout/2026-12-10?id=8')
   await press20()
   finish()
-  await waitFor(() => expect(router.state.location.pathname).toBe('/workouts/8'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/training/workouts/8'))
   expect(update).toHaveBeenCalledWith(
     '8',
     expect.objectContaining({ exercises: [{ ...press, orderIndex: 1 }] }),
@@ -116,10 +116,10 @@ it('keeps the sets as a new record when the planned one was completed elsewhere'
   vi.spyOn(api, 'workout').mockResolvedValue(record)
   vi.spyOn(api, 'updateWorkout').mockRejectedValue(new ApiError(409, 'Already completed'))
   const create = vi.spyOn(api, 'createWorkout').mockResolvedValue({ ...record, id: 9 })
-  const { router } = await open('/workouts?log=2026-12-10&id=8')
+  const { router } = await open('/workout/2026-12-10?id=8')
   await press20()
   finish()
-  await waitFor(() => expect(router.state.location.pathname).toBe('/workouts/9'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/training/workouts/9'))
   expect(create).toHaveBeenCalledOnce()
 })
 
@@ -145,7 +145,7 @@ it('starts nothing until Start is pressed', async () => {
 
 it('times today’s workout from Start, and keeps it running without any sets', async () => {
   const today = localDate()
-  const first = view(`/workouts?log=${today}`, today)
+  const first = view(`/workout/${today}`, today)
   await start('Start workout')
   expect(await screen.findByRole('timer')).toHaveTextContent('0:00')
   await waitFor(() => expect(stored()?.startedAt).toBeTruthy())
@@ -157,7 +157,7 @@ it('times today’s workout from Start, and keeps it running without any sets', 
     JSON.stringify({ ...started, startedAt: new Date(Date.now() - 55 * 60_000).toISOString() }),
   )
   const create = vi.spyOn(api, 'createWorkout').mockResolvedValue({ id: 'new' } as unknown as Workout)
-  view(`/workouts?log=${today}`, today)
+  view(`/workout/${today}`, today)
   expect(await screen.findByRole('timer')).toHaveTextContent(/^55:0/)
   await press20()
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)

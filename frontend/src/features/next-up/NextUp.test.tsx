@@ -31,7 +31,7 @@ it.each([0, 1, 4])('shows every one of %s recommendations in full', (count) => {
     recommendations: Array.from({ length: count }, (_, i) => `Recommendation ${i}`),
   } as unknown as Analysis)
   expect(screen.queryAllByRole('listitem')).toHaveLength(count)
-  expect(screen.getByRole('link', { name: 'Read full weekly analysis' })).toHaveAttribute('href', '/analysis')
+  expect(screen.getByRole('link', { name: 'Read full weekly analysis' })).toHaveAttribute('href', '/progress/analysis')
 })
 it('offers generation without an analysis', () => {
   show(null)

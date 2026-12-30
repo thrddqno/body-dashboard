@@ -151,7 +151,7 @@ export function syncNow(): Promise<void> {
       toast.warning(`${changesText(refused, total)} ${refused === 1 ? 'needs' : 'need'} your attention`, {
         id: refusedToast,
         duration: 10_000,
-        action: { label: 'Review', onClick: () => openPath('/settings/sync') },
+        action: { label: 'Review', onClick: () => openPath('/you/data') },
       })
     await handOver(store)
     await client?.invalidateQueries()

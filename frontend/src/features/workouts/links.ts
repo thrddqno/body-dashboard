@@ -1,10 +1,11 @@
 import type { DashboardDay } from '../../api/contracts'
 
 export function workoutLogUrl(date: string, type?: string, id?: string | number) {
-  const params = new URLSearchParams({ log: date })
+  const params = new URLSearchParams()
   if (type) params.set('type', type)
   if (id != null) params.set('id', String(id))
-  return `/workouts?${params}`
+  const query = params.toString()
+  return `/workout/${date}${query && `?${query}`}`
 }
 
 /** Logging on a phone continues the day's planned workout record, if there is one. */

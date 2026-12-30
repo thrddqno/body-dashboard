@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { api } from '../api/client'
 import type { Routine, Schedule, Weekday } from '../api/contracts'
 import { invalidatePlans, queries } from '../api/queries'
+import { trainingTabs } from '../app/navigation'
 import { ErrorState, Loading, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
 import { exercisesQuery } from '../features/exercises/catalog'
@@ -66,7 +67,7 @@ function Week({ routines, schedule }: { routines: Routine[]; schedule: Schedule 
           note: routines.length ? undefined : 'No routines yet.',
           items: routines.map((routine) => ({
             kind: 'link',
-            to: `/routines/${routine.id}`,
+            to: `/training/routines/${routine.id}`,
             label: workoutType(routine.name),
             detail: summary(routine),
           })),
@@ -83,12 +84,11 @@ export function RoutinesPage() {
   return (
     <>
       <PageHeader
-        back="/workouts"
-        context="Training"
-        title="Routines"
+        title="Training"
+        tabs={trainingTabs}
         action={
           <Button asChild variant="primary">
-            <Link to="/routines/new">
+            <Link to="/training/routines/new">
               <Plus size={17} aria-hidden="true" />
               <span className="action-label">New routine</span>
             </Link>

@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import { gapAction, gapLabel } from './model'
 
 it.each([
-  ['NO_BODY_WEIGHT', '/measurements'],
-  ['SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE', '/measurements'],
+  ['NO_BODY_WEIGHT', '/progress'],
+  ['SEVEN_DAY_WEIGHT_CHANGE_UNAVAILABLE', '/progress'],
   ['AVERAGE_SLEEP_UNAVAILABLE', '/daily-log'],
   ['AVERAGE_STEPS_UNAVAILABLE', '/daily-log'],
   ['NO_RECENT_DAILY_LOGS', '/daily-log'],

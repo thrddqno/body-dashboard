@@ -1,16 +1,26 @@
 import { useQuery } from '@tanstack/react-query'
 import { Command } from 'cmdk'
-import { ArrowRight, Dumbbell, Search, X } from 'lucide-react'
+import { ArrowRight, Dumbbell, Moon, Scale, Search, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { queries } from '../api/queries'
-import { destinations } from '../app/navigation'
+import { sections, youPages } from '../app/navigation'
 import { workoutLogUrl } from '../features/workouts/links'
 import { localDate } from '../utils/format'
 import { Button } from './ui'
 
-export function QuickActions({ collapsed }: { collapsed: boolean }) {
+/** Every page and tab, and the two forms that have no page of their own in the menu. */
+const pages = [
+  { to: '/progress?new', label: 'Log weight', icon: Scale },
+  { to: '/daily-log', label: 'Log sleep, steps and food', icon: Moon },
+  ...sections.flatMap(({ to, label, icon, tabs }) =>
+    tabs ? tabs.map((tab) => ({ to: tab.to, label: `${label}: ${tab.label}`, icon })) : [{ to, label, icon }],
+  ),
+  ...youPages,
+]
+
+export function QuickActions() {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -48,14 +58,9 @@ export function QuickActions({ collapsed }: { collapsed: boolean }) {
       }}
     >
       <Dialog.Trigger asChild>
-        <Button ref={trigger} variant="ghost" className="theme-button" aria-label="Quick actions">
+        <Button ref={trigger} variant="ghost" aria-label="Quick actions">
           <Search size={18} aria-hidden="true" />
-          {!collapsed && (
-            <>
-              <span>Quick actions</span>
-              <kbd aria-hidden="true">{shortcut}</kbd>
-            </>
-          )}
+          <kbd aria-hidden="true">{shortcut}</kbd>
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -91,7 +96,7 @@ export function QuickActions({ collapsed }: { collapsed: boolean }) {
                 Start today’s workout
                 <ArrowRight size={15} aria-hidden="true" />
               </Command.Item>
-              {destinations.map(({ to, label, icon: Icon }) => (
+              {pages.map(({ to, label, icon: Icon }) => (
                 <Command.Item key={to} value={label} onSelect={() => go(to)}>
                   <Icon size={17} aria-hidden="true" />
                   {label}

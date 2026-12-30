@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { KeyRound, RefreshCw } from 'lucide-react'
+import { Camera, CloudOff, House, KeyRound, LayoutGrid, RefreshCw } from 'lucide-react'
 import { ErrorState, Loading, PageHeader, Panel } from '../../components/shared'
 import { SettingsList } from '../../features/settings/SettingsList'
 import { timestamp } from '../../utils/format'
@@ -7,13 +7,21 @@ import { PairingForm } from '../Pairing'
 import { phoneQuery, useSync } from '../phone'
 import { AttentionItem } from './Attention'
 
-export function SyncSettings() {
+/** What leaves this phone. */
+const facts = [
+  { label: 'Records', detail: 'Kept on this phone and sent only to your paired PC, encrypted.', icon: House },
+  { label: 'Workout photos', detail: 'Stay on this phone. Uninstalling the app deletes them.', icon: Camera },
+  { label: 'Google backups', detail: 'Turned off for this app.', icon: CloudOff },
+  { label: 'Widgets', detail: 'Show what is logged, never the numbers.', icon: LayoutGrid },
+]
+
+export function DataSettings() {
   const phone = useQuery(phoneQuery)
   const sync = useSync()
   const { data } = phone
   return (
     <>
-      <PageHeader back="/more" context="Settings" title="Sync" />
+      <PageHeader back="/you" title="Data and sync" />
       {phone.isError ? (
         <ErrorState error={phone.error} retry={() => void phone.refetch()} />
       ) : !data ? (
@@ -57,6 +65,7 @@ export function SyncSettings() {
                   },
                 ],
               },
+              { title: 'Your data', items: facts.map((fact) => ({ kind: 'info', value: null, ...fact })) },
             ]}
           />
         </div>

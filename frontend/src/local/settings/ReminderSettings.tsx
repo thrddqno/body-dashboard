@@ -45,12 +45,7 @@ export function ReminderSettings() {
   ]
   return (
     <>
-      <PageHeader
-        back="/more"
-        context="Settings"
-        title="Reminders"
-        description="Once a day, and only when something is still missing."
-      />
+      <PageHeader back="/you" title="Reminders" description="Once a day, and only when something is still missing." />
       {reminders.isError ? (
         <ErrorState error={reminders.error} retry={() => void reminders.refetch()} />
       ) : !data ? (

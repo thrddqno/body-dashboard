@@ -356,7 +356,7 @@ function Day({ date }: { date: string }) {
   return (
     <>
       <PageHeader
-        back="/more"
+        back="/progress/daily"
         context="Daily log"
         title={mobile ? 'Daily log' : fullDate(date)}
         description={
@@ -412,7 +412,7 @@ export function DailyLogPage() {
   if (!date && dashboard.isPending)
     return (
       <>
-        <PageHeader back="/more" context="Recovery" title="Daily log" />
+        <PageHeader back="/progress/daily" title="Daily log" />
         <Loading label="Loading date" />
       </>
     )

@@ -33,7 +33,7 @@ export function DailyCheckIn({ data }: { data: Dashboard }) {
           <strong>{formatValue(data.body.currentWeightKg, 'kg')}</strong>
         </div>
         <Button asChild variant="ghost" className="icon-button">
-          <Link to="/measurements" aria-label="Open measurements">
+          <Link to="/progress" aria-label="Open measurements">
             <ArrowRight size={17} />
           </Link>
         </Button>

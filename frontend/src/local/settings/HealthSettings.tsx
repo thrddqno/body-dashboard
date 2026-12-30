@@ -46,8 +46,7 @@ export function HealthSettings() {
   return (
     <>
       <PageHeader
-        back="/more"
-        context="Settings"
+        back="/you"
         title="Sleep and steps"
         description="From Mi Fitness, through Android’s Health Connect."
       />

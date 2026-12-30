@@ -20,7 +20,7 @@ export function WorkoutTable({ workouts, recent = false }: { workouts: WorkoutSu
         {workouts.map((workout) => (
           <tr key={workout.id}>
             <th scope="row">
-              <Link className="table-link" to={`/workouts/${workout.id}`}>
+              <Link className="table-link" to={`/training/workouts/${workout.id}`}>
                 {workoutType(workout.workoutType)}
                 <ArrowUpRight size={13} aria-hidden="true" />
               </Link>

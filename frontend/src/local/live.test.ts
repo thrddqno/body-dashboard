@@ -30,7 +30,7 @@ describe('live workout', () => {
       done: 0,
       startedAt: 0,
       figure: 'figures/lat-pulldown',
-      path: '/workouts?log=2026-01-05&type=UPPER_A',
+      path: '/workout/2026-01-05?type=UPPER_A',
     })
   })
   it('counts sets, warm-ups included like the logging screen, and adds up the weight', () => {
@@ -57,4 +57,8 @@ describe('live workout', () => {
     const live = liveWorkout({ ...draft([]), startedAt: '2026-01-05T10:00:00.000Z' })
     expect(live).toMatchObject({ text: 'No exercises yet', startedAt: Date.UTC(2026, 0, 5, 10), total: 0 })
   })
+})
+
+it('leaves room for the Finish button of the notification to add to the address', () => {
+  expect(liveWorkout({ ...draft([]), type: '' }).path).toBe('/workout/2026-01-05?')
 })

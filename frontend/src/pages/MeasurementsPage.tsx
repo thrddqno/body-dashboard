@@ -4,9 +4,10 @@ import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
-import type { Measurement, MeasurementInput } from '../api/contracts'
+import type { Dashboard, Measurement, MeasurementInput } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
 import { ModalForm } from '../components/ModalForm'
+import { progressTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Field, Input, Segments, SelectField, Table } from '../components/ui'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
@@ -163,7 +164,7 @@ function useMeasurementSave(close: () => void) {
   })
 }
 
-function MeasurementTiles({ history }: { history: Measurement[] }) {
+function MeasurementTiles({ history, body }: { history: Measurement[]; body?: Dashboard['body'] }) {
   return (
     <div className="measurement-tiles">
       {metrics.map((metric) => {
@@ -178,6 +179,13 @@ function MeasurementTiles({ history }: { history: Measurement[] }) {
               <time className="muted small" dateTime={latest.date}>
                 {recordDate(latest.date)}
               </time>
+            )}
+            {metric === 'Weight' && body?.weightRemainingKg != null && (
+              <p className="muted small">
+                {body.weightRemainingKg > 0
+                  ? `${formatValue(body.weightRemainingKg, 'kg')} left to ${formatValue(body.activeTargetKg, 'kg')}`
+                  : `Target of ${formatValue(body.activeTargetKg, 'kg')} reached`}
+              </p>
             )}
           </section>
         )
@@ -276,10 +284,8 @@ export function MeasurementsPage() {
   return (
     <>
       <PageHeader
-        back="/progress"
-        context="Body tracking"
-        title="Measurements"
-        description="Weight, waist and body fat over time."
+        title="Progress"
+        tabs={progressTabs}
         action={
           <ModalForm
             mobile={mobile}
@@ -314,7 +320,7 @@ export function MeasurementsPage() {
         <ErrorState error={history.error} retry={() => void history.refetch()} />
       ) : (
         <div className="page-stack">
-          <MeasurementTiles history={all} />
+          <MeasurementTiles history={all} body={dashboard.data?.body} />
           <Panel
             title="Measurement trends"
             action={

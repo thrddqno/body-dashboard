@@ -30,6 +30,7 @@ export function liveWorkout(draft: WorkoutDraft): Live {
   const total = anyPlan
     ? draft.exercises.reduce((sum, item) => sum + Math.max(targetSets(item), item.sets.length), 0)
     : 0
+  const path = workoutLogUrl(draft.date, draft.type || undefined, draft.workout?.id)
   const kg = formatValue(Math.round(workoutVolume(toWorkout(draft))))
   return {
     title: draft.type ? workoutType(draft.type) : 'Workout',
@@ -44,7 +45,8 @@ export function liveWorkout(draft: WorkoutDraft): Live {
     done,
     startedAt: draft.startedAt ? Date.parse(draft.startedAt) : 0,
     figure: exercise && figureFor(exercise.name),
-    path: workoutLogUrl(draft.date, draft.type || undefined, draft.workout?.id),
+    // The notification's Finish button adds `&finish` to this.
+    path: path.includes('?') ? path : `${path}?`,
   }
 }
 

@@ -83,7 +83,7 @@ export function WorkoutEditor({
     onSaved: (result) => {
       unsaved.release()
       if (workout) onCancel?.()
-      else void navigate(`/workouts/${result.id}`)
+      else void navigate(`/training/workouts/${result.id}`)
     },
   })
 
