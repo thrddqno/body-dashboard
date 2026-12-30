@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Ruler, Scale, ScanLine } from 'lucide-react'
+import { Plus, Ruler, Scale, ScanLine } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -188,16 +188,18 @@ function MeasurementTiles({ history }: { history: Measurement[] }) {
 
 type Edit = (metric: Measurement) => void
 
-function EditButton({ metric, onEdit }: { metric: Measurement; onEdit: Edit }) {
+/** Its click area covers the whole row, see `.row-button`. */
+function EditDate({ metric, onEdit }: { metric: Measurement; onEdit: Edit }) {
   return (
-    <Button
-      variant="ghost"
-      className="icon-button"
+    <button
+      type="button"
+      className="row-button"
+      aria-haspopup="dialog"
       aria-label={`Edit ${recordDate(metric.date)}`}
       onClick={() => onEdit(metric)}
     >
-      <Pencil size={16} aria-hidden="true" />
-    </Button>
+      {recordDate(metric.date)}
+    </button>
   )
 }
 
@@ -210,7 +212,7 @@ function MeasurementRows({ history, onEdit }: { history: Measurement[]; onEdit: 
         {history.slice(0, shown).map((item) => (
           <li key={item.id}>
             <span className="row-text">
-              {recordDate(item.date)}
+              <EditDate metric={item} onEdit={onEdit} />
               {(item.waistCm != null || item.bodyFatPercentage != null) && (
                 <span className="muted small">
                   {[
@@ -223,7 +225,6 @@ function MeasurementRows({ history, onEdit }: { history: Measurement[]; onEdit: 
               )}
             </span>
             <strong>{formatValue(item.weightKg, 'kg')}</strong>
-            <EditButton metric={item} onEdit={onEdit} />
           </li>
         ))}
       </ul>
@@ -346,21 +347,17 @@ export function MeasurementsPage() {
                     <th scope="col">Weight (kg)</th>
                     <th scope="col">Waist (cm)</th>
                     <th scope="col">Body fat (%)</th>
-                    <th scope="col">
-                      <span className="sr-only">Edit</span>
-                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {all.map((item) => (
                     <tr key={item.id}>
-                      <th scope="row">{recordDate(item.date)}</th>
+                      <th scope="row">
+                        <EditDate metric={item} onEdit={setEditing} />
+                      </th>
                       <td>{formatValue(item.weightKg)}</td>
                       <td>{formatValue(item.waistCm)}</td>
                       <td>{formatValue(item.bodyFatPercentage)}</td>
-                      <td>
-                        <EditButton metric={item} onEdit={setEditing} />
-                      </td>
                     </tr>
                   ))}
                 </tbody>
