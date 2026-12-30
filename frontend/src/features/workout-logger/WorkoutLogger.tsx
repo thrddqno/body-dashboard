@@ -496,7 +496,9 @@ function Overview({
 
 const live = () => import('../../local/live')
 
-function Logger({ initial, inProgress }: { initial: WorkoutDraft; inProgress: boolean }) {
+type Opened = { draft: WorkoutDraft; inProgress: boolean; startNow: boolean }
+
+function Logger({ draft: initial, inProgress, startNow }: Opened) {
   const cache = useQueryClient()
   const [draft, setDraft] = useState(initial)
   const [started, setStarted] = useState(inProgress)
@@ -532,12 +534,11 @@ function Logger({ initial, inProgress }: { initial: WorkoutDraft; inProgress: bo
     void store(next)
     window.scrollTo(0, 0)
   }
-  // Today's card was the preview, so its Start button skips this one.
-  const startNow = search.has('start')
+  // Start buttons skip the preview.
   useEffect(() => {
-    if (!startNow) return
+    if (!search.has('start')) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- starting also saves the draft and the time
-    if (!started && draft.type && draft.exercises.length && draft.date === localDate()) start()
+    if (startNow && !started) start()
     setSearch(
       (params) => {
         params.delete('start')
@@ -547,7 +548,7 @@ function Logger({ initial, inProgress }: { initial: WorkoutDraft; inProgress: bo
     )
     // Once, when the screen opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startNow])
+  }, [])
   async function end() {
     const cleared = await store(null)
     if (cleared && isApp) void live().then(({ hideLive }) => hideLive())
@@ -588,6 +589,7 @@ function Logger({ initial, inProgress }: { initial: WorkoutDraft; inProgress: bo
     </div>
   )
   const exercise = draft.exercises[draft.current]
+  if (startNow && !started) return <Loading label="Starting workout" />
   if (overview || !exercise)
     return (
       <>
@@ -661,11 +663,11 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
   const planned = useQuery({ ...queries.workout(id), enabled: fresh && id !== '' })
   // Continues the day's own record when the address does not name one, so the day does not get a second.
   const onDay = useQuery({ ...queries.workouts({ from: date, to: date }), enabled: fresh && id === '' })
-  const [initial, setInitial] = useState<{ draft: WorkoutDraft; inProgress: boolean } | null>(null)
+  const [initial, setInitial] = useState<Opened | null>(null)
 
-  if (initial) return <Logger initial={initial.draft} inProgress={initial.inProgress} />
+  if (initial) return <Logger {...initial} />
   if (draft.data?.date === date) {
-    setInitial({ draft: draft.data, inProgress: true })
+    setInitial({ draft: draft.data, inProgress: true, startNow: false })
     return null
   }
   if (draft.data) {
@@ -699,9 +701,17 @@ export function WorkoutLogger({ date, type }: { date: string; type?: string }) {
   const found = planned.data ?? own
   const workout = found && found.status !== 'COMPLETED' ? found : null
   const chosen = workout?.workoutType ?? plan.data?.workoutType ?? type ?? ''
+  const next = startDraft(date, isRest(chosen) ? '' : chosen, plan.data ?? null, workout)
+  // Without exercises there is something to choose first. A finished day needs a second look, unless a workout was named.
+  const finished = onDay.data?.some((item) => item.status === 'COMPLETED' && !isRest(item.workoutType))
   setInitial({
-    draft: startDraft(date, isRest(chosen) ? '' : chosen, plan.data ?? null, workout),
+    draft: next,
     inProgress: false,
+    startNow:
+      search.has('start') &&
+      date === localDate() &&
+      Boolean(next.type && next.exercises.length) &&
+      (type != null || !finished),
   })
   return null
 }

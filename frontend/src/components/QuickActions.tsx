@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { queries } from '../api/queries'
 import { sections, youPages } from '../app/navigation'
-import { workoutLogUrl } from '../features/workouts/links'
+import { startUrl } from '../features/workouts/links'
 import { localDate } from '../utils/format'
 import { Button } from './ui'
 
@@ -88,7 +88,7 @@ export function QuickActions() {
             <Command.List>
               <Command.Empty>No matching actions.</Command.Empty>
               <Command.Item
-                onSelect={() => go(workoutLogUrl(dashboard.data?.today.date ?? localDate()))}
+                onSelect={() => go(startUrl(dashboard.data?.today.date ?? localDate()))}
                 value="Start today's workout"
                 disabled={dashboard.isPending}
               >

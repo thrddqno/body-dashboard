@@ -163,10 +163,12 @@ afterEach(() => {
 
 describe('the workout card', () => {
   it('starts today’s workout, or changes it first, on a phone', async () => {
-    setup({ narrow: true })
+    const { user, router } = setup({ narrow: true })
     expect(await link('Start workout')).toHaveAttribute('href', `/workout/${today}?type=LOWER_A&start`)
-    expect(await link('Change')).toHaveAttribute('href', `/workout/${today}?type=LOWER_A`)
     expect(await screen.findByText(/2 exercises · starts with Leg Press/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'More for this workout' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Change workout' }))
+    expect(at(router)).toBe(`/workout/${today}?type=LOWER_A`)
   })
 
   it('opens a planned record on the website, where the form would make a second one', async () => {
@@ -223,14 +225,17 @@ describe('the workout card', () => {
     setup({ now: day(today, 'REST', rest) })
     const region = await card('Workout')
     expect(await within(region).findByText('Next: Upper B, tomorrow')).toBeVisible()
-    expect(await link('Do Upper A today (missed Monday)')).toHaveAttribute('href', `/workout/${today}?type=UPPER_A`)
+    expect(await link('Do Upper A today (missed Monday)')).toHaveAttribute(
+      'href',
+      `/workout/${today}?type=UPPER_A&start`,
+    )
     expect(await link('Do a workout anyway')).toHaveAttribute('href', `/workout/${today}`)
   })
 
   it('makes up, logs or explains a missed day', async () => {
     const { user, addWorkout } = setup({ url: '/?date=2026-01-05' })
     expect(await screen.findByText('Missed · Monday')).toBeVisible()
-    expect(await link('Do it today')).toHaveAttribute('href', `/workout/${today}?type=UPPER_A`)
+    expect(await link('Do it today')).toHaveAttribute('href', `/workout/${today}?type=UPPER_A&start`)
     expect(await link('I did this')).toHaveAttribute('href', '/workout/2026-01-05?type=UPPER_A')
     await user.click(screen.getByRole('button', { name: 'Add a note' }))
     await user.type(await screen.findByLabelText('Note'), 'Travelling')

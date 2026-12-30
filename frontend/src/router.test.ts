@@ -49,7 +49,7 @@ const both = [
   [`/daily-log/${day}`, `/?date=${day}&check-in`],
   // Placed widgets still send these.
   ['/?add', '/'],
-  ['/?add=workout', `/workout/${localDate()}`],
+  ['/?add=workout', `/workout/${localDate()}?start`],
   [`/?date=${day}`, `/?date=${day}`],
 ] as const
 it.each(both.flatMap(([from, to]) => [false, true].map((app) => ({ from, to, app }))))(

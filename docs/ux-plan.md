@@ -317,7 +317,7 @@ Wednesday, 30 December              [Today]      Wednesday
 │ Lower A                       (drawing)    │
 │ 6 exercises · starts with Leg Press        │
 │ ▸ Exercises and guidance                   │
-│ [[ Start workout ]]      Change        ⋯   │   ⋯ Rest today instead
+│ [[ Start workout ]]                    ⋯   │   ⋯ Change workout, Rest today instead
 └────────────────────────────────────────────┘     Mark as missed
                                                     Download guide (web)
 ```

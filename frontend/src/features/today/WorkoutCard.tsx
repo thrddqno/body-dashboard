@@ -1,24 +1,22 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Camera, Check, ChevronRight, Ellipsis, Share2 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
+import { Link, useNavigate } from 'react-router-dom'
 import { isApp } from '../../api/client'
 import type { DashboardDay, TrainingPlan } from '../../api/contracts'
 import { queries } from '../../api/queries'
-import { Confirm } from '../../components/Confirm'
 import { ModalForm } from '../../components/ModalForm'
 import { ErrorState, Loading, TextLink } from '../../components/shared'
 import { Button, Disclosure, Field } from '../../components/ui'
 import { dateLabel, durationText, shortTimestamp, workoutType } from '../../utils/format'
 import { ExerciseFigure } from '../exercises/ExerciseFigure'
 import { saveGuide } from '../session-guide/saveGuide'
+import { DiscardWorkout } from '../workout-logger/DiscardWorkout'
 import { forgotten, loggedSets, targetSets, type WorkoutDraft } from '../workout-logger/draft'
-import { draftQuery, saveDraft } from '../workout-logger/draftStorage'
 import { Elapsed } from '../workout-logger/Elapsed'
-import { workoutLogUrl } from '../workouts/links'
+import { startUrl, workoutLogUrl } from '../workouts/links'
 import { isRest } from '../workouts/rest'
 import { dayName, missedToDo, nextWorkout } from './model'
 import { PlanDetails } from './PlanDetails'
@@ -66,7 +64,7 @@ function Menu({ items }: { items: { label: string; onSelect: () => void }[] }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" className="icon-button" aria-label="More for this workout">
+        <Button className="icon-button card-menu" aria-label="More for this workout">
           <Ellipsis size={20} aria-hidden="true" />
         </Button>
       </DropdownMenu.Trigger>
@@ -90,7 +88,6 @@ const LinkButton = ({ to, primary, children }: { to: string; primary?: boolean; 
 )
 
 function InProgress({ draft }: { draft: WorkoutDraft }) {
-  const cache = useQueryClient()
   const [discarding, setDiscarding] = useState(false)
   const { startedAt, exercises, current } = draft
   const total = exercises.reduce((sum, item) => sum + Math.max(targetSets(item), item.sets.length), 0)
@@ -98,17 +95,6 @@ function InProgress({ draft }: { draft: WorkoutDraft }) {
   const next = exercises[current]
   const url = workoutLogUrl(draft.date)
   const long = startedAt && forgotten(startedAt)
-  async function discard() {
-    setDiscarding(false)
-    try {
-      await saveDraft(null)
-    } catch {
-      toast.error('The workout could not be discarded. Try again.')
-      return
-    }
-    cache.setQueryData(draftQuery.queryKey, null)
-    if (isApp) void import('../../local/live').then(({ hideLive }) => hideLive())
-  }
   return (
     <Card
       tone="today"
@@ -159,15 +145,7 @@ function InProgress({ draft }: { draft: WorkoutDraft }) {
           </>
         )}
       </div>
-      <Confirm
-        open={discarding}
-        title="Discard this workout?"
-        text={done ? `Its ${counted(done, 'logged set')} will be lost.` : 'Nothing was logged in it.'}
-        action="Discard workout"
-        cancel="Keep"
-        close={() => setDiscarding(false)}
-        go={() => void discard()}
-      />
+      <DiscardWorkout draft={draft} open={discarding} close={() => setDiscarding(false)} />
     </Card>
   )
 }
@@ -215,6 +193,7 @@ function Finished({ day, today }: { day: DashboardDay; today: string }) {
 
 function Planned({ day, plan, mobile }: { day: DashboardDay; plan: TrainingPlan | null; mobile: boolean }) {
   const { date, session } = day
+  const navigate = useNavigate()
   const type = day.workoutType ?? 'Workout'
   const rest = useDayRecord(day, 'Rest day saved.')
   const missed = useDayRecord(day, 'Marked as missed.')
@@ -232,12 +211,12 @@ function Planned({ day, plan, mobile }: { day: DashboardDay; plan: TrainingPlan 
       )}
       <div className="card-actions">
         {/* The web form always makes a new record, so an existing one is opened and edited instead. */}
-        <LinkButton primary to={mobile ? `${change}&start` : session ? `/training/workouts/${session.id}` : change}>
+        <LinkButton primary to={mobile ? startUrl(date, type) : session ? `/training/workouts/${session.id}` : change}>
           Start workout
         </LinkButton>
-        {mobile && <LinkButton to={change}>Change</LinkButton>}
         <Menu
           items={[
+            ...(mobile ? [{ label: 'Change workout', onSelect: () => void navigate(change) }] : []),
             { label: 'Rest today instead', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) },
             { label: 'Mark as missed', onSelect: () => missed.submit({ type, status: 'MISSED' }) },
             ...(!isApp && plan && exercises.length
@@ -278,18 +257,18 @@ function Missed({
       {plan && plan.exercises.length > 0 && <p className="muted">{counted(plan.exercises.length, 'exercise')}</p>}
       {saved && <p className="record-notes">{saved}</p>}
       <div className="card-actions">
-        <LinkButton primary to={workoutLogUrl(today, type)}>
+        <LinkButton primary to={startUrl(today, type)}>
           {isToday ? 'Do it after all' : 'Do it today'}
         </LinkButton>
+        <Menu
+          items={[{ label: 'It was a rest day', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) }]}
+        />
         {!isToday && (
           <LinkButton to={!mobile && session ? `/training/workouts/${session.id}` : workoutLogUrl(date, type)}>
             I did this
           </LinkButton>
         )}
         <Button onClick={() => edit(saved)}>{saved ? 'Change note' : 'Add a note'}</Button>
-        <Menu
-          items={[{ label: 'It was a rest day', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) }]}
-        />
       </div>
       <ModalForm
         mobile={mobile}
@@ -346,7 +325,7 @@ function Rest({ day, today, week, coming }: Pick<CardProps, 'day' | 'today' | 'w
       {day.session?.notes && <p className="record-notes">{day.session.notes}</p>}
       <div className="card-actions">
         {missed?.workoutType && (
-          <LinkButton to={workoutLogUrl(today, missed.workoutType)}>
+          <LinkButton to={startUrl(today, missed.workoutType)}>
             {`Do ${workoutType(missed.workoutType)} today (missed ${dateLabel(missed.date, { weekday: 'long' })})`}
           </LinkButton>
         )}

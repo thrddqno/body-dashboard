@@ -12,10 +12,10 @@ const plan = (type: string, name: string) =>
   ({ workoutType: type, exercises: [{ name, sets: 1, reps: '8' }] }) as unknown as TrainingPlan
 const press = { exerciseName: 'Press', sets: [{ weightKg: 20, reps: 8, setNumber: 1, rir: null, warmup: false }] }
 
-function view(url = '/workout/2026-12-10', date = '2026-12-10') {
+function view(url = '/workout/2026-12-10', date = '2026-12-10', type = 'UPPER_B') {
   const router = createMemoryRouter(
     [
-      { path: '/workout/:date', element: <WorkoutLogger date={date} type="UPPER_B" /> },
+      { path: '/workout/:date', element: <WorkoutLogger date={date} type={type || undefined} /> },
       { path: '*', element: <p>Elsewhere</p> },
     ],
     { initialEntries: [url] },
@@ -130,6 +130,15 @@ it('starts at once from Today’s card, which was the preview', async () => {
   await screen.findByRole('button', { name: 'Log set 1' })
   await waitFor(() => expect(stored()?.startedAt).toBeTruthy())
   expect(router.state.location.search).toBe('')
+})
+
+it('does not start a second workout by itself on a day that has a finished one', async () => {
+  const today = localDate()
+  const finished = { id: 9, date: today, workoutType: 'UPPER_B', status: 'COMPLETED', exercises: [] }
+  vi.spyOn(api, 'workouts').mockResolvedValue([finished] as unknown as Workout[])
+  view(`/workout/${today}?start`, today, '')
+  await screen.findByRole('button', { name: 'Start workout' })
+  expect(stored()?.startedAt).toBeUndefined()
 })
 
 it('does not suggest a duration for a workout that was left running', async () => {

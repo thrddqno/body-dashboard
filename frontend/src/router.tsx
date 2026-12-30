@@ -4,6 +4,7 @@ import { isApp } from './api/client'
 import { AppShell } from './components/AppShell'
 import { NotFound } from './components/shared'
 import { TodayPage } from './pages/TodayPage'
+import { startUrl } from './features/workouts/links'
 import { localDate } from './utils/format'
 
 /**
@@ -80,7 +81,7 @@ export const routes: RouteObject[] = [
         loader: ({ request }) => {
           const add = new URL(request.url).searchParams.get('add')
           if (add == null) return null
-          return redirect(add === 'workout' ? `/workout/${localDate()}` : '/')
+          return redirect(add === 'workout' ? startUrl(localDate()) : '/')
         },
       },
       { path: 'workout/:date', lazy: async () => ({ Component: (await import('./pages/WorkoutPage')).WorkoutPage }) },

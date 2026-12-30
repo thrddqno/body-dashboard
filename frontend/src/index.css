@@ -2290,8 +2290,22 @@ textarea.control {
     border-radius: var(--radius-lg);
     font-size: var(--fs-heading);
   }
-  .hero-action {
+  .check-in-form > .hero-action {
     margin-top: 10px;
+  }
+  /* The main button and the menu share a row, and the other buttons fill theirs. */
+  .card-actions > .button {
+    flex: 1 1 auto;
+  }
+  .card-actions > .hero-action {
+    flex-basis: calc(100% - 64px);
+    width: auto;
+  }
+  .card-actions > .card-menu {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-lg);
   }
 }
 
@@ -3450,6 +3464,8 @@ textarea.control {
 }
 .live-stop {
   display: grid;
+  padding: 0;
+  border: 0;
   flex: none;
   width: 52px;
   height: 52px;
@@ -3458,7 +3474,8 @@ textarea.control {
   background: var(--accent);
   color: var(--on-accent);
 }
-.live-bar a:focus-visible {
+.live-bar a:focus-visible,
+.live-stop:focus-visible {
   border-radius: var(--radius-md);
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -3641,6 +3658,12 @@ textarea.control {
   align-items: center;
   gap: 8px;
   margin-top: 10px;
+}
+@media (min-width: 768px) {
+  .card-menu {
+    order: 1;
+    margin-left: auto;
+  }
 }
 .day-line {
   padding: 8px 16px;
