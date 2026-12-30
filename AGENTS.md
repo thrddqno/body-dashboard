@@ -297,10 +297,12 @@ Prefer predictable endpoints such as:
 ```text
 GET  /api/body-metrics
 POST /api/body-metrics
+PATCH /api/body-metrics/{id}
 
 GET  /api/workouts
 GET  /api/workouts/{id}
 POST /api/workouts
+PATCH /api/workouts/{id}/correction
 
 GET /api/daily-logs/{date}
 PUT /api/daily-logs/{date}

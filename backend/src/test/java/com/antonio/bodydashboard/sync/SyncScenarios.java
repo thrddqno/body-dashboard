@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.sync;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.antonio.bodydashboard.dto.BodyMetricChanges;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogChanges;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
@@ -185,6 +186,40 @@ abstract class SyncScenarios {
         }
         assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(9000);
         assertThat(dailyLogs.getByDate(DAY).sleepMinutes()).isEqualTo(450);
+    }
+
+    @Test
+    void correctionsFromBothSidesMeet() throws Exception {
+        var metric = metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.60"), null, null));
+        metrics.correct(
+                metric.id(),
+                new BodyMetricChanges(
+                        new BodyMetricRequest(DAY, new BigDecimal("71"), null, null),
+                        new BodyMetricRequest(DAY, new BigDecimal("72.6"), null, null)));
+        var finished = workouts.create(workoutRequest(WorkoutStatus.COMPLETED, "20", 8));
+
+        // Both were made on the phone before it saw the corrected weight.
+        Map<String, Object> waist = Map.of("date", DAY.toString(), "weightKg", 72.6, "waistCm", 80);
+        Map<String, Object> opened = Map.of("date", DAY.toString(), "weightKg", 72.6);
+        JsonNode reply = sync(
+                op("SAVE_BODY_METRIC", waist, opened, Instant.now()),
+                workout(
+                        finished.id(),
+                        null,
+                        workoutBody("COMPLETED", "22.5", 8),
+                        workoutBody("COMPLETED", "20", 8),
+                        Instant.now()));
+
+        assertThat(reply.path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+        var saved = reply.path("bodyMetrics").get(0);
+        assertThat(saved.path("weightKg").asDouble()).isEqualTo(71);
+        assertThat(saved.path("waistCm").asDouble()).isEqualTo(80);
+        var corrected = workouts.getById(finished.id());
+        assertThat(corrected.status()).isEqualTo(WorkoutStatus.COMPLETED);
+        assertThat(corrected.exercises().getFirst().sets().getFirst().weightKg())
+                .isEqualByComparingTo("22.5");
     }
 
     @Test

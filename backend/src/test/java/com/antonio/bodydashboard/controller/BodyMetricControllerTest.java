@@ -1,8 +1,10 @@
 package com.antonio.bodydashboard.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,6 +23,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -64,6 +67,53 @@ class BodyMetricControllerTest {
                 .andExpect(jsonPath("$.waistCm").value(110.0))
                 .andExpect(jsonPath("$.bodyFatPercentage").value(32.0))
                 .andExpect(jsonPath("$.createdAt").exists());
+    }
+
+    @Test
+    void correctsOnlyWhatTheFormChanged() throws Exception {
+        long id = saved("81.50", "90.0");
+
+        // The form opened before the waist was changed elsewhere, then only the weight was corrected.
+        correct(id, "{\"date\":\"2026-08-30\",\"weightKg\":80.5,\"waistCm\":88}", """
+                {"date":"2026-08-30","weightKg":81.5,"waistCm":88}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.weightKg").value(80.5))
+                .andExpect(jsonPath("$.waistCm").value(90.0));
+
+        correct(id, "{\"date\":\"2026-08-30\",\"weightKg\":80.5}", """
+                {"date":"2026-08-30","weightKg":80.5,"waistCm":90}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.waistCm").doesNotExist());
+    }
+
+    @Test
+    void refusesACorrectionThatIsInvalidMovesTheDateOrHasNoRecord() throws Exception {
+        long id = saved("81.50", null);
+        String base = "{\"date\":\"2026-08-30\",\"weightKg\":81.5}";
+
+        correct(id, "{\"date\":\"2026-08-30\",\"weightKg\":0}", base)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['values.weightKg']").exists());
+        correct(id, "{\"date\":\"2026-08-31\",\"weightKg\":80}", base).andExpect(status().isBadRequest());
+        correct(id, base, "null").andExpect(status().isBadRequest());
+        correct(id + 1, base, base).andExpect(status().isNotFound());
+        assertThat(bodyMetricRepository.findById(id).orElseThrow().getWeightKg())
+                .isEqualByComparingTo("81.5");
+    }
+
+    private long saved(String weight, String waist) {
+        BodyMetric metric = new BodyMetric();
+        metric.setDate(LocalDate.of(2026, 8, 30));
+        metric.setWeightKg(new BigDecimal(weight));
+        metric.setWaistCm(waist == null ? null : new BigDecimal(waist));
+        return bodyMetricRepository.save(metric).getId();
+    }
+
+    private ResultActions correct(long id, String values, String base) throws Exception {
+        return mockMvc.perform(patch("/api/body-metrics/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"values\":" + values + ",\"base\":" + base + "}"));
     }
 
     @Test

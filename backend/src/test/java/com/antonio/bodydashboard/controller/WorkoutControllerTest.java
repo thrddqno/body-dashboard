@@ -17,7 +17,9 @@ import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -488,6 +491,35 @@ class WorkoutControllerTest {
                         .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot update a workout that is already completed"));
+    }
+
+    @Test
+    void correctsACompletedWorkoutAndKeepsItCompleted() throws Exception {
+        LocalDate date = LocalDate.of(2026, 8, 30);
+        WorkoutRequest opened = new WorkoutRequest(
+                date, "UPPER", WorkoutStatus.COMPLETED, "Old", List.of(exerciseRequest("Press", 1, List.of())), 60);
+        Long workoutId = createWorkout(new WorkoutRequest(
+                date, "UPPER", WorkoutStatus.COMPLETED, "Changed elsewhere", opened.exercises(), 60));
+        WorkoutRequest values = new WorkoutRequest(
+                date, "UPPER", WorkoutStatus.PLANNED, "Old", List.of(exerciseRequest("Row", 1, List.of())), 60);
+
+        correct(workoutId, values, opened)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.notes").value("Changed elsewhere"))
+                .andExpect(jsonPath("$.durationMinutes").value(60))
+                .andExpect(jsonPath("$.exercises", hasSize(1)))
+                .andExpect(jsonPath("$.exercises[0].exerciseName").value("Row"));
+        correct(workoutId + 1, values, opened).andExpect(status().isNotFound());
+        correct(workoutId, values, null).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions correct(Long id, WorkoutRequest values, WorkoutRequest base) throws Exception {
+        Map<String, Object> body = new HashMap<>(Map.of("values", values));
+        body.put("base", base);
+        return mockMvc.perform(patch("/api/workouts/{id}/correction", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     @Test

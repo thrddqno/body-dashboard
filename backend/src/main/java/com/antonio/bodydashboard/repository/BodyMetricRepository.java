@@ -28,4 +28,8 @@ public interface BodyMetricRepository extends JpaRepository<BodyMetric, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from BodyMetric r where r.date = :date")
     Optional<BodyMetric> findLockedByDate(@Param("date") LocalDate date);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from BodyMetric r where r.id = :id")
+    Optional<BodyMetric> findLockedById(@Param("id") Long id);
 }

@@ -4,22 +4,18 @@ import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
-import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.PlanExercise;
 import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.SyncRequest;
 import com.antonio.bodydashboard.dto.SyncResponse;
 import com.antonio.bodydashboard.dto.SyncResponse.Result;
 import com.antonio.bodydashboard.dto.SyncResponse.Status;
-import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
-import com.antonio.bodydashboard.entity.ExerciseSet;
 import com.antonio.bodydashboard.entity.Routine;
 import com.antonio.bodydashboard.entity.ScheduleChange;
 import com.antonio.bodydashboard.entity.Workout;
-import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
@@ -31,14 +27,12 @@ import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -198,23 +192,16 @@ public class SyncService {
     private record Outcome(FieldMerge merge, Object before) {}
 
     private Outcome saveWorkout(SyncRequest.Op op) {
-        WorkoutRequest phone = canonical(body(op, WorkoutRequest.class));
-        WorkoutRequest base = canonical(base(op, WorkoutRequest.class));
+        WorkoutRequest phone = WorkoutService.canonical(body(op, WorkoutRequest.class));
+        WorkoutRequest base = WorkoutService.canonical(base(op, WorkoutRequest.class));
         Workout workout = findWorkout(op).orElseGet(Workout::new);
         boolean isNew = workout.getId() == null;
-        WorkoutRequest server = isNew ? base : canonical(toRequest(workout));
+        WorkoutRequest server = isNew ? base : WorkoutService.toRequest(workout);
 
         // shortcut: edit times are kept per record, not per field, so an unrelated newer edit can win a field.
         // The losing version is never dropped; keep times per field if that turns up often.
         FieldMerge merge = new FieldMerge(isNewer(op, workout.getEditedAt(), workout.getUpdatedAt()));
-        WorkoutRequest merged = new WorkoutRequest(
-                merge.pick("date", base.date(), server.date(), phone.date()),
-                merge.pick("workoutType", base.workoutType(), server.workoutType(), phone.workoutType()),
-                merge.pick("status", base.status(), server.status(), phone.status()),
-                merge.pick("notes", base.notes(), server.notes(), phone.notes()),
-                merge.pick("exercises", base.exercises(), server.exercises(), phone.exercises()),
-                merge.pick(
-                        "durationMinutes", base.durationMinutes(), server.durationMinutes(), phone.durationMinutes()));
+        WorkoutRequest merged = WorkoutService.merge(merge, base, server, phone);
         if (isNew || !merged.equals(server)) {
             Instant editedAt = latest(op, workout.getEditedAt());
             workoutService.replaceDetails(workout, merged);
@@ -317,25 +304,14 @@ public class SyncService {
     }
 
     private Outcome saveBodyMetric(SyncRequest.Op op) {
-        BodyMetricRequest phone = canonical(body(op, BodyMetricRequest.class));
-        BodyMetricRequest base = canonical(base(op, BodyMetricRequest.class));
+        BodyMetricRequest phone = BodyMetricService.canonical(body(op, BodyMetricRequest.class));
+        BodyMetricRequest base = BodyMetricService.canonical(base(op, BodyMetricRequest.class));
         BodyMetric metric = bodyMetricRepository.findLockedByDate(phone.date()).orElseGet(BodyMetric::new);
         boolean isNew = metric.getId() == null;
-        BodyMetricRequest server = isNew
-                ? base
-                : canonical(new BodyMetricRequest(
-                        metric.getDate(), metric.getWeightKg(), metric.getWaistCm(), metric.getBodyFatPercentage()));
+        BodyMetricRequest server = isNew ? base : BodyMetricService.toRequest(metric);
 
         FieldMerge merge = new FieldMerge(isNewer(op, metric.getEditedAt(), metric.getCreatedAt()));
-        BodyMetricRequest merged = new BodyMetricRequest(
-                phone.date(),
-                merge.pick("weightKg", base.weightKg(), server.weightKg(), phone.weightKg()),
-                merge.pick("waistCm", base.waistCm(), server.waistCm(), phone.waistCm()),
-                merge.pick(
-                        "bodyFatPercentage",
-                        base.bodyFatPercentage(),
-                        server.bodyFatPercentage(),
-                        phone.bodyFatPercentage()));
+        BodyMetricRequest merged = BodyMetricService.merge(merge, base, server, phone);
         if (isNew || !merged.equals(server)) {
             Instant editedAt = latest(op, metric.getEditedAt());
             BodyMetricService.replaceDetails(metric, merged);
@@ -433,40 +409,6 @@ public class SyncService {
         return objectMapper.convertValue(op.base() == null ? Map.of() : op.base(), type);
     }
 
-    // Canonical forms make equal values compare equal: 22.5 and 22.50, blank and missing notes, set order.
-
-    private static WorkoutRequest canonical(WorkoutRequest request) {
-        return new WorkoutRequest(
-                request.date(),
-                request.workoutType(),
-                request.status(),
-                blankToNull(request.notes()),
-                nullSafe(request.exercises()).stream()
-                        .map(exercise -> new WorkoutExerciseRequest(
-                                exercise.exerciseName(),
-                                exercise.orderIndex(),
-                                nullSafe(exercise.sets()).stream()
-                                        .map(set -> new ExerciseSetRequest(
-                                                set.setNumber(),
-                                                canonical(set.weightKg()),
-                                                set.reps(),
-                                                set.rir(),
-                                                Boolean.TRUE.equals(set.warmup())))
-                                        .sorted(Comparator.comparing(ExerciseSetRequest::setNumber))
-                                        .toList()))
-                        .sorted(Comparator.comparing(WorkoutExerciseRequest::orderIndex))
-                        .toList(),
-                request.durationMinutes());
-    }
-
-    private static BodyMetricRequest canonical(BodyMetricRequest request) {
-        return new BodyMetricRequest(
-                request.date(),
-                canonical(request.weightKg()),
-                canonical(request.waistCm()),
-                canonical(request.bodyFatPercentage()));
-    }
-
     private static RoutineRequest canonical(RoutineRequest request) {
         return new RoutineRequest(
                 request.name() == null ? null : request.name().strip(),
@@ -474,42 +416,12 @@ public class SyncService {
                         .map(exercise -> new PlanExercise(
                                 exercise.name().strip(),
                                 exercise.sets(),
-                                blankToNull(exercise.setPrescription()),
-                                blankToNull(exercise.reps()),
-                                blankToNull(exercise.rir()),
-                                blankToNull(exercise.rest()),
-                                blankToNull(exercise.notes())))
+                                FieldMerge.blankToNull(exercise.setPrescription()),
+                                FieldMerge.blankToNull(exercise.reps()),
+                                FieldMerge.blankToNull(exercise.rir()),
+                                FieldMerge.blankToNull(exercise.rest()),
+                                FieldMerge.blankToNull(exercise.notes())))
                         .toList(),
                 request.archived());
-    }
-
-    private static BigDecimal canonical(BigDecimal value) {
-        return value == null ? null : value.stripTrailingZeros();
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
-    }
-
-    private static WorkoutRequest toRequest(Workout workout) {
-        return new WorkoutRequest(
-                workout.getDate(),
-                workout.getWorkoutType(),
-                workout.getStatus(),
-                workout.getNotes(),
-                workout.getExercises().stream().map(SyncService::toRequest).toList(),
-                workout.getDurationMinutes());
-    }
-
-    private static WorkoutExerciseRequest toRequest(WorkoutExercise exercise) {
-        return new WorkoutExerciseRequest(
-                exercise.getExerciseName(),
-                exercise.getOrderIndex(),
-                exercise.getSets().stream().map(SyncService::toRequest).toList());
-    }
-
-    private static ExerciseSetRequest toRequest(ExerciseSet set) {
-        return new ExerciseSetRequest(
-                set.getSetNumber(), set.getWeightKg(), set.getReps(), set.getRir(), set.isWarmup());
     }
 }

@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.controller;
 
+import com.antonio.bodydashboard.dto.BodyMetricChanges;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.BodyMetricResponse;
 import com.antonio.bodydashboard.service.BodyMetricService;
@@ -10,6 +11,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,5 +53,10 @@ public class BodyMetricController {
     @GetMapping("/{id}")
     public BodyMetricResponse findBodyMetric(@PathVariable Long id) {
         return bodyMetricService.getById(id);
+    }
+
+    @PatchMapping("/{id}")
+    public BodyMetricResponse correct(@PathVariable Long id, @Valid @RequestBody BodyMetricChanges changes) {
+        return bodyMetricService.correct(id, changes);
     }
 }

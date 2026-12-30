@@ -5,6 +5,7 @@ import static com.antonio.bodydashboard.service.Lists.nullSafe;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetResponse;
 import com.antonio.bodydashboard.dto.LastExerciseResponse;
+import com.antonio.bodydashboard.dto.WorkoutChanges;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutExerciseResponse;
 import com.antonio.bodydashboard.dto.WorkoutPageResponse;
@@ -117,6 +118,79 @@ public class WorkoutService {
         replaceDetails(workout, request);
 
         return toResponse(workoutRepository.save(workout));
+    }
+
+    /**
+     * Fixes a mistake in a finished workout, which {@link #updateWorkout} refuses. Saves only the fields that differ
+     * from what the form started from, and never the status.
+     */
+    @Transactional
+    public WorkoutResponse correct(Long id, WorkoutChanges changes) {
+        Workout workout = workoutRepository.findLockedById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
+        WorkoutRequest server = toRequest(workout);
+        WorkoutRequest merged =
+                merge(new FieldMerge(true), canonical(changes.base()), server, canonical(changes.values()));
+        if (!merged.equals(server)) {
+            replaceDetails(workout, merged);
+        }
+        return toResponse(workoutRepository.saveAndFlush(workout));
+    }
+
+    static WorkoutRequest merge(FieldMerge merge, WorkoutRequest base, WorkoutRequest server, WorkoutRequest edited) {
+        return new WorkoutRequest(
+                merge.pick("date", base.date(), server.date(), edited.date()),
+                merge.pick("workoutType", base.workoutType(), server.workoutType(), edited.workoutType()),
+                merge.pick("status", base.status(), server.status(), edited.status()),
+                merge.pick("notes", base.notes(), server.notes(), edited.notes()),
+                merge.pick("exercises", base.exercises(), server.exercises(), edited.exercises()),
+                merge.pick(
+                        "durationMinutes", base.durationMinutes(), server.durationMinutes(), edited.durationMinutes()));
+    }
+
+    static WorkoutRequest canonical(WorkoutRequest request) {
+        return new WorkoutRequest(
+                request.date(),
+                request.workoutType(),
+                request.status(),
+                FieldMerge.blankToNull(request.notes()),
+                nullSafe(request.exercises()).stream()
+                        .map(exercise -> new WorkoutExerciseRequest(
+                                exercise.exerciseName(),
+                                exercise.orderIndex(),
+                                nullSafe(exercise.sets()).stream()
+                                        .map(set -> new ExerciseSetRequest(
+                                                set.setNumber(),
+                                                FieldMerge.canonical(set.weightKg()),
+                                                set.reps(),
+                                                set.rir(),
+                                                Boolean.TRUE.equals(set.warmup())))
+                                        .sorted(Comparator.comparing(ExerciseSetRequest::setNumber))
+                                        .toList()))
+                        .sorted(Comparator.comparing(WorkoutExerciseRequest::orderIndex))
+                        .toList(),
+                request.durationMinutes());
+    }
+
+    static WorkoutRequest toRequest(Workout workout) {
+        return canonical(new WorkoutRequest(
+                workout.getDate(),
+                workout.getWorkoutType(),
+                workout.getStatus(),
+                workout.getNotes(),
+                workout.getExercises().stream().map(WorkoutService::toRequest).toList(),
+                workout.getDurationMinutes()));
+    }
+
+    private static WorkoutExerciseRequest toRequest(WorkoutExercise exercise) {
+        return new WorkoutExerciseRequest(
+                exercise.getExerciseName(),
+                exercise.getOrderIndex(),
+                exercise.getSets().stream().map(WorkoutService::toRequest).toList());
+    }
+
+    private static ExerciseSetRequest toRequest(ExerciseSet set) {
+        return new ExerciseSetRequest(
+                set.getSetNumber(), set.getWeightKg(), set.getReps(), set.getRir(), set.isWarmup());
     }
 
     /** Replaces everything except the status, which has its own update path. */

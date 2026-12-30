@@ -88,14 +88,10 @@ class DailyLogPersistenceService {
                 request.sleepMinutes(),
                 request.steps(),
                 request.energy(),
-                blankToNull(request.painNotes()),
-                blankToNull(request.recoveryNotes()),
+                FieldMerge.blankToNull(request.painNotes()),
+                FieldMerge.blankToNull(request.recoveryNotes()),
                 request.estimatedCalories(),
                 request.estimatedProteinGrams());
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
     }
 
     static void replaceDetails(DailyLog dailyLog, DailyLogRequest request) {

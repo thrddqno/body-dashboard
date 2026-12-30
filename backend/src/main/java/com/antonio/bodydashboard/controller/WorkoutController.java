@@ -1,6 +1,7 @@
 package com.antonio.bodydashboard.controller;
 
 import com.antonio.bodydashboard.dto.LastExerciseResponse;
+import com.antonio.bodydashboard.dto.WorkoutChanges;
 import com.antonio.bodydashboard.dto.WorkoutPageResponse;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.dto.WorkoutResponse;
@@ -81,5 +82,10 @@ public class WorkoutController {
     @PutMapping("/{id}")
     public WorkoutResponse updateWorkout(@PathVariable Long id, @Valid @RequestBody WorkoutRequest request) {
         return workoutService.updateWorkout(id, request);
+    }
+
+    @PatchMapping("/{id}/correction")
+    public WorkoutResponse correctWorkout(@PathVariable Long id, @Valid @RequestBody WorkoutChanges changes) {
+        return workoutService.correct(id, changes);
     }
 }

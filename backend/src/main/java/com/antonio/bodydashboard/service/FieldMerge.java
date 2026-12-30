@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -45,5 +46,15 @@ final class FieldMerge {
     /** Whether a phone change overwrote a different server edit. */
     boolean replacedServer() {
         return replacedServer;
+    }
+
+    // Canonical forms make equal values compare equal: 22.5 and 22.50, blank and missing notes.
+
+    static BigDecimal canonical(BigDecimal value) {
+        return value == null ? null : value.stripTrailingZeros();
+    }
+
+    static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }
