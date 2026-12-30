@@ -86,6 +86,7 @@ function workoutFields(workout: WorkoutInput): Fields {
     workoutType: workout.workoutType,
     status: workout.status,
     notes: blankToNull(workout.notes),
+    durationMinutes: workout.durationMinutes ?? null,
     exercises: [...(workout.exercises ?? [])]
       .sort((a, b) => a.orderIndex - b.orderIndex)
       .map(({ exerciseName, orderIndex, sets }) => ({

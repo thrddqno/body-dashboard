@@ -15,6 +15,7 @@ const fieldLabels: Record<string, string> = {
   status: 'Status',
   notes: 'Notes',
   exercises: 'Exercises and sets',
+  durationMinutes: 'Duration',
   sleepMinutes: 'Sleep',
   steps: 'Steps',
   energy: 'Energy',
@@ -27,6 +28,7 @@ const fieldLabels: Record<string, string> = {
   bodyFatPercentage: 'Body fat',
 }
 const units: Record<string, string> = {
+  durationMinutes: 'min',
   estimatedCalories: 'kcal',
   estimatedProteinGrams: 'g',
   weightKg: 'kg',

@@ -22,6 +22,7 @@ export interface WorkoutInput {
   status: WorkoutStatus
   notes: string | null
   exercises: ExerciseInput[]
+  durationMinutes?: number | null
 }
 
 /** A UUID for workouts created in the phone app. */

@@ -58,6 +58,7 @@ it('saves only exercises with sets, numbered in order', () => {
     workoutType: 'UPPER_B',
     status: 'COMPLETED',
     notes: null,
+    durationMinutes: null,
     exercises: [
       {
         exerciseName: 'Row',

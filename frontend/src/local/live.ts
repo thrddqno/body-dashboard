@@ -12,17 +12,18 @@ export type Live = {
   /** Zero when nothing is planned, so there is no progress to show. */
   total: number
   done: number
+  /** In milliseconds, for the card's own timer. Zero when the workout is not timed. */
+  startedAt: number
   figure?: string
   /** The logging screen. Adding `&finish` opens its last step. */
   path: string
 }
 
 /** What the workout card shows on the lock screen and in the app. */
-export function liveWorkout(draft: WorkoutDraft): Live | null {
+export function liveWorkout(draft: WorkoutDraft): Live {
   const exercise = draft.exercises[draft.current]
-  if (!exercise) return null
-  const planned = targetSets(exercise)
-  const logged = exercise.sets.length
+  const planned = exercise ? targetSets(exercise) : 0
+  const logged = exercise?.sets.length ?? 0
   const done = loggedSets(draft)
   const anyPlan = draft.exercises.some((item) => targetSets(item) > 0)
   // Sets beyond the plan count on both sides, so it never passes the end.
@@ -33,14 +34,16 @@ export function liveWorkout(draft: WorkoutDraft): Live | null {
   return {
     title: draft.type ? workoutType(draft.type) : 'Workout',
     // The set comes first, because a long exercise name is cut off.
-    text:
-      planned && logged >= planned
+    text: !exercise
+      ? 'No exercises yet'
+      : planned && logged >= planned
         ? `${logged} ${logged === 1 ? 'set' : 'sets'} done, ${exercise.name}`
         : `Set ${logged + 1}${planned ? ` of ${planned}` : ''}, ${exercise.name}`,
     detail: `${total ? `${done} of ${total}` : done} ${(total || done) === 1 ? 'set' : 'sets'}, ${kg} kg`,
     total,
     done,
-    figure: figureFor(exercise.name),
+    startedAt: draft.startedAt ? Date.parse(draft.startedAt) : 0,
+    figure: exercise && figureFor(exercise.name),
     path: workoutLogUrl(draft.date, draft.type || undefined, draft.workout?.id),
   }
 }
@@ -59,7 +62,6 @@ const report = (error: unknown) => console.warn('The workout card could not be u
 export async function showLive(draft: WorkoutDraft) {
   await exercisesLoaded()
   const live = liveWorkout(draft)
-  if (!live) return hideLive()
   const next = JSON.stringify(live)
   if (next === shown) return
   shown = next

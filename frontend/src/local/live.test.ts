@@ -28,6 +28,7 @@ describe('live workout', () => {
       detail: '0 of 6 sets, 0 kg',
       total: 6,
       done: 0,
+      startedAt: 0,
       figure: 'figures/lat-pulldown',
       path: '/workouts?log=2026-01-05&type=UPPER_A',
     })
@@ -52,7 +53,8 @@ describe('live workout', () => {
       figure: undefined,
     })
   })
-  it('has nothing to show before an exercise is chosen', () => {
-    expect(liveWorkout(draft([]))).toBeNull()
+  it('shows a started workout before an exercise is chosen', () => {
+    const live = liveWorkout({ ...draft([]), startedAt: '2026-01-05T10:00:00.000Z' })
+    expect(live).toMatchObject({ text: 'No exercises yet', startedAt: Date.UTC(2026, 0, 5, 10), total: 0 })
   })
 })

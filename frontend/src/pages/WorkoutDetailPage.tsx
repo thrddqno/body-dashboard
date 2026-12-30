@@ -13,7 +13,7 @@ import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
-import { formatValue, fullDate, workoutType } from '../utils/format'
+import { durationText, formatValue, fullDate, workoutType } from '../utils/format'
 
 const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
 
@@ -127,7 +127,12 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
         back="/workouts"
         context="Workout record"
         title={workoutType(workout.workoutType)}
-        description={<time dateTime={workout.date}>{fullDate(workout.date)}</time>}
+        description={
+          <>
+            <time dateTime={workout.date}>{fullDate(workout.date)}</time>
+            {workout.durationMinutes != null && `, ${durationText(workout.durationMinutes)}`}
+          </>
+        }
         action={
           canEdit
             ? !editing && (

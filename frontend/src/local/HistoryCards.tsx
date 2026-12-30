@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { statusOptions } from '../features/workouts/status'
-import { dateLabel, formatValue, workoutType } from '../utils/format'
+import { dateLabel, durationText, formatValue, workoutType } from '../utils/format'
 import { photosQuery } from './photos'
 import { newRecords, workoutVolume } from './rules'
 
@@ -38,7 +38,7 @@ export default function HistoryCards({ workouts }: { workouts: Workout[] }) {
                   <strong>{workoutType(workout.workoutType)}</strong>
                   <span className="muted small">
                     {workout.status === 'COMPLETED' && sets > 0
-                      ? `${sets} ${sets === 1 ? 'set' : 'sets'}, ${formatValue(Math.round(workoutVolume(workout)))} kg`
+                      ? `${sets} ${sets === 1 ? 'set' : 'sets'}, ${formatValue(Math.round(workoutVolume(workout)))} kg${workout.durationMinutes ? `, ${durationText(workout.durationMinutes)}` : ''}`
                       : statusOptions.find((option) => option.value === workout.status)?.label}
                   </span>
                 </span>

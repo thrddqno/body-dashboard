@@ -3985,6 +3985,13 @@ textarea.control {
   font-size: 19px;
   font-weight: var(--fw-regular);
 }
+.live-time {
+  margin-left: 8px;
+  color: var(--accent);
+  font-family: var(--ui-font);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+}
 .live-bar .muted {
   overflow: hidden;
   text-overflow: ellipsis;

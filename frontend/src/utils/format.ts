@@ -64,6 +64,21 @@ export function minutesToHours(minutes: number, decimals = 1) {
   return Number((minutes / 60).toFixed(decimals))
 }
 
+/** A running clock, such as 4:05 or 1:04:05. */
+export function elapsedTime(milliseconds: number) {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000))
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`
+}
+
+/** How long something took, such as 55 min or 1 h 5 min. */
+export function durationText(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')
+}
+
 export const hoursToMinutes = (hours: number) => Math.round(hours * 60)
 
 export function workoutType(type: string) {

@@ -4,27 +4,37 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { Routine, TrainingPlan, Workout } from '../../api/contracts'
 import { makeQueryClient } from '../../api/queries'
+import { localDate } from '../../utils/format'
+import type { WorkoutDraft } from './draft'
 import { WorkoutLogger } from './WorkoutLogger'
 
 const plan = (type: string, name: string) =>
   ({ workoutType: type, exercises: [{ name, sets: 1, reps: '8' }] }) as unknown as TrainingPlan
 const press = { exerciseName: 'Press', sets: [{ weightKg: 20, reps: 8, setNumber: 1, rir: null, warmup: false }] }
 
-function open(url = '/workouts?log=2026-12-10') {
+function view(url = '/workouts?log=2026-12-10', date = '2026-12-10') {
   const router = createMemoryRouter(
     [
-      { path: '/workouts', element: <WorkoutLogger date="2026-12-10" type="UPPER_B" /> },
+      { path: '/workouts', element: <WorkoutLogger date={date} type="UPPER_B" /> },
       { path: '*', element: <p>Elsewhere</p> },
     ],
     { initialEntries: [url] },
   )
-  const view = render(
+  const screens = render(
     <QueryClientProvider client={makeQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return { ...view, router }
+  return { ...screens, router }
 }
+/** Past days are logged, today is started. */
+const start = async (name = 'Log workout') => fireEvent.click(await screen.findByRole('button', { name }))
+async function open(url?: string) {
+  const opened = view(url)
+  await start()
+  return opened
+}
+const stored = () => JSON.parse(localStorage.getItem('body-dashboard-workout') || 'null') as WorkoutDraft | null
 const press20 = async () => {
   fireEvent.change(await screen.findByLabelText('weight'), { target: { value: '20' } })
   fireEvent.click(screen.getByRole('button', { name: 'Log set 1' }))
@@ -32,7 +42,7 @@ const press20 = async () => {
 }
 const finish = () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)
-  fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 }
 
 beforeEach(() => {
@@ -50,11 +60,11 @@ afterEach(() => vi.restoreAllMocks())
 
 it('keeps a logged set after the app is closed, and forgets it once saved', async () => {
   const create = vi.spyOn(api, 'createWorkout').mockResolvedValue({ id: 'new', workoutType: 'UPPER_B' } as Workout)
-  const first = open()
+  const first = await open()
   await press20()
   first.unmount()
 
-  const { router } = open()
+  const { router } = view()
   await screen.findByRole('button', { name: 'Change set 1, 20 × 8' })
   finish()
   await waitFor(() => expect(router.state.location.pathname).toBe('/workouts/new'))
@@ -64,16 +74,16 @@ it('keeps a logged set after the app is closed, and forgets it once saved', asyn
 })
 
 it('refuses a set without a weight', async () => {
-  open()
+  await open()
   const log = await screen.findByRole('button', { name: 'Log set 1' })
   await waitFor(() => expect(log).toBeEnabled())
   fireEvent.click(log)
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a value.')
-  expect(localStorage.getItem('body-dashboard-workout')).toBeNull()
+  expect(stored()?.exercises[0]?.sets).toEqual([])
 })
 
 it('says so when a set could not be saved', async () => {
-  open()
+  await open()
   fireEvent.change(await screen.findByLabelText('weight'), { target: { value: '20' } })
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('full')
@@ -88,7 +98,7 @@ it('completes the planned record it was opened from', async () => {
   const update = vi.spyOn(api, 'updateWorkout').mockResolvedValue(record)
   const status = vi.spyOn(api, 'updateStatus').mockResolvedValue({ ...record, status: 'COMPLETED' })
   const create = vi.spyOn(api, 'createWorkout')
-  const { router } = open('/workouts?log=2026-12-10&id=8')
+  const { router } = await open('/workouts?log=2026-12-10&id=8')
   await press20()
   finish()
   await waitFor(() => expect(router.state.location.pathname).toBe('/workouts/8'))
@@ -106,7 +116,7 @@ it('keeps the sets as a new record when the planned one was completed elsewhere'
   vi.spyOn(api, 'workout').mockResolvedValue(record)
   vi.spyOn(api, 'updateWorkout').mockRejectedValue(new ApiError(409, 'Already completed'))
   const create = vi.spyOn(api, 'createWorkout').mockResolvedValue({ ...record, id: 9 })
-  const { router } = open('/workouts?log=2026-12-10&id=8')
+  const { router } = await open('/workouts?log=2026-12-10&id=8')
   await press20()
   finish()
   await waitFor(() => expect(router.state.location.pathname).toBe('/workouts/9'))
@@ -114,7 +124,7 @@ it('keeps the sets as a new record when the planned one was completed elsewhere'
 })
 
 it('switches to another workout’s exercises and keeps what was logged', async () => {
-  open()
+  await open()
   await press20()
   fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)
   await screen.findByRole('option', { name: 'Lower A' })
@@ -122,4 +132,71 @@ it('switches to another workout’s exercises and keeps what was logged', async 
   expect(await screen.findByRole('heading', { name: 'Lower A' })).toBeVisible()
   expect(screen.getByRole('button', { name: /Press ?20 × 8/ })).toBeVisible()
   expect(screen.getByRole('button', { name: /Squat ?No sets logged/ })).toBeVisible()
+})
+
+it('starts nothing until Start is pressed', async () => {
+  const { unmount } = view()
+  await screen.findByRole('button', { name: 'Log workout' })
+  expect(screen.getByText('Press')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
+  unmount()
+  expect(stored()).toBeNull()
+})
+
+it('times today’s workout from Start, and keeps it running without any sets', async () => {
+  const today = localDate()
+  const first = view(`/workouts?log=${today}`, today)
+  await start('Start workout')
+  expect(await screen.findByRole('timer')).toHaveTextContent('0:00')
+  await waitFor(() => expect(stored()?.startedAt).toBeTruthy())
+  first.unmount()
+
+  const started = stored()!
+  localStorage.setItem(
+    'body-dashboard-workout',
+    JSON.stringify({ ...started, startedAt: new Date(Date.now() - 55 * 60_000).toISOString() }),
+  )
+  const create = vi.spyOn(api, 'createWorkout').mockResolvedValue({ id: 'new' } as unknown as Workout)
+  view(`/workouts?log=${today}`, today)
+  expect(await screen.findByRole('timer')).toHaveTextContent(/^55:0/)
+  await press20()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)
+  expect(screen.getByLabelText('Duration (minutes)')).toHaveValue('55')
+  fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+  await waitFor(() => expect(create.mock.calls[0]?.[0].durationMinutes).toBe(55))
+  await waitFor(() => expect(stored()).toBeNull())
+})
+
+it('saves a corrected duration and refuses an impossible one', async () => {
+  const create = vi.spyOn(api, 'createWorkout').mockResolvedValue({ id: 'new' } as unknown as Workout)
+  await open()
+  await press20()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Finish' })[0]!)
+  const duration = screen.getByLabelText('Duration (minutes)')
+  expect(duration).toHaveValue('')
+  fireEvent.change(duration, { target: { value: '1441' } })
+  expect(screen.getByRole('button', { name: 'Finish workout' })).toBeDisabled()
+  fireEvent.change(duration, { target: { value: '40' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+  await waitFor(() => expect(create.mock.calls[0]?.[0].durationMinutes).toBe(40))
+})
+
+it('discards a workout without sets', async () => {
+  const { router } = await open()
+  await waitFor(() => expect(stored()).not.toBeNull())
+  fireEvent.click(screen.getAllByRole('button', { name: /exercise 1 of/ })[0]!)
+  fireEvent.click(screen.getByRole('button', { name: 'Discard workout' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  expect(stored()).toBeNull()
+})
+
+it('opens a workout saved before workouts were timed', async () => {
+  const first = await open()
+  await press20()
+  first.unmount()
+  expect(stored()).not.toHaveProperty('startedAt')
+  view()
+  expect(await screen.findByRole('button', { name: 'Change set 1, 20 × 8' })).toBeVisible()
+  expect(screen.queryByRole('timer')).not.toBeInTheDocument()
 })

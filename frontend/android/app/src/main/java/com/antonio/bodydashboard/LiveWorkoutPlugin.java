@@ -65,6 +65,7 @@ public class LiveWorkoutPlugin extends Plugin {
             notifications.createNotificationChannel(channel);
             String path = call.getString("path", "/");
             Bitmap figure = figure(call.getString("figure"));
+            long startedAt = call.getLong("startedAt", 0L);
             notifications.notify(
                 ID,
                 new NotificationCompat.Builder(context, CHANNEL)
@@ -81,7 +82,10 @@ public class LiveWorkoutPlugin extends Plugin {
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
-                    .setShowWhen(false)
+                    // Android keeps this timer running, also while the app is closed.
+                    .setWhen(startedAt > 0 ? startedAt : System.currentTimeMillis())
+                    .setShowWhen(startedAt > 0)
+                    .setUsesChronometer(startedAt > 0)
                     .setTimeoutAfter(HOURS_6)
                     .build()
             );

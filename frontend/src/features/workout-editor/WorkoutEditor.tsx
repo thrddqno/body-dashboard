@@ -57,7 +57,9 @@ export function WorkoutEditor({
   const activeKey = exercise?.key
   const saved = useSave({
     save: (body: WorkoutInput) =>
-      workout ? api.updateWorkout(String(workout.id), body, started) : api.createWorkout(body),
+      workout
+        ? api.updateWorkout(String(workout.id), { ...body, durationMinutes: workout.durationMinutes }, started)
+        : api.createWorkout(body),
     success: (result) => (isRest(result.workoutType) ? 'Rest day saved.' : 'Workout saved.'),
     onCommitted: (result) => {
       cache.setQueryData(queries.workout(String(result.id)).queryKey, result)

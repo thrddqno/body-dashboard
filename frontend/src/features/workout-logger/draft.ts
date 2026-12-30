@@ -14,6 +14,8 @@ export type WorkoutDraft = {
   /** Becomes the record's ID in the app, so saving twice cannot create two workouts. */
   id: string
   date: string
+  /** When Start was pressed. Missing on past days, and on drafts from before workouts were timed. */
+  startedAt?: string
   type: string
   /** The planned workout being done, as it was when started. */
   workout: Workout | null
@@ -79,12 +81,17 @@ export function nextEntry(exercise: LoggerExercise, last: LastExercise | null | 
   }
 }
 
-export function toWorkout(draft: WorkoutDraft): WorkoutInput {
+export const maxMinutes = 1440
+export const minutesSince = (startedAt: string) =>
+  Math.min(maxMinutes, Math.max(1, Math.round((Date.now() - Date.parse(startedAt)) / 60_000)))
+
+export function toWorkout(draft: WorkoutDraft, durationMinutes: number | null = null): WorkoutInput {
   return {
     date: draft.date,
     workoutType: draft.type,
     status: 'COMPLETED',
     notes: draft.notes.trim() || null,
+    durationMinutes,
     exercises: draft.exercises
       .filter((item) => item.sets.length)
       .map((item, index) => ({

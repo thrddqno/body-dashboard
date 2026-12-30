@@ -14,6 +14,7 @@ import { statusLabels } from '../dashboard/status'
 import { DownloadGuide } from '../session-guide/DownloadGuide'
 import { loggedSets, type WorkoutDraft } from '../workout-logger/draft'
 import { draftQuery } from '../workout-logger/draftStorage'
+import { Elapsed } from '../workout-logger/Elapsed'
 import { sessionUrl, workoutLogUrl } from '../workouts/links'
 import { monthRange, recapMonth } from '../training-year/squares'
 import { DayMark } from './DayMark'
@@ -43,13 +44,16 @@ function Session({
   const isToday = date === today
   const resting = status === 'REST' || status === 'NO_PLAN'
   const title = resting ? (status === 'REST' ? 'Rest day' : 'No plan') : workoutType(day.workoutType ?? 'Workout')
-  const label = isToday
-    ? status === 'DONE'
-      ? 'Done today'
-      : resting
-        ? 'Today'
-        : 'Today’s workout'
-    : `${dateLabel(date, { weekday: 'long' })}, ${statusLabels[status].toLowerCase()}`
+  const label =
+    draft?.date === date
+      ? 'In progress'
+      : isToday
+        ? status === 'DONE'
+          ? 'Done today'
+          : resting
+            ? 'Today'
+            : 'Today’s workout'
+        : `${dateLabel(date, { weekday: 'long' })}, ${statusLabels[status].toLowerCase()}`
   let action: ReactNode = null
   if (draft?.date === date)
     action = (
@@ -66,7 +70,7 @@ function Session({
   else if (date <= today)
     action = (
       <Button asChild variant={resting ? 'secondary' : 'primary'} className="hero-action">
-        <Link to={sessionUrl(date, day)}>{resting ? 'Log a workout' : isToday ? 'Start workout' : 'Log workout'}</Link>
+        <Link to={sessionUrl(date, day)}>{resting ? 'Log a workout' : isToday ? 'View workout' : 'Log workout'}</Link>
       </Button>
     )
   const first = plan.data?.exercises[0]?.name
@@ -77,7 +81,14 @@ function Session({
       <p className="hero-label">{label}</p>
       <h2>{draft?.date === date ? workoutType(draft.type) : title}</h2>
       {draft?.date === date ? (
-        <p className="muted">{setCount(draft)}</p>
+        <p className="muted">
+          {draft.startedAt && (
+            <>
+              <Elapsed since={draft.startedAt} />,{' '}
+            </>
+          )}
+          {setCount(draft)}
+        </p>
       ) : plan.isPending ? (
         <Loading compact label="Loading training plan" />
       ) : plan.isError ? (
