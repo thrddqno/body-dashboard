@@ -10,7 +10,7 @@ import { Button } from '../components/ui'
 import { CheckIn } from '../features/today/CheckIn'
 import { dayUrl } from '../features/today/links'
 import { checkedIn, dayName, nextWorkout } from '../features/today/model'
-import { NextUp } from '../features/today/NextUp'
+import { AnalysisSummary, NextUp } from '../features/today/NextUp'
 import { WeekStrip } from '../features/today/WeekStrip'
 import { WorkoutCard } from '../features/today/WorkoutCard'
 import { weekday } from '../features/training-year/squares'
@@ -103,7 +103,6 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
   const workoutFirst = running || day?.status === 'TODAY' || day?.status === 'MISSED' || date > today
   const workout = day && (
     <WorkoutCard
-      key="workout"
       day={day}
       today={today}
       week={data.week}
@@ -116,7 +115,6 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
   )
   const checkIn = date <= today && (
     <CheckIn
-      key="check-in"
       date={date}
       today={today}
       recent={data.body.recentMetrics}
@@ -125,6 +123,30 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
       onDirty={checkInDirty}
       unsaved={unsaved}
     />
+  )
+  const checkInFirst = mobile && !workoutFirst
+  const afterwards = isToday && (
+    <>
+      {day?.status === 'DONE' && !running && checkedIn(log) && (
+        <p className="muted all-done">
+          {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}
+        </p>
+      )}
+      <NextUp />
+    </>
+  )
+  const workoutColumn = (
+    <div key="workout">
+      {workout}
+      {isToday && !mobile && <AnalysisSummary />}
+      {checkInFirst && afterwards}
+    </div>
+  )
+  const checkInColumn = (
+    <div key="check-in">
+      {checkIn}
+      {!checkInFirst && afterwards}
+    </div>
   )
   return (
     <div className="today">
@@ -150,13 +172,9 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
       ) : (
         <Loading label="Loading week" />
       )}
-      <div className="today-cards">{!mobile || workoutFirst ? [workout, checkIn] : [checkIn, workout]}</div>
-      {isToday && day?.status === 'DONE' && !running && checkedIn(log) && (
-        <p className="muted all-done">
-          {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}
-        </p>
-      )}
-      {isToday && <NextUp />}
+      <div className="today-cards">
+        {checkInFirst ? [checkInColumn, workoutColumn] : [workoutColumn, checkInColumn]}
+      </div>
       {unsaved.question}
     </div>
   )

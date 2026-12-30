@@ -3710,11 +3710,12 @@ textarea.control {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--control-line);
 }
-.today-cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.today-cards,
+.today-cards > div {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  align-items: start;
+  min-width: 0;
 }
 .card-actions {
   display: flex;
@@ -3824,21 +3825,12 @@ section.panel > .small + form {
   }
 }
 @media (min-width: 1000px) {
-  /* Both cards take the height of the taller one, with the workout's buttons at the bottom. */
+  /* Two columns that flow on their own: a card is as tall as its content, and the next one follows right under it. */
   .today-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
+    flex-direction: row;
+    align-items: flex-start;
   }
-  .today-cards > .hero {
-    display: flex;
-    flex-direction: column;
-  }
-  .today-cards > .hero > .card-actions {
-    margin-top: auto;
-    padding-top: 10px;
-  }
-  .today-cards > .day-line {
-    display: grid;
-    align-content: center;
+  .today-cards > div {
+    flex: 1;
   }
 }

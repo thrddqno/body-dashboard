@@ -10,11 +10,11 @@ import { AnalysisMarkdown } from '../analysis/AnalysisMarkdown'
 const withoutNumber = (text: string) =>
   text.replace(/^\s*(?:\*\*|__)\d+[.)](?:\*\*|__)\s+/, '').replace(/^(\s*(?:\*\*|__)?)(?:\d+[.)]\s+)/, '$1')
 
-/** The advice of the last weekly analysis, with its age. Wide screens show what it is based on beside it. */
+/** The advice of the last weekly analysis, with its age. */
 export function NextUp() {
   const analysis = useQuery(queries.analysis())
   const result = analysis.data
-  const advice = (
+  return (
     <Panel
       title="Next up"
       className="ai-panel"
@@ -53,25 +53,27 @@ export function NextUp() {
       )}
     </Panel>
   )
-  if (!result?.summary && !result?.interpretation.length) return advice
+}
+
+/** What the advice is based on. Only wide screens have room for it. */
+export function AnalysisSummary() {
+  const result = useQuery(queries.analysis()).data
+  if (!result?.summary && !result?.interpretation.length) return null
   return (
-    <div className="today-cards">
-      <Panel title="Summary" className="ai-panel analysis-prose next-up-basis" action={<Badge tone="accent">AI</Badge>}>
-        {result.summary && <AnalysisMarkdown>{result.summary}</AnalysisMarkdown>}
-        {result.interpretation.length > 0 && (
-          <section className="analysis-section">
-            <h3>Interpretation</h3>
-            <ul className="prose-list">
-              {result.interpretation.map((text, index) => (
-                <li key={index}>
-                  <AnalysisMarkdown>{text}</AnalysisMarkdown>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </Panel>
-      {advice}
-    </div>
+    <Panel title="Summary" className="ai-panel analysis-prose next-up-basis" action={<Badge tone="accent">AI</Badge>}>
+      {result.summary && <AnalysisMarkdown>{result.summary}</AnalysisMarkdown>}
+      {result.interpretation.length > 0 && (
+        <section className="analysis-section">
+          <h3>Interpretation</h3>
+          <ul className="prose-list">
+            {result.interpretation.map((text, index) => (
+              <li key={index}>
+                <AnalysisMarkdown>{text}</AnalysisMarkdown>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Panel>
   )
 }

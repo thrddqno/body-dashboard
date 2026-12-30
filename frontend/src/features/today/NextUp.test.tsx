@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
 import type { Analysis } from '../../api/contracts'
-import { NextUp } from './NextUp'
+import { AnalysisSummary, NextUp } from './NextUp'
 
 function show(result: Partial<Analysis> | null) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
@@ -11,6 +11,7 @@ function show(result: Partial<Analysis> | null) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
+        <AnalysisSummary />
         <NextUp />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -38,7 +39,7 @@ it('shows all advice in full without repeating its numbers, and says how old it 
   expect(screen.getByRole('link', { name: 'Read full weekly analysis' })).toHaveAttribute('href', '/progress/analysis')
 })
 
-it('puts the summary and interpretation before the advice', () => {
+it('shows the summary and interpretation beside the advice', () => {
   show({
     summary: 'A light week.',
     interpretation: ['**Sleep** held steady.'],
