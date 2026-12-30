@@ -3815,6 +3815,14 @@ section.panel > .small + form {
     min-width: 44px;
   }
 }
+.next-up-basis .analysis-section:first-of-type {
+  margin-top: 16px;
+}
+@media (max-width: 999.98px) {
+  .next-up-basis {
+    display: none;
+  }
+}
 @media (min-width: 1000px) {
   /* Both cards take the height of the taller one, with the workout's buttons at the bottom. */
   .today-cards {

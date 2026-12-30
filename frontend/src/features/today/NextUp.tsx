@@ -10,11 +10,11 @@ import { AnalysisMarkdown } from '../analysis/AnalysisMarkdown'
 const withoutNumber = (text: string) =>
   text.replace(/^\s*(?:\*\*|__)\d+[.)](?:\*\*|__)\s+/, '').replace(/^(\s*(?:\*\*|__)?)(?:\d+[.)]\s+)/, '$1')
 
-/** The advice of the last weekly analysis, with its age. */
+/** The advice of the last weekly analysis, with its age. Wide screens show what it is based on beside it. */
 export function NextUp() {
   const analysis = useQuery(queries.analysis())
   const result = analysis.data
-  return (
+  const advice = (
     <Panel
       title="Next up"
       className="ai-panel"
@@ -52,5 +52,26 @@ export function NextUp() {
         </TextLink>
       )}
     </Panel>
+  )
+  if (!result?.summary && !result?.interpretation.length) return advice
+  return (
+    <div className="today-cards">
+      <Panel title="Summary" className="ai-panel analysis-prose next-up-basis" action={<Badge tone="accent">AI</Badge>}>
+        {result.summary && <AnalysisMarkdown>{result.summary}</AnalysisMarkdown>}
+        {result.interpretation.length > 0 && (
+          <section className="analysis-section">
+            <h3>Interpretation</h3>
+            <ul className="prose-list">
+              {result.interpretation.map((text, index) => (
+                <li key={index}>
+                  <AnalysisMarkdown>{text}</AnalysisMarkdown>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Panel>
+      {advice}
+    </div>
   )
 }

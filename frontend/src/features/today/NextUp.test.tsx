@@ -7,7 +7,7 @@ import { NextUp } from './NextUp'
 
 function show(result: Partial<Analysis> | null) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
-  client.setQueryData(['analysis'], result && { generatedAt: '2026-12-13T00:00:00Z', ...result })
+  client.setQueryData(['analysis'], result && { generatedAt: '2026-12-13T00:00:00Z', interpretation: [], ...result })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -36,6 +36,22 @@ it('shows all advice in full without repeating its numbers, and says how old it 
   ])
   expect(screen.getByText(/From a previous week · Records changed since/)).toHaveTextContent(/^From Dec 13/)
   expect(screen.getByRole('link', { name: 'Read full weekly analysis' })).toHaveAttribute('href', '/progress/analysis')
+})
+
+it('puts the summary and interpretation before the advice', () => {
+  show({
+    summary: 'A light week.',
+    interpretation: ['**Sleep** held steady.'],
+    recommendations: ['Walk.'],
+    freshness: { previousWeek: false, updatedSinceGenerated: false },
+  })
+  expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+    'Summary',
+    'Interpretation',
+    'Next up',
+  ])
+  expect(screen.getByText('A light week.')).toBeVisible()
+  expect(screen.getByText('Sleep')).toBeVisible()
 })
 
 it('links to generating one when there is none', () => {
