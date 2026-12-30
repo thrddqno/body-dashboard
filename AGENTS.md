@@ -304,6 +304,7 @@ POST /api/workouts
 
 GET /api/daily-logs/{date}
 PUT /api/daily-logs/{date}
+PATCH /api/daily-logs/{date}
 
 GET /api/dashboard
 ```

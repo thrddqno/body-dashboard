@@ -245,41 +245,22 @@ public class SyncService {
         if (op.date() == null) {
             throw new IllegalArgumentException("date is required");
         }
-        DailyLogRequest phone = canonical(body(op, DailyLogRequest.class));
-        DailyLogRequest base = canonical(base(op, DailyLogRequest.class));
+        DailyLogRequest phone = DailyLogPersistenceService.canonical(body(op, DailyLogRequest.class));
+        DailyLogRequest base = DailyLogPersistenceService.canonical(base(op, DailyLogRequest.class));
         DailyLog log = dailyLogRepository.findLockedByDate(op.date()).orElseGet(DailyLog::new);
         boolean isNew = log.getId() == null;
-        DailyLogRequest server = isNew ? base : canonical(toRequest(log));
+        DailyLogRequest server = isNew ? base : DailyLogPersistenceService.toRequest(log);
 
         FieldMerge merge = new FieldMerge(isNewer(op, log.getEditedAt(), log.getUpdatedAt()));
-        DailyLogRequest merged = new DailyLogRequest(
-                merge.pick(
-                        "sleepMinutes",
-                        base(
-                                base.sleepMinutes(),
-                                server.sleepMinutes(),
-                                log.getImportedSleepMinutes(),
-                                phone.sleepMinutes()),
-                        server.sleepMinutes(),
-                        phone.sleepMinutes()),
-                merge.pick(
-                        "steps",
-                        base(base.steps(), server.steps(), log.getImportedSteps(), phone.steps()),
-                        server.steps(),
-                        phone.steps()),
-                merge.pick("energy", base.energy(), server.energy(), phone.energy()),
-                merge.pick("painNotes", base.painNotes(), server.painNotes(), phone.painNotes()),
-                merge.pick("recoveryNotes", base.recoveryNotes(), server.recoveryNotes(), phone.recoveryNotes()),
-                merge.pick(
-                        "estimatedCalories",
-                        base.estimatedCalories(),
-                        server.estimatedCalories(),
-                        phone.estimatedCalories()),
-                merge.pick(
-                        "estimatedProteinGrams",
-                        base.estimatedProteinGrams(),
-                        server.estimatedProteinGrams(),
-                        phone.estimatedProteinGrams()));
+        DailyLogRequest started = new DailyLogRequest(
+                base(base.sleepMinutes(), server.sleepMinutes(), log.getImportedSleepMinutes(), phone.sleepMinutes()),
+                base(base.steps(), server.steps(), log.getImportedSteps(), phone.steps()),
+                base.energy(),
+                base.painNotes(),
+                base.recoveryNotes(),
+                base.estimatedCalories(),
+                base.estimatedProteinGrams());
+        DailyLogRequest merged = DailyLogPersistenceService.merge(merge, started, server, phone);
         if (isNew || !merged.equals(server)) {
             Instant editedAt = latest(op, log.getEditedAt());
             log.setDate(op.date());
@@ -478,17 +459,6 @@ public class SyncService {
                 request.durationMinutes());
     }
 
-    private static DailyLogRequest canonical(DailyLogRequest request) {
-        return new DailyLogRequest(
-                request.sleepMinutes(),
-                request.steps(),
-                request.energy(),
-                blankToNull(request.painNotes()),
-                blankToNull(request.recoveryNotes()),
-                request.estimatedCalories(),
-                request.estimatedProteinGrams());
-    }
-
     private static BodyMetricRequest canonical(BodyMetricRequest request) {
         return new BodyMetricRequest(
                 request.date(),
@@ -541,16 +511,5 @@ public class SyncService {
     private static ExerciseSetRequest toRequest(ExerciseSet set) {
         return new ExerciseSetRequest(
                 set.getSetNumber(), set.getWeightKg(), set.getReps(), set.getRir(), set.isWarmup());
-    }
-
-    private static DailyLogRequest toRequest(DailyLog log) {
-        return new DailyLogRequest(
-                log.getSleepMinutes(),
-                log.getSteps(),
-                log.getEnergy(),
-                log.getPainNotes(),
-                log.getRecoveryNotes(),
-                log.getEstimatedCalories(),
-                log.getEstimatedProteinGrams());
     }
 }

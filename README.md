@@ -205,11 +205,11 @@ Docker publishes the backend only on host loopback at `127.0.0.1:8080`. `SERVER_
 | `create_workout` | `request`: existing WorkoutRequest fields | Saved workout |
 | `update_workout` | `id`, `request`: WorkoutRequest | Replaced editable workout; status unchanged |
 | `update_workout_status` | `id`, `request`: `{status}` | Updated workout |
-| `save_daily_log` | `date`, `request`: DailyLogRequest | Created or fully replaced daily record |
+| `save_daily_log` | `date`, `request`: only the DailyLogRequest fields to change, optional `clear`: names of fields to empty | Daily record; other fields keep their value |
 | `add_body_metric` | `request`: BodyMetricRequest | Saved measurement; weight required |
 
 Write tools apply the same DTO validation and services as REST. Read existing
-records before replacing them: omitted optional fields are cleared. Completed
+workouts before replacing them: omitted optional fields are cleared. Completed
 workouts cannot be edited. No delete or measurement-edit tool is exposed.
 Create operations must not be automatically retried; check records after an
 uncertain outcome. Tool approvals are managed by the assistant client.

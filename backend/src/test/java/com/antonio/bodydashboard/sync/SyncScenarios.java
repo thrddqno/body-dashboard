@@ -3,6 +3,7 @@ package com.antonio.bodydashboard.sync;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
+import com.antonio.bodydashboard.dto.DailyLogChanges;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.RoutineRequest;
@@ -182,6 +183,24 @@ abstract class SyncScenarios {
             assertThat(result.path("fields")).hasSize(1);
             assertThat(result.path("fields").get(0).asString()).isEqualTo("steps");
         }
+        assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(9000);
+        assertThat(dailyLogs.getByDate(DAY).sleepMinutes()).isEqualTo(450);
+    }
+
+    @Test
+    void aLaterWebSaveBeatsAnOlderPhoneEditOfTheSameField() throws Exception {
+        dailyLogs.upsert(DAY, logRequest(null, 5000, null));
+        dailyLogs.saveChanges(DAY, new DailyLogChanges(logRequest(null, 9000, null), logRequest(null, 5000, null)));
+
+        // Made on the phone before that save, and sent after it. Only the steps are in conflict.
+        JsonNode reply = sync(log(
+                Map.of("steps", 7000, "sleepMinutes", 450),
+                Map.of("steps", 5000),
+                Instant.now().minusSeconds(3600)));
+
+        assertThat(status(reply)).isEqualTo("SUPERSEDED");
+        assertThat(reply.path("results").get(0).path("fields").get(0).asString())
+                .isEqualTo("steps");
         assertThat(dailyLogs.getByDate(DAY).steps()).isEqualTo(9000);
         assertThat(dailyLogs.getByDate(DAY).sleepMinutes()).isEqualTo(450);
     }
