@@ -8,6 +8,8 @@ import { api, ApiError } from '../../api/client'
 import type { DailyLog, DailyLogInput, Energy, Measurement } from '../../api/contracts'
 import { energyLevels } from '../../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
+import { Confirm } from '../../components/Confirm'
+import { deletionWarning, measurementText } from '../../components/deletion'
 import { ModalForm } from '../../components/ModalForm'
 import { ErrorState, Loading } from '../../components/shared'
 import { Button, Choices, Disclosure, Field, Input } from '../../components/ui'
@@ -18,7 +20,7 @@ import { checkedIn, stillMissing } from './model'
 
 /** Weight and the daily log stay two records, saved by one button. */
 type Records = { log: DailyLog | null; metric: Measurement | null }
-type Failure = { part: 'weight' | 'log'; error: Error }
+type Failure = { part: 'weight' | 'deletion' | 'log'; error: Error }
 
 const energyOptions = energyLevels.map((value) => ({ value, label: workoutType(value) }))
 const bodyLimits = { min: 0.01, max: 9999.99, decimals: 2 }
@@ -51,12 +53,17 @@ const groups = {
 type Group = keyof typeof groups
 const groupNames = Object.keys(groups) as Group[]
 
+const isStatus = (error: Error, status: number) => error instanceof ApiError && error.status === status
 const failureText = ({ part, error }: Failure) =>
   part === 'log'
     ? `Sleep, energy and the rest were not saved. ${error.message}`
-    : error instanceof ApiError && error.status === 409
-      ? 'This day already has a weight, saved somewhere else. Save again to replace it with yours.'
-      : `Weight was not saved. ${error.message}`
+    : part === 'deletion'
+      ? `Weight was not deleted. ${error.message}`
+      : isStatus(error, 409)
+        ? 'This day already has a weight, saved somewhere else. Save again to replace it with yours.'
+        : isStatus(error, 404)
+          ? 'This day’s weight was deleted somewhere else. Save again to add yours.'
+          : `Weight was not saved. ${error.message}`
 
 function CheckInForm({
   date,
@@ -84,6 +91,7 @@ function CheckInForm({
   const [values, setValues] = useState(() => initial(records))
   const [bed, setBed] = useState<{ start: string; end: string } | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [asking, setAsking] = useState(false)
   const [failures, setFailures] = useState<Failure[]>([])
   const [open, setOpen] = useState(() => groupNames.filter((name) => groups[name].some((field) => values[field])))
 
@@ -108,35 +116,53 @@ function CheckInForm({
   const save = useMutation({
     mutationFn: async (send: {
       weight: (() => Promise<Measurement>) | null
+      deletion: (() => Promise<void>) | null
       log: (() => Promise<DailyLog>) | null
     }) => {
       const failed: Failure[] = []
       const attempt = <T,>(part: Failure['part'], run: (() => Promise<T>) | null) =>
         run?.().catch((error: Error) => void failed.push({ part, error }))
-      const [metric, log] = await Promise.all([attempt('weight', send.weight), attempt('log', send.log)])
-      // A weight was added elsewhere, so saving again has to correct that one.
-      const taken = failed.some(
-        ({ part, error }) => part === 'weight' && error instanceof ApiError && error.status === 409,
-      )
-      const other = taken ? (await api.measurements({ from: date, to: date }).catch(() => []))[0] : undefined
-      return { metric, log, other, failed }
+      const [saved, deleted, log] = await Promise.all([
+        attempt('weight', send.weight),
+        attempt('deletion', send.deletion && (() => send.deletion!().then(() => true))),
+        attempt('log', send.log),
+      ])
+      // It was added, changed or deleted elsewhere, so saving again has to start from what is there now.
+      const stale = failed.some(({ part, error }) => part !== 'log' && (isStatus(error, 409) || isStatus(error, 404)))
+      const other = stale
+        ? await api.measurements({ from: date, to: date }).then(
+            (found) => found[0] ?? null,
+            () => undefined,
+          )
+        : undefined
+      return { metric: deleted ? null : (saved ?? undefined), log, other, failed }
     },
     onSuccess: ({ metric, log, other, failed }) => {
-      if (metric) cache.setQueryData(queries.measurements({ from: date, to: date }).queryKey, [metric])
+      if (metric !== undefined)
+        cache.setQueryData(queries.measurements({ from: date, to: date }).queryKey, metric ? [metric] : [])
       if (log) cache.setQueryData(queries.dailyLog(date).queryKey, log)
-      if (metric) invalidateRecordViews(cache, queryKeys.measurements)
+      if (metric !== undefined) invalidateRecordViews(cache, queryKeys.measurements)
       if (log) invalidateRecordViews(cache, ['daily-logs', 'range'])
-      const saved = { metric: metric ?? other ?? started.metric, log: log ?? started.log }
+      const saved = {
+        metric: [metric, other, started.metric].find((item) => item !== undefined) ?? null,
+        log: log ?? started.log,
+      }
       setStarted(saved)
       setValues((current) => ({
         ...current,
-        ...(metric && weightValues(metric)),
+        ...(metric !== undefined && weightValues(metric)),
         ...(log && logValues(log)),
       }))
       if (log) setBed(null)
       setFailures(failed)
       if (failed.length) return
-      toast.success(checkedIn(saved.log) ? 'Check-in saved.' : stillMissing(saved.log, saved.metric != null))
+      toast.success(
+        metric === null && !log
+          ? 'Weight deleted.'
+          : checkedIn(saved.log)
+            ? 'Check-in saved.'
+            : stillMissing(saved.log, saved.metric != null),
+      )
       onSaved()
     },
   })
@@ -153,16 +179,16 @@ function CheckInForm({
     setErrors((current) => ({ ...current, [name]: '' }))
   }
 
-  function submit(event?: FormEvent) {
+  // Waist and body fat are saved with a weight, so they go with it.
+  const deleting = started.metric && !values.weightKg.trim() ? started.metric : null
+
+  function submit(event?: FormEvent, confirmed = false) {
     event?.preventDefault()
     if (pending || !dirty) return
     const tooLong = (value: string) => (value.length > 4000 ? 'Use 4,000 characters or fewer.' : undefined)
     const problems = fieldErrors({
-      weightKg: !weightChanged
-        ? undefined
-        : started.metric && !values.weightKg.trim()
-          ? 'A saved weight can be changed, not removed yet.'
-          : numberError(values.weightKg, { ...bodyLimits, required: true }),
+      weightKg:
+        !weightChanged || deleting ? undefined : numberError(values.weightKg, { ...bodyLimits, required: true }),
       waistCm: numberError(values.waistCm, bodyLimits),
       bodyFatPercentage: numberError(values.bodyFatPercentage, { ...bodyLimits, max: 100 }),
       sleepHours: bed
@@ -180,6 +206,10 @@ function CheckInForm({
     if (Object.keys(problems).length) {
       setOpen((current) => [...current, ...groupNames.filter((name) => groups[name].some((field) => problems[field]))])
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      return
+    }
+    if (deleting && !confirmed) {
+      setAsking(true)
       return
     }
     const { log, metric } = started
@@ -209,9 +239,11 @@ function CheckInForm({
     }
     setFailures([])
     save.mutate({
-      weight: weightChanged
-        ? () => (metric ? api.correctMeasurement(body, metric) : api.createMeasurement(body))
-        : null,
+      deletion: deleting && (() => api.deleteMeasurement(deleting)),
+      weight:
+        weightChanged && !deleting
+          ? () => (metric ? api.correctMeasurement(body, metric) : api.createMeasurement(body))
+          : null,
       log: logChanged ? () => api.saveDailyLog(date, input, log) : null,
     })
   }
@@ -226,7 +258,15 @@ function CheckInForm({
       <Field
         label={label}
         error={errors[name] || refused[`values.${server}`] || refused[server]}
-        hint={start[name] && !values[name].trim() ? 'Will be cleared' : imported ? 'From Mi Fitness' : options.hint}
+        hint={
+          start[name] && !values[name].trim()
+            ? name === 'weightKg'
+              ? 'Will be deleted'
+              : 'Will be cleared'
+            : imported
+              ? 'From Mi Fitness'
+              : options.hint
+        }
       >
         {(props) => (
           <Input
@@ -370,6 +410,19 @@ function CheckInForm({
         <Button type="submit" variant={primary ? 'primary' : 'secondary'} className="hero-action" disabled={!dirty}>
           {pending ? 'Saving…' : 'Save check-in'}
         </Button>
+        {started.metric && (
+          <Confirm
+            open={asking}
+            title="Delete this weight?"
+            text={`${measurementText(started.metric)}. ${deletionWarning}`}
+            action="Delete weight"
+            close={() => setAsking(false)}
+            go={() => {
+              setAsking(false)
+              submit(undefined, true)
+            }}
+          />
+        )}
       </fieldset>
     </form>
   )

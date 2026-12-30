@@ -6,6 +6,8 @@ import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Dashboard, Measurement, MeasurementInput } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
+import { DeleteRecord } from '../components/DeleteRecord'
+import { deletionWarning, measurementText } from '../components/deletion'
 import { ModalForm } from '../components/ModalForm'
 import { progressTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader, Panel, TextLink } from '../components/shared'
@@ -36,11 +38,14 @@ function MeasurementForm({
   save,
   mobile,
   onChanged,
+  onGone,
 }: {
   metric: Measurement
   save: ReturnType<typeof useMeasurementSave>
   mobile: boolean
   onChanged: (changed: boolean) => void
+  /** It was deleted, or changed elsewhere, so this form is out of date. */
+  onGone: () => void
 }) {
   const [base] = useState(metric)
   const [start] = useState({
@@ -121,6 +126,13 @@ function MeasurementForm({
         )}
       </Field>
       {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+      <DeleteRecord
+        record="measurement"
+        text={`${measurementText(base)}. ${deletionWarning}`}
+        remove={() => api.deleteMeasurement(base)}
+        onDeleted={onGone}
+        onChanged={onGone}
+      />
       <div className="form-footer">
         <Button type="submit" variant="primary" disabled={pending}>
           {pending ? 'Saving…' : 'Save measurement'}
@@ -224,6 +236,7 @@ function MeasurementRows({ history, onEdit }: { history: Measurement[]; onEdit: 
 }
 
 export function MeasurementsPage() {
+  const cache = useQueryClient()
   const history = useQuery(queries.measurements())
   const dashboard = useQuery(queries.dashboard())
   const [metric, setMetric] = useState<(typeof metrics)[number]>('Weight')
@@ -274,7 +287,19 @@ export function MeasurementsPage() {
         title="Edit measurement"
         description={editing && `${recordDate(editing.date)}. Only what you change is saved.`}
       >
-        {editing && <MeasurementForm metric={editing} save={save} mobile={mobile} onChanged={setChanged} />}
+        {editing && (
+          <MeasurementForm
+            metric={editing}
+            save={save}
+            mobile={mobile}
+            onChanged={setChanged}
+            onGone={() => {
+              invalidateRecordViews(cache, queryKeys.measurements)
+              unsaved.release()
+              close()
+            }}
+          />
+        )}
       </ModalForm>
       {unsaved.question}
       {history.isPending ? (

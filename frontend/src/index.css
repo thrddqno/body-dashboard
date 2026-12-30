@@ -1127,7 +1127,8 @@ textarea.control {
 .overlay-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Level with the content, so a question opened from a sheet also dims that sheet. */
+  z-index: 51;
   background: var(--overlay);
 }
 .overlay-content {
@@ -2099,6 +2100,9 @@ textarea.control {
   }
   .form-footer .button-primary {
     width: 100%;
+  }
+  .form-footer .button {
+    white-space: nowrap;
   }
   /* Save stays in view when the keyboard leaves the sheet little room. */
   .bottom-sheet .form-footer {

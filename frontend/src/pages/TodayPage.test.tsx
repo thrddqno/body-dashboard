@@ -319,15 +319,47 @@ describe('the check-in', () => {
     expect(saveLog.mock.calls[0]![1]).toMatchObject({ sleepMinutes: null, steps: 3000 })
   })
 
-  it('corrects the day’s weight, and does not accept an empty one', async () => {
+  it('corrects the day’s weight', async () => {
     const { user, fixWeight } = setup({ metrics: [metric] })
     const weight = await screen.findByLabelText('Weight (kg)')
     await user.clear(weight)
-    await user.click(save())
-    expect(await screen.findByText(/A saved weight can be changed/)).toBeVisible()
     await user.type(weight, '83')
     await user.click(save())
     await waitFor(() => expect(fixWeight).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 83 }), metric))
+  })
+
+  it('deletes an emptied weight only after asking, and names what goes', async () => {
+    const { user, fixWeight, saveLog, measurements } = setup({ metrics: [{ ...metric, waistCm: 90 }] })
+    const remove = vi.spyOn(api, 'deleteMeasurement').mockImplementation(async () => {
+      measurements.mockResolvedValue([])
+    })
+    await user.clear(await screen.findByLabelText('Weight (kg)'))
+    expect(screen.getByText('Will be deleted')).toBeVisible()
+    await user.click(save())
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(/Jan 7.*84 kg, waist 90 cm.*cannot be undone/)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(remove).not.toHaveBeenCalled()
+    await user.click(save())
+    await user.click(await screen.findByRole('button', { name: 'Delete weight' }))
+    expect(await screen.findByText('Weight deleted.')).toBeVisible()
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ ...metric, waistCm: 90 })
+    expect(screen.getByLabelText('Weight (kg)')).toHaveValue('')
+    expect(save()).toBeDisabled()
+    expect(fixWeight).not.toHaveBeenCalled()
+    expect(saveLog).not.toHaveBeenCalled()
+  })
+
+  it('offers to add a weight again when it was deleted somewhere else', async () => {
+    const { user, fixWeight, measurements, addWeight } = setup({ metrics: [metric] })
+    fixWeight.mockRejectedValue(new ApiError(404, 'Not found'))
+    const weight = await screen.findByLabelText('Weight (kg)')
+    await user.clear(weight)
+    await user.type(weight, '83')
+    measurements.mockResolvedValue([])
+    await user.click(save())
+    expect(await screen.findByText(/was deleted somewhere else/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(addWeight).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 83 })))
   })
 
   it('keeps the part that was not saved, and sends only that again', async () => {
