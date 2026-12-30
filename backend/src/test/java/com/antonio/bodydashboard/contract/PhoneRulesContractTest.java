@@ -148,6 +148,19 @@ class PhoneRulesContractTest {
         training.workoutVolumes()
                 .forEach(volume -> volumes.set(keys.get(volume.workoutId()), plain(volume.totalVolume())));
         assertThat(volumes).isEqualTo(contract.get("volumes"));
+        ObjectNode newRecords = mapper.createObjectNode();
+        for (var workout : workouts.getAll()) {
+            String key = keys.get(workout.id());
+            newRecords.put(key, workout.newRecords());
+            if (contract.get("volumes").has(key)) {
+                assertThat(plain(workout.volumeKg()))
+                        .as("volume of %s", key)
+                        .isEqualTo(contract.get("volumes").get(key));
+            }
+            assertThat(workouts.getById(workout.id())).isEqualTo(workout);
+        }
+        assertThat(newRecords.properties())
+                .containsExactlyInAnyOrderElementsOf(contract.get("newRecords").properties());
         for (JsonNode expected : contract.get("heaviestSets")) {
             var set = training.personalRecords().stream()
                     .filter(records ->
@@ -204,17 +217,18 @@ class PhoneRulesContractTest {
                     LocalDate.parse(text(change.get("startsOn"))),
                     routine == null ? null : UUID.fromString(routine));
         }
+        // First, because each log is saved in its own transaction and saving a workout writes the deletes above.
+        for (JsonNode log : contract.get("dailyLogs")) {
+            ObjectNode body = ((ObjectNode) log.deepCopy()).without("date");
+            dailyLogs.upsert(
+                    LocalDate.parse(log.get("date").asString()), mapper.convertValue(body, DailyLogRequest.class));
+        }
         for (JsonNode workout : contract.get("workouts")) {
             ObjectNode body = ((ObjectNode) workout.deepCopy()).without("key");
             Long id = workouts.create(mapper.convertValue(body, WorkoutRequest.class))
                     .id();
             ids.put(workout.get("key").asString(), id);
             keys.put(id, workout.get("key").asString());
-        }
-        for (JsonNode log : contract.get("dailyLogs")) {
-            ObjectNode body = ((ObjectNode) log.deepCopy()).without("date");
-            dailyLogs.upsert(
-                    LocalDate.parse(log.get("date").asString()), mapper.convertValue(body, DailyLogRequest.class));
         }
         for (JsonNode metric : contract.get("bodyMetrics")) {
             metrics.create(mapper.convertValue(metric, BodyMetricRequest.class));

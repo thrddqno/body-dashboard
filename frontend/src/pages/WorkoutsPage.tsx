@@ -3,13 +3,14 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isApp } from '../api/client'
-import type { WorkoutSummary } from '../api/contracts'
+import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { trainingTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
 import { Button, Choices, Field, SelectField } from '../components/ui'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { DayMark } from '../features/today/DayMark'
+import { workoutFacts } from '../features/workouts/facts'
 import { workoutLogUrl } from '../features/workouts/links'
 import { isRest, nameKey } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
@@ -74,11 +75,7 @@ export function WorkoutsPage() {
           )
         }
       />
-      <Panel
-        className="history-panel"
-        title="Session history"
-        subtitle={mobile ? undefined : 'Logged volume is unavailable from the workout API.'}
-      >
+      <Panel className="history-panel" title="Session history">
         {isApp && (
           <Choices
             label="Show"
@@ -212,23 +209,32 @@ export function WorkoutsPage() {
   )
 }
 
-function WorkoutRows({ workouts }: { workouts: WorkoutSummary[] }) {
+function WorkoutRows({ workouts }: { workouts: Workout[] }) {
   return (
     <ul className="phone-list" aria-label="Workout history">
-      {workouts.map(({ id, date, status, workoutType: type }) => (
-        <li key={id}>
-          <Link className="phone-row" to={`/training/workouts/${id}`}>
-            <DayMark status={isRest(type) ? 'REST' : status === 'COMPLETED' ? 'DONE' : status} />
-            <span className="row-text">
-              <strong>{workoutType(type)}</strong>
-              <span className="muted small">
-                {recordDate(date)}, {statusOptions.find((option) => option.value === status)?.label.toLowerCase()}
+      {workouts.map((workout) => {
+        const { id, date, status, workoutType: type } = workout
+        const facts = workoutFacts(workout)
+        return (
+          <li key={id}>
+            <Link className="phone-row" to={`/training/workouts/${id}`}>
+              <DayMark status={isRest(type) ? 'REST' : status === 'COMPLETED' ? 'DONE' : status} />
+              <span className="row-text">
+                <strong>{workoutType(type)}</strong>
+                <span className="muted small">
+                  {[
+                    recordDate(date),
+                    ...(facts.length
+                      ? facts
+                      : [statusOptions.find((option) => option.value === status)?.label.toLowerCase()]),
+                  ].join(', ')}
+                </span>
               </span>
-            </span>
-            <ChevronRight size={20} className="row-end" aria-hidden="true" />
-          </Link>
-        </li>
-      ))}
+              <ChevronRight size={20} className="row-end" aria-hidden="true" />
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
 }

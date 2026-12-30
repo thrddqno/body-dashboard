@@ -19,11 +19,13 @@ import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -37,8 +39,11 @@ public class WorkoutService {
 
     private final WorkoutRepository workoutRepository;
 
-    public WorkoutService(WorkoutRepository workoutRepository) {
+    private final WorkoutAnalyticsService analytics;
+
+    public WorkoutService(WorkoutRepository workoutRepository, WorkoutAnalyticsService analytics) {
         this.workoutRepository = workoutRepository;
+        this.analytics = analytics;
     }
 
     @Transactional
@@ -52,9 +57,7 @@ public class WorkoutService {
 
     @Transactional(readOnly = true)
     public List<WorkoutResponse> getAll() {
-        return workoutRepository.findAllByOrderByDateDescCreatedAtDesc().stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(workoutRepository.findAllByOrderByDateDescCreatedAtDesc());
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +72,7 @@ public class WorkoutService {
         Page<Workout> workoutPage =
                 workoutRepository.findAllByOrderByDateDescCreatedAtDescIdDesc(PageRequest.of(page, pageSize));
         return new WorkoutPageResponse(
-                workoutPage.getContent().stream().map(this::toResponse).toList(),
+                toResponses(workoutPage.getContent()),
                 workoutPage.getNumber(),
                 workoutPage.getSize(),
                 workoutPage.getTotalElements(),
@@ -79,9 +82,7 @@ public class WorkoutService {
     @Transactional(readOnly = true)
     public List<WorkoutResponse> getByDateRange(LocalDate from, LocalDate to) {
         DateRanges.requireValid("Workout", from, to);
-        return workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(from, to).stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(from, to));
     }
 
     @Transactional(readOnly = true)
@@ -116,8 +117,9 @@ public class WorkoutService {
         }
 
         replaceDetails(workout, request);
+        workoutRepository.flush();
 
-        return toResponse(workoutRepository.save(workout));
+        return toResponse(workout);
     }
 
     /**
@@ -231,6 +233,17 @@ public class WorkoutService {
     }
 
     private WorkoutResponse toResponse(Workout workout) {
+        return toResponses(List.of(workout)).getFirst();
+    }
+
+    private List<WorkoutResponse> toResponses(List<Workout> workouts) {
+        Map<Long, Integer> newRecords = analytics.newRecordCounts();
+        return workouts.stream()
+                .map(workout -> toResponse(workout, newRecords.getOrDefault(workout.getId(), 0)))
+                .toList();
+    }
+
+    private WorkoutResponse toResponse(Workout workout, int newRecords) {
         return new WorkoutResponse(
                 workout.getId(),
                 workout.getDate(),
@@ -243,7 +256,12 @@ public class WorkoutService {
                         .toList(),
                 workout.getCreatedAt(),
                 workout.getUpdatedAt(),
-                workout.getDurationMinutes());
+                workout.getDurationMinutes(),
+                workout.getExercises().stream()
+                        .mapToInt(exercise -> exercise.getSets().size())
+                        .sum(),
+                analytics.workoutVolume(workout),
+                newRecords);
     }
 
     /**

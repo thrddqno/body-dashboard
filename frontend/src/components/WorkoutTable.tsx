@@ -1,11 +1,12 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { WorkoutSummary } from '../api/contracts'
+import type { Workout } from '../api/contracts'
+import { workoutFacts } from '../features/workouts/facts'
 import { recordDate, workoutType } from '../utils/format'
 import { Status } from './shared'
 import { Table } from './ui'
 
-export function WorkoutTable({ workouts }: { workouts: WorkoutSummary[] }) {
+export function WorkoutTable({ workouts }: { workouts: Workout[] }) {
   return (
     <Table label="Workout history" className="history-table">
       <thead>
@@ -13,7 +14,7 @@ export function WorkoutTable({ workouts }: { workouts: WorkoutSummary[] }) {
           <th scope="col">Session</th>
           <th scope="col">Date</th>
           <th scope="col">Status</th>
-          <th scope="col">Logged volume</th>
+          <th scope="col">Result</th>
         </tr>
       </thead>
       <tbody>
@@ -31,7 +32,7 @@ export function WorkoutTable({ workouts }: { workouts: WorkoutSummary[] }) {
             <td>
               <Status status={workout.status} />
             </td>
-            <td className="muted">Unavailable</td>
+            <td className="muted">{workoutFacts(workout).join(', ') || '–'}</td>
           </tr>
         ))}
       </tbody>

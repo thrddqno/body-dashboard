@@ -281,6 +281,26 @@ export function newRecords(workouts: Workout[], workout: Workout): SetRecord[] {
   })
 }
 
+/** WorkoutService.toResponses: what each workout came to. Counts the same records as `newRecords`, in one pass. */
+export function withTotals(workouts: Workout[]): Workout[] {
+  const best = new Map<string, SetRecord>()
+  const counts = new Map<Workout['id'], number>()
+  for (const workout of training(workouts).sort(byDate))
+    for (const name of new Set(workout.exercises.map((exercise) => exercise.exerciseName))) {
+      const set = heaviestSet([workout], name)
+      const before = best.get(name)
+      if (!set || (before && !beats(set, before))) continue
+      best.set(name, set)
+      if (before) counts.set(workout.id, (counts.get(workout.id) ?? 0) + 1)
+    }
+  return workouts.map((workout) => ({
+    ...workout,
+    sets: workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0),
+    volumeKg: workoutVolume(workout),
+    newRecords: counts.get(workout.id) ?? 0,
+  }))
+}
+
 /** Which completed workout of its week this is, counting from 1. */
 export function numberInWeek(workouts: Workout[], workout: Workout) {
   const { start } = weekOf(workout.date)

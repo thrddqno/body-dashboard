@@ -32,6 +32,7 @@ import {
   trainingDays,
   weekdays,
   weekly,
+  withTotals,
   type HealthDay,
   type Records,
   type ScheduleChange,
@@ -258,7 +259,8 @@ export class Store {
     const { health } = await this.meta()
     if (health) state.dailyLogs = fillHealth(state.dailyLogs, JSON.parse(health) as HealthDay[])
     for (const { op } of await this.outbox()) overlay(state, op)
-    return state
+    // Again, because waiting changes can add or change workouts.
+    return { ...state, workouts: withTotals(state.workouts) }
   }
 
   async meta(): Promise<Record<string, string>> {

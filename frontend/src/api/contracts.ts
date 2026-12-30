@@ -47,6 +47,10 @@ export interface WorkoutSummary extends Omit<WorkoutInput, 'exercises'> {
 
 export interface Workout extends WorkoutSummary {
   exercises: WorkoutExercise[]
+  sets: number
+  volumeKg: number
+  /** Exercises whose heaviest set beats every earlier workout's. */
+  newRecords: number
 }
 
 export interface WorkoutPage {

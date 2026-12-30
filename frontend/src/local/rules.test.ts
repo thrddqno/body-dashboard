@@ -11,6 +11,7 @@ import {
   planFor,
   trainingDays,
   weekly,
+  withTotals,
   workoutVolume,
   type Records,
 } from './rules'
@@ -81,6 +82,12 @@ describe('rules shared with the backend', () => {
   })
   it.each(Object.entries(contract.volumes))('volume of %s', (id, expected) => {
     expect(workoutVolume(byKey(id))).toBe(expected)
+  })
+  it('new records and totals of every workout', () => {
+    const totals = withTotals(records.workouts)
+    expect(Object.fromEntries(totals.map((item) => [item.id, item.newRecords]))).toEqual(contract.newRecords)
+    for (const item of totals) expect(item.newRecords).toBe(newRecords(records.workouts, item).length)
+    expect(totals.find((item) => item.id === 'monday')).toMatchObject({ sets: 3, volumeKg: 1027.5 })
   })
   it.each(contract.heaviestSets)('heaviest $name', ({ workout, ...expected }) => {
     expect(heaviestSet(records.workouts, expected.name)).toEqual({ ...expected, workoutId: workout })

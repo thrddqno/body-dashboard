@@ -4,6 +4,7 @@ import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -79,6 +80,18 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
             @Param("excludeId") Long excludeId,
             @Param("completed") WorkoutStatus completed,
             Pageable limit);
+
+    record LoggedSet(Long workoutId, String workoutType, String exerciseName, BigDecimal weightKg, Integer reps) {}
+
+    /** Every set of the workouts with this status, oldest workout first. */
+    @Query("""
+			select new com.antonio.bodydashboard.repository.WorkoutRepository$LoggedSet(
+			w.id, w.workoutType, e.exerciseName, s.weightKg, s.reps)
+			from Workout w join w.exercises e join e.sets s
+			where w.status = :status
+			order by w.date, w.createdAt, w.id
+			""")
+    List<LoggedSet> findSetsByStatus(@Param("status") WorkoutStatus status);
 
     List<Workout> findByDateBetweenOrderByDateAscCreatedAtAsc(LocalDate start, LocalDate end);
 }

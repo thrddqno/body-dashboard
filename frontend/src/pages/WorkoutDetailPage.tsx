@@ -9,12 +9,13 @@ import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from 
 import { Button, Field, SelectField, Table } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { SettingsList } from '../features/settings/SettingsList'
+import { workoutFacts } from '../features/workouts/facts'
 import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
-import { durationText, formatValue, fullDate, workoutType } from '../utils/format'
+import { formatValue, fullDate, workoutType } from '../utils/format'
 
 const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
 
@@ -125,7 +126,7 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
         description={
           <>
             <time dateTime={workout.date}>{fullDate(workout.date)}</time>
-            {workout.durationMinutes != null && `, ${durationText(workout.durationMinutes)}`}
+            {workoutFacts(workout).map((fact) => `, ${fact}`)}
           </>
         }
         action={

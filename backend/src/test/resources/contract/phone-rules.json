@@ -896,6 +896,20 @@
       "title": "Push day"
     }
   ],
+  "newRecords": {
+    "leapDay": 0,
+    "oldBench": 0,
+    "sundayBefore": 0,
+    "monday": 0,
+    "tuesdayMissed": 0,
+    "tuesdayRest": 0,
+    "wednesdayPlanned": 0,
+    "thursdayFirst": 1,
+    "thursdaySecond": 1,
+    "fridayRest": 0,
+    "sundayPlannedType": 0,
+    "nextWeek": 1
+  },
   "volumes": {
     "oldBench": 400,
     "sundayBefore": 400,

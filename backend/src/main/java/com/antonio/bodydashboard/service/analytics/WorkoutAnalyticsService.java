@@ -8,17 +8,21 @@ import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.repository.WorkoutRepository.LoggedSet;
 import com.antonio.bodydashboard.service.TrainingPlanService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,6 +92,33 @@ public class WorkoutAnalyticsService {
                 .flatMap(exercise -> nullSafe(exercise.getSets()).stream())
                 .map(this::exerciseSetVolume)
                 .reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
+    }
+
+    /**
+     * How many exercises got a new heaviest set (then most reps) in each workout, by workout ID. Doing an exercise for
+     * the first time is not a record, and workouts without one are left out.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> newRecordCounts() {
+        Comparator<LoggedSet> heaviest =
+                Comparator.comparing(LoggedSet::weightKg).thenComparing(LoggedSet::reps);
+        Map<Long, List<LoggedSet>> byWorkout = workoutRepository.findSetsByStatus(WorkoutStatus.COMPLETED).stream()
+                .filter(set -> !WorkoutWeek.isRest(set.workoutType()))
+                .collect(Collectors.groupingBy(LoggedSet::workoutId, LinkedHashMap::new, Collectors.toList()));
+        Map<String, LoggedSet> best = new HashMap<>();
+        Map<Long, Integer> counts = new HashMap<>();
+        byWorkout.forEach((id, sets) -> sets.stream()
+                .collect(Collectors.toMap(LoggedSet::exerciseName, set -> set, BinaryOperator.maxBy(heaviest)))
+                .forEach((name, set) -> {
+                    LoggedSet before = best.get(name);
+                    if (before == null || heaviest.compare(set, before) > 0) {
+                        best.put(name, set);
+                        if (before != null) {
+                            counts.merge(id, 1, Integer::sum);
+                        }
+                    }
+                }));
+        return counts;
     }
 
     /** Every logged set counts, warm-ups included, as in {@link #workoutVolume}. */
