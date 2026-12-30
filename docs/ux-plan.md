@@ -250,7 +250,7 @@ Every current feature and its **one** home. A summary elsewhere links there.
 
 ### 5.1 Proposed deletions
 
-None of these removes a record or an ability. "Next up" was removed too, and came back below the workout and the check-in at your request, with the age of its advice.
+None of these removes a record or an ability. "Next up" was removed too, and came back below the workout and the check-in at your request, with the age of its advice. On wide screens the summary and interpretation sit beside it, under the workout.
 
 | Delete | Because |
 |---|---|

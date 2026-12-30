@@ -245,6 +245,7 @@ describe('the workout card', () => {
   it('makes up, logs or explains a missed day', async () => {
     const { user, addWorkout } = setup({ url: '/?date=2026-01-05' })
     expect(await screen.findByText('Missed · Monday')).toBeVisible()
+    expect((await card('Workout')).querySelector('.exercise-figure')).toBeInTheDocument()
     expect(await link('Do it today')).toHaveAttribute('href', `/workout/${today}?type=UPPER_A&start`)
     expect(await link('I did this')).toHaveAttribute('href', '/workout/2026-01-05?type=UPPER_A')
     await user.click(screen.getByRole('button', { name: 'Add a note' }))

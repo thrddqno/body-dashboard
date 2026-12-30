@@ -243,6 +243,7 @@ function Missed({
       tone="missed"
       label={`Missed · ${isToday ? 'Today' : dateLabel(date, { weekday: 'long' })}`}
       title={workoutType(type)}
+      figure={plan?.exercises[0]?.name}
     >
       {plan && plan.exercises.length > 0 && <p className="muted">{counted(plan.exercises.length, 'exercise')}</p>}
       {saved && <p className="record-notes">{saved}</p>}
