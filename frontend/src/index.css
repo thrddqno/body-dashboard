@@ -718,6 +718,8 @@ fieldset {
 .chart {
   height: 212px;
   min-width: 0;
+  /* The hidden tooltip can hang past the edge, and Android moves the bottom bar on a page that is too wide. */
+  overflow-x: clip;
 }
 .chart-summary {
   margin-top: 4px;
