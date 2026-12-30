@@ -150,9 +150,9 @@ export function dashboard(records: Records, goal: Dashboard['body']['goal'], tod
   }
 }
 
-/** WeeklyAnalyticsService.getCurrentWeekSummary, except the verdict. Rounded in two steps, as on the server. */
-export function weekly(records: Records, today: string): Omit<WeeklyAnalytics, 'decision'> {
-  const period = weekOf(today)
+/** WeeklyAnalyticsService.getWeekSummary, except the verdict. Rounded in two steps, as on the server. */
+export function weekly(records: Records, date: string, today: string): Omit<WeeklyAnalytics, 'decision'> {
+  const period = weekOf(date)
   const inWeek = <T extends { date: string }>(items: T[]) =>
     items.filter((item) => item.date >= period.start && item.date <= period.end)
   const logs = inWeek(records.dailyLogs)

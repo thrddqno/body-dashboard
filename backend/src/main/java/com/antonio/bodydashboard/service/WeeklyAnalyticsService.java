@@ -42,8 +42,12 @@ public class WeeklyAnalyticsService {
 
     @Transactional(readOnly = true)
     public WeeklyAnalyticsResponse getCurrentWeekSummary() {
-        LocalDate today = LocalDate.now(clock);
-        WeekRange week = WeekRange.containing(today);
+        return getWeekSummary(LocalDate.now(clock));
+    }
+
+    @Transactional(readOnly = true)
+    public WeeklyAnalyticsResponse getWeekSummary(LocalDate date) {
+        WeekRange week = WeekRange.containing(date);
         return getSummary(week.start(), week.end());
     }
 

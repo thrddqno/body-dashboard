@@ -45,13 +45,13 @@ describe('rules shared with the backend', () => {
       week: actual.week.map((day) => ({ ...day, session: key(day.session) })),
     }).toEqual(expected)
   })
-  it.each(contract.weeks)('week of $today', ({ today, start, end, ...expected }) => {
-    const { period, body, recovery, training } = weekly(records, today)
+  it.each(contract.weeks)('week of $today', ({ date, today, start, end, ...expected }) => {
+    const { period, body, recovery, training } = weekly(records, date ?? today, today)
     expect(period).toEqual({ start, end })
     expect({ ...body, ...recovery, ...training }).toEqual(expected)
   })
   it.each(contract.weekCounts)('workouts done: $name', ({ name, today, workouts, ...expected }) => {
-    const training = weekly({ ...records, workouts: workouts as unknown as Workout[] }, today).training
+    const training = weekly({ ...records, workouts: workouts as unknown as Workout[] }, today, today).training
     expect(training, name).toEqual(expected)
   })
   it.each(contract.healthImports)('health $name', ({ imported, typed, reading, expected }) => {

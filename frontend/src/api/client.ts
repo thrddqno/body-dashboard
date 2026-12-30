@@ -125,7 +125,9 @@ function changes(values: object, base: object | null): RequestOptions {
 export const api = {
   dashboard: (signal?: AbortSignal) => apiRequest<Dashboard>('/dashboard', { signal }),
   days: (range: DateRange, signal?: AbortSignal) => apiRequest<DashboardDay[]>(`/days${dateQuery(range)}`, { signal }),
-  weekly: (signal?: AbortSignal) => apiRequest<WeeklyAnalytics>('/analytics/weekly', { signal }),
+  /** @param date a day in the week, or this week without one */
+  weekly: (date?: string, signal?: AbortSignal) =>
+    apiRequest<WeeklyAnalytics>(`/analytics/weekly${query(date ? { date } : undefined)}`, { signal }),
   plan: (date: string, type?: string, signal?: AbortSignal) =>
     optional(
       apiRequest<TrainingPlan>(

@@ -24,9 +24,13 @@ public class AnalyticsController {
         this.workoutAnalyticsService = workoutAnalyticsService;
     }
 
+    /** The week containing the date, or this week without one. */
     @GetMapping("/weekly")
-    public WeeklyAnalyticsResponse getWeeklySummary() {
-        return weeklyAnalyticsService.getCurrentWeekSummary();
+    public WeeklyAnalyticsResponse getWeeklySummary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return date == null
+                ? weeklyAnalyticsService.getCurrentWeekSummary()
+                : weeklyAnalyticsService.getWeekSummary(date);
     }
 
     /** Sets and kg per training day, for the year heatmap. */
