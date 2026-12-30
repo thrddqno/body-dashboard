@@ -264,6 +264,7 @@ describe('the workout card', () => {
   it('only shows the plan of a coming day', async () => {
     setup({ url: '/?date=2026-01-08' })
     expect(await screen.findByText('Planned for tomorrow')).toBeVisible()
+    expect((await card('Workout')).querySelector('.exercise-figure')).toBeInTheDocument()
     expect(await screen.findByText('Leg Press')).toBeVisible()
     expect(screen.queryByRole('link', { name: /start|log/i })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Check-in' })).toBeNull()

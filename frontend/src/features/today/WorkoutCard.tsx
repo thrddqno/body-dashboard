@@ -348,7 +348,9 @@ export function WorkoutCard(props: CardProps) {
               ? workoutType(day.workoutType ?? '')
               : 'No workout planned'
         }
+        figure={own?.exercises[0]?.name}
       >
+        {own && own.exercises.length > 0 && <p className="muted">{counted(own.exercises.length, 'exercise')}</p>}
         {own && <PlanDetails plan={own} />}
       </Card>
     )
