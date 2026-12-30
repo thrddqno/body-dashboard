@@ -18,7 +18,7 @@ const gapLabels: Partial<Record<DataGapCode, string>> = {
   AVERAGE_SLEEP_UNAVAILABLE: 'No sleep logged in this window',
   AVERAGE_STEPS_UNAVAILABLE: 'No steps logged in this window',
   NO_RECENT_DAILY_LOGS: 'No recent daily logs',
-  ADHERENCE_UNAVAILABLE: 'No planned workouts this week',
+  ADHERENCE_UNAVAILABLE: 'No workout due yet this week',
   NO_RECENT_WORKOUTS: 'No recent workouts',
 }
 export function gapLabel(gap: DataGap) {

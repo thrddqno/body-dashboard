@@ -59,6 +59,8 @@ function Averages({ weekly }: { weekly: WeeklyAnalytics }) {
       </dl>
       <p className="muted small tiles-note">
         {shortDate(weekly.period.start)} to {shortDate(weekly.period.end)}
+        {training.extraWorkouts > 0 &&
+          ` · ${training.extraWorkouts} extra ${training.extraWorkouts === 1 ? 'workout' : 'workouts'}`}
       </p>
     </section>
   )

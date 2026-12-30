@@ -8,11 +8,17 @@ function withDaysLogged(value: string, daysLogged: number) {
   return daysLogged > 0 ? `${value} · ${daysLogged}/7 days logged` : value
 }
 
+function workoutsDone({ adherencePercentage, extraWorkouts }: WeeklyAnalytics['training']) {
+  if (!(extraWorkouts > 0)) return formatValue(adherencePercentage, '%')
+  const extra = `${extraWorkouts} extra`
+  return adherencePercentage == null ? extra : `${formatValue(adherencePercentage, '%')} · ${extra}`
+}
+
 export function WeeklySummary({ weekly }: { weekly: ReturnType<typeof useQuery<WeeklyAnalytics>> }) {
   const data = weekly.data
   const stats = data
     ? [
-        ['Adherence', formatValue(data.training.adherencePercentage, '%')],
+        ['Workouts done', workoutsDone(data.training)],
         [
           'Average sleep',
           withDaysLogged(formatValue(data.recovery.averageSleepHours, 'h'), data.recovery.sleepDaysLogged),

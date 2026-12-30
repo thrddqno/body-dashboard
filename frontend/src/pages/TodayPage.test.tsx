@@ -95,6 +95,7 @@ it('renders the training week from the dashboard snapshot with a single plan req
   expect(days).toHaveLength(7)
   expect(days[0]).toHaveTextContent('Done')
   expect(days[1]).toHaveTextContent('Missed')
+  expect(await screen.findByText('50% · 1 extra')).toBeInTheDocument()
   expect(days[6]).toHaveTextContent('No session')
   expect(days[6]).toHaveTextContent('No plan')
   expect(await screen.findByRole('heading', { name: 'Rest day' })).toBeInTheDocument()
