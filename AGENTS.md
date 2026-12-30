@@ -89,6 +89,11 @@ must never open the app's database. `Health` attaches steps and sleep from Healt
 also keeps them (`Store.setHealth`) to show them before the server has them. `SyncService` and `fillHealth` share the rule
 for which to keep: only what nobody typed. Readings never become changes in the outbox. A change that may have been sent must not be edited in place; see `takeBack`.
 
+Deleting a workout or weigh-in is its own change (`DELETE_…` in the outbox). It carries the version that was on screen, and
+is refused or waits for a decision when the record has changed since. `DeletedRecords` remembers each one, so an old copy
+never brings a record back; section 9 of `docs/ux-plan.md` has the rules. A photo is removed only for a workout the server
+lists as deleted, never for one that is merely missing.
+
 Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
 location or other metadata is kept.
 
@@ -303,11 +308,13 @@ Prefer predictable endpoints such as:
 GET  /api/body-metrics
 POST /api/body-metrics
 PATCH /api/body-metrics/{id}
+DELETE /api/body-metrics/{id}
 
 GET  /api/workouts
 GET  /api/workouts/{id}
 POST /api/workouts
 PATCH /api/workouts/{id}/correction
+DELETE /api/workouts/{id}
 
 GET /api/daily-logs/{date}
 PUT /api/daily-logs/{date}
