@@ -120,10 +120,9 @@ class OpenAiCompatibleHttpContractTest {
         assertThat(userMessage)
                 .contains(
                         "Return only one JSON object",
-                        "detailed, evidence-based weekly coaching report",
-                        "500-800 words",
+                        "2-3 actions, at most 30 words each",
                         "week-to-date snapshot",
-                        "most important supported action for the coming week",
+                        "one if-then plan",
                         "No body fat data.");
         JsonNode serializedContext = objectMapper.readTree(userMessage.substring(userMessage.indexOf("{\n")));
         assertThat(serializedContext.path("recovery").path("averageSleepHours").asDouble())
@@ -258,12 +257,14 @@ class OpenAiCompatibleHttpContractTest {
         LocalDate end = LocalDate.of(2026, 8, 30);
         return new AnalysisContext(
                 Instant.EPOCH,
+                new AnalysisContext.Today(end, end.getDayOfWeek()),
                 new AnalysisContext.Period(start, end),
                 new AnalysisContext.BodyFacts(new BigDecimal("80.00"), end, null, null),
                 new AnalysisContext.RecoveryFacts(start, end, new BigDecimal("7.3"), 8000, 5),
                 new AnalysisContext.TrainingFacts(
                         start, end, 2, 1, 0, 0, new BigDecimal("66.67"), List.of(), List.of()),
                 new AnalysisContext.ReadinessFacts("MAINTAIN", true, List.of("Workout adherence was 66.7%.")),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(DataGap.fromLegacyMessage("No body fat data.")));

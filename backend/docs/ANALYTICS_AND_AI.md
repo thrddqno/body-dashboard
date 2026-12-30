@@ -71,6 +71,7 @@ PostgreSQL
 - Current-week outcomes/volume and all-time PRs.
 - Seven recent daily logs: sleep, steps, energy, pain and recovery notes.
 - Five recent workouts: date, type, status, and notes.
+- Today's date and weekday, and the workouts scheduled in the next seven days without rest days, so advice can name real days.
 - Human-readable missing-data statements.
 
 If no weight, recovery average, workout outcome, recent daily log, or recent workout exists, `WeeklyAiAnalysisService` returns deterministic insufficient-data output without calling a provider.
@@ -82,7 +83,24 @@ If no weight, recovery average, workout outcome, recent daily log, or recent wor
 | `none` (default) | In-process no-op result; no external request |
 | `openai-compatible` | Bearer-authenticated `POST {baseUrl}/chat/completions` |
 
-OpenAI-compatible requests use the configured model, temperature `0.2`, and JSON-serialized context. The prompt forbids invented data and recalculation. Raw provider text currently becomes both `summary` and the sole `interpretation`; structured strengths/concerns/recommendations are not parsed from model output.
+OpenAI-compatible requests use the configured model, temperature `0.2`, and JSON-serialized context. The prompt forbids invented data and recalculation. Both this provider and the CLI connectors return the structured fields below.
+
+## A Plan, Not A Report
+
+The answer should take about a minute to read. `AiPrompts` asks for a 1-2 sentence focus, 2-3 actions and at most two reasons,
+one strength and one concern, each with a word limit. `AnalysisResult` keeps only the first 3 actions, 2 reasons, 1 strength
+and 1 concern, whatever the provider returns. The word limits are only asked for, not enforced. Analyses saved earlier keep their full text.
+
+| Rule in the prompt | Evidence |
+|---|---|
+| 2-3 actions | Wilson et al. 2015, meta-analysis of 150 reports: 2-3 recommendations changed more than 0, 1, or 4 and more ([doi](https://doi.org/10.1037/a0038295)). |
+| "When X, do Y" | If-then plans have a small to medium effect on physical activity ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6235272), abstract only). |
+| Return at the next planned workout | In a gym study of many programs, a small bonus for returning after a miss was the best one ([Milkman et al. 2021](https://www.hks.harvard.edu/publications/megastudies-improve-impact-applied-behavioural-science), summaries only). |
+| A short, easy session counts | One weekly session with few sets can improve beginners' fitness for about 12 weeks ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10933173), abstract only). |
+| Log one useful thing | Self-monitoring explained the most difference between programs ([Michie et al. 2009](https://pubmed.ncbi.nlm.nih.gov/19916637/), abstract only). |
+| Plain words, main point first | Simple wording and putting instructions first help recall ([Kessels 2003](https://pmc.ncbi.nlm.nih.gov/articles/PMC539473), summary only). |
+
+These are averages over groups, mostly from coached programs, not from AI advice.
 
 ## Data And Failure Boundaries
 

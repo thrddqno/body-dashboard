@@ -5,6 +5,7 @@ import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.TrainingPlanService;
 import com.antonio.bodydashboard.service.analytics.BodyAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.BodyAnalyticsSummary;
 import com.antonio.bodydashboard.service.analytics.ReadinessDecision;
@@ -15,12 +16,14 @@ import com.antonio.bodydashboard.service.analytics.Units;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
+import com.antonio.bodydashboard.service.analytics.WorkoutWeek;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +33,7 @@ public class AnalysisContextBuilder {
 
     private static final int RECENT_DAILY_LOG_LIMIT = 7;
     private static final int RECENT_WORKOUT_LIMIT = 5;
+    private static final int UPCOMING_DAYS = 7;
 
     private final Clock clock;
     private final BodyAnalyticsService bodyAnalyticsService;
@@ -38,6 +42,7 @@ public class AnalysisContextBuilder {
     private final ReadinessDecisionService readinessDecisionService;
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
+    private final TrainingPlanService trainingPlanService;
 
     public AnalysisContextBuilder(
             Clock clock,
@@ -46,7 +51,8 @@ public class AnalysisContextBuilder {
             WorkoutAnalyticsService workoutAnalyticsService,
             ReadinessDecisionService readinessDecisionService,
             DailyLogRepository dailyLogRepository,
-            WorkoutRepository workoutRepository) {
+            WorkoutRepository workoutRepository,
+            TrainingPlanService trainingPlanService) {
         this.clock = clock;
         this.bodyAnalyticsService = bodyAnalyticsService;
         this.recoveryAnalyticsService = recoveryAnalyticsService;
@@ -54,6 +60,7 @@ public class AnalysisContextBuilder {
         this.readinessDecisionService = readinessDecisionService;
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
+        this.trainingPlanService = trainingPlanService;
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +85,7 @@ public class AnalysisContextBuilder {
 
         return new AnalysisContext(
                 Instant.now(clock),
+                new AnalysisContext.Today(today, today.getDayOfWeek()),
                 new AnalysisContext.Period(weekStart, weekEnd),
                 toBodyFacts(body),
                 toRecoveryFacts(recovery),
@@ -85,7 +93,18 @@ public class AnalysisContextBuilder {
                 toReadinessFacts(weekStart, weekEnd, training),
                 recentDailyLogs,
                 recentWorkouts,
+                upcomingWorkouts(today),
                 dataGaps(body, recovery, training, recentDailyLogs, recentWorkouts));
+    }
+
+    /** The schedule from today on, so the advice can name real days. */
+    private List<AnalysisContext.UpcomingWorkout> upcomingWorkouts(LocalDate today) {
+        return trainingPlanService.scheduledWorkoutTypes(today, today.plusDays(UPCOMING_DAYS - 1)).entrySet().stream()
+                .filter(day -> !WorkoutWeek.isRest(day.getValue()))
+                .sorted(Map.Entry.comparingByKey())
+                .map(day -> new AnalysisContext.UpcomingWorkout(
+                        day.getKey(), day.getKey().getDayOfWeek(), day.getValue()))
+                .toList();
     }
 
     private AnalysisContext.ReadinessFacts toReadinessFacts(

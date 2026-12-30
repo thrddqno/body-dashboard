@@ -4,12 +4,14 @@ import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.entity.EnergyLevel;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
 public record AnalysisContext(
         Instant generatedAt,
+        Today today,
         Period currentWeek,
         BodyFacts body,
         RecoveryFacts recovery,
@@ -17,14 +19,19 @@ public record AnalysisContext(
         ReadinessFacts readiness,
         List<RecentDailyLog> recentDailyLogs,
         List<RecentWorkout> recentWorkouts,
+        List<UpcomingWorkout> upcomingWorkouts,
         List<DataGap> dataGaps) {
 
     public AnalysisContext {
         generatedAt = generatedAt == null ? Instant.now() : generatedAt;
         recentDailyLogs = recentDailyLogs == null ? List.of() : List.copyOf(recentDailyLogs);
         recentWorkouts = recentWorkouts == null ? List.of() : List.copyOf(recentWorkouts);
+        upcomingWorkouts = upcomingWorkouts == null ? List.of() : List.copyOf(upcomingWorkouts);
         dataGaps = dataGaps == null ? List.of() : List.copyOf(dataGaps);
     }
+
+    /** The local day. Weekdays are spelled out so the AI never has to work them out from a date. */
+    public record Today(LocalDate date, DayOfWeek weekday) {}
 
     public record Period(LocalDate start, LocalDate end) {}
 
@@ -83,4 +90,6 @@ public record AnalysisContext(
             String recoveryNotes) {}
 
     public record RecentWorkout(Long id, LocalDate date, String workoutType, WorkoutStatus status, String notes) {}
+
+    public record UpcomingWorkout(LocalDate date, DayOfWeek weekday, String workoutType) {}
 }
