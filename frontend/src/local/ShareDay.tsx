@@ -1,15 +1,16 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { Camera, Download, Share2, X } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Camera, Download, Share2, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { queries } from '../api/queries'
 import { ErrorState, Loading, NotFound } from '../components/shared'
 import { Button } from '../components/ui'
 import { dateLabel, isDate, localDate } from '../utils/format'
 import { cardScale } from './card'
-import { dayCard, daySide, drawDay, finishedOn, type DayCard, type DayLook } from './dayCard'
-import { photoQuery, photosQuery, sendCard, type Photo } from './photos'
+import { dayCard, daySide, drawDay, finishedOn, photoIdFor, type DayCard, type DayLook } from './dayCard'
+import { PhotoCamera } from './PhotoCamera'
+import { photoQuery, photosQuery, removePhoto, sendCard, type Photo } from './photos'
 
 const looks: { value: DayLook; label: string }[] = [
   { value: 'top', label: 'Top' },
@@ -26,15 +27,15 @@ function Preview({ card, look, photo, label }: { card: DayCard; look: DayLook; p
 
 function Day({ date }: { date: string }) {
   const navigate = useNavigate()
+  const cache = useQueryClient()
+  const [search] = useSearchParams()
   const range = { from: date, to: date }
   const days = useQuery(queries.days(range))
   const log = useQuery(queries.dailyLog(date))
   const workouts = useQuery(queries.workouts(range))
   const photos = useQuery(photosQuery)
   const done = finishedOn(workouts.data ?? [], date)
-  // With two workouts, the one that has a photo.
-  const pictured = done.find((workout) => photos.data?.[String(workout.id)]) ?? done[0]
-  const id = String(pictured?.id)
+  const id = photoIdFor(date, done, photos.data ?? {})
   const photo = useQuery({
     ...photoQuery(id, photos.data?.[id]),
     enabled: workouts.data !== undefined && photos.data !== undefined,
@@ -51,10 +52,20 @@ function Day({ date }: { date: string }) {
     },
   })
 
+  const remove = useMutation({
+    mutationFn: () => removePhoto(id),
+    onSuccess: () => {
+      setChosen(null)
+      return cache.invalidateQueries({ queryKey: photosQuery.queryKey })
+    },
+  })
+
   const failed = [days, log, workouts, photos, photo].find((query) => query.isError)
   if (failed) return <ErrorState error={failed.error} retry={() => void failed.refetch()} />
   const day = days.data?.[0]
   if (!day || log.data === undefined || photo.data === undefined) return <Loading label="Preparing your day" />
+
+  if (search.has('camera')) return <PhotoCamera id={id} onSaved={() => void navigate(-1)} />
 
   const card = dayCard(day, log.data, done)
   const look = chosen ?? (photo.data ? daySide(card, photo.data.box, photo.data.faces) : 'paper')
@@ -97,33 +108,33 @@ function Day({ date }: { date: string }) {
       {card.missing.length > 0 && (
         <p className="muted small save-note">Not recorded, so not shown: {card.missing.join(', ')}</p>
       )}
-      {share.error && (
+      {(share.error ?? remove.error) && (
         <p role="alert" className="field-error">
-          {share.error.message}
+          {(share.error ?? remove.error)?.message}
         </p>
       )}
       <div className="share-actions">
-        {pictured && (
-          <Button asChild>
-            <Link to={`/training/workouts/${id}?camera=day`}>
-              <Camera size={20} aria-hidden="true" />
-              {photo.data ? 'Change photo' : 'Add photo'}
-            </Link>
-          </Button>
-        )}
+        <Button asChild>
+          <Link to="?camera">
+            <Camera size={20} aria-hidden="true" />
+            {photo.data ? 'Change photo' : 'Add photo'}
+          </Link>
+        </Button>
         <Button disabled={share.isPending} onClick={() => send('saveToGallery')}>
           <Download size={20} aria-hidden="true" />
           Save to gallery
         </Button>
-        <Button
-          variant="primary"
-          className={pictured ? 'share-wide' : undefined}
-          disabled={share.isPending}
-          onClick={() => send('share')}
-        >
+        <Button variant="primary" className="share-wide" disabled={share.isPending} onClick={() => send('share')}>
           <Share2 size={20} aria-hidden="true" />
           Share
         </Button>
+        {/* A workout's photo is removed on the workout's own page. */}
+        {photo.data && id === date && (
+          <Button variant="ghost" className="share-wide" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <Trash2 size={18} aria-hidden="true" />
+            Remove photo
+          </Button>
+        )}
       </div>
     </div>
   )
