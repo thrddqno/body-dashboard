@@ -359,19 +359,26 @@ function CheckInForm({
           hint={start.energy && !values.energy ? 'Will be cleared' : undefined}
         >
           {({ id, 'aria-describedby': describedBy }) => (
-            <Choices
-              id={id}
-              aria-describedby={describedBy}
-              label="Energy"
-              className="choices-scale"
-              clearable
-              options={energyOptions}
-              value={(values.energy || null) as Energy | null}
-              onChange={(value) => update('energy', value ?? '')}
-            />
+            <>
+              <Choices
+                id={id}
+                aria-describedby={describedBy}
+                label="Energy"
+                className="choices-scale"
+                clearable
+                options={energyOptions}
+                value={(values.energy || null) as Energy | null}
+                onChange={(value) => update('energy', value ?? '')}
+              />
+              <p className="scale-names" aria-hidden="true">
+                <span>Very low</span>
+                {values.energy ? <strong>{workoutType(values.energy)}</strong> : <span>Tap a bar</span>}
+                <span>Very high</span>
+              </p>
+            </>
           )}
         </Field>
-        <div>
+        <div className="check-in-groups">
           {group(
             'Food',
             <>

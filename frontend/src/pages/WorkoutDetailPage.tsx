@@ -1,21 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, Pencil, Share2 } from 'lucide-react'
+import { CircleCheck, Dumbbell, Pencil, Share2 } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isApp } from '../api/client'
 import type { Workout, WorkoutStatus } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
 import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from '../components/shared'
+import { CompareBars, Compared, Tile, Tiles } from '../components/tiles'
 import { Button, Field, SelectField, Table } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { SettingsList } from '../features/settings/SettingsList'
-import { workoutFacts } from '../features/workouts/facts'
+import { counted, timeBefore, workoutFacts } from '../features/workouts/facts'
 import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
-import { formatValue, fullDate, workoutType } from '../utils/format'
+import { durationText, formatValue, fullDate, shortDate, workoutType } from '../utils/format'
 
 const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
 
@@ -115,9 +116,38 @@ function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => 
   return <WorkoutEditor date={workout.date} plan={matchingPlan} workout={workout} onCancel={onCancel} />
 }
 
+/** What was done, beside the last workout of the same name. */
+function WorkoutTiles({ workout }: { workout: Workout }) {
+  const all = useQuery(queries.workouts()).data
+  const before = all && timeBefore(workout, all)
+  const when = before ? `on ${shortDate(before.date)}` : ''
+  const { volumeKg, sets, durationMinutes, newRecords } = workout
+  return (
+    <Tiles label="Workout totals">
+      <Tile title="Kg lifted" icon={Dumbbell} value={Math.round(volumeKg)} size="lead">
+        <Compared now={Math.round(volumeKg)} before={before && Math.round(before.volumeKg)} when={when} />
+        <CompareBars
+          rows={[
+            { label: 'This time', value: volumeKg },
+            { label: 'Last time', value: before?.volumeKg },
+          ]}
+        />
+        {newRecords > 0 && <p className="small">{counted(newRecords, 'new record')}</p>}
+      </Tile>
+      <Tile title="Sets" value={sets}>
+        <Compared now={sets} before={before?.sets} when={when} />
+      </Tile>
+      <Tile title="Time" value={durationMinutes ? durationText(durationMinutes) : null}>
+        <Compared now={durationMinutes} before={before?.durationMinutes} unit="min" when={when} />
+      </Tile>
+    </Tiles>
+  )
+}
+
 function WorkoutDetails({ workout }: { workout: Workout }) {
   const [editing, setEditing] = useState(false)
   const completed = workout.status === 'COMPLETED'
+  const totals = completed && workout.sets > 0 && !editing
   return (
     <>
       <PageHeader
@@ -126,7 +156,7 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
         description={
           <>
             <time dateTime={workout.date}>{fullDate(workout.date)}</time>
-            {workoutFacts(workout).map((fact) => `, ${fact}`)}
+            {!totals && workoutFacts(workout).map((fact) => `, ${fact}`)}
           </>
         }
         action={
@@ -153,6 +183,7 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
       ) : (
         <div className="detail-grid">
           <div className="page-stack">
+            {totals && <WorkoutTiles workout={workout} />}
             {workout.exercises.length ? (
               workout.exercises.map((exercise) => (
                 <Panel key={exercise.id} title={exercise.exerciseName}>

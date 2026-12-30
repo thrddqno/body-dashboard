@@ -1,5 +1,6 @@
 import type { Workout } from '../../api/contracts'
 import { durationText, formatValue } from '../../utils/format'
+import { nameKey } from './rest'
 
 export const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
@@ -13,3 +14,15 @@ export function workoutFacts({ status, sets, volumeKg, newRecords, durationMinut
     durationMinutes && durationText(durationMinutes),
   ].filter((fact): fact is string => Boolean(fact))
 }
+
+/** The last finished workout of the same name before this one. */
+export const timeBefore = (workout: Workout, all: Workout[]) =>
+  all
+    .filter(
+      (item) =>
+        item.status === 'COMPLETED' &&
+        item.sets > 0 &&
+        item.date < workout.date &&
+        nameKey(item.workoutType) === nameKey(workout.workoutType),
+    )
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0]

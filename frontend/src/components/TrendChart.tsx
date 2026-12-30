@@ -54,7 +54,7 @@ export default function TrendChart({
                 <XAxis
                   dataKey="date"
                   tickFormatter={shortDate}
-                  tick={{ fill: 'var(--muted)', fontSize: 11 }}
+                  tick={{ fill: 'var(--muted)', fontSize: 'var(--fs-label)' }}
                   axisLine={false}
                   tickLine={false}
                   minTickGap={16}
@@ -64,7 +64,7 @@ export default function TrendChart({
                   width={47}
                   tickFormatter={(value) => formatValue(Number(value))}
                   domain={target == null && unit === 'kg' ? ['auto', 'auto'] : [0, 'auto']}
-                  tick={{ fill: 'var(--muted)', fontSize: 11 }}
+                  tick={{ fill: 'var(--muted)', fontSize: 'var(--fs-label)' }}
                   axisLine={false}
                   tickLine={false}
                   tickMargin={5}
@@ -77,7 +77,7 @@ export default function TrendChart({
                   contentStyle={{
                     background: 'var(--surface-raised)',
                     border: '1px solid var(--control-line)',
-                    borderRadius: 7,
+                    borderRadius: 'var(--control-radius)',
                   }}
                   labelStyle={{ color: 'var(--ink)' }}
                   itemStyle={{ color: 'var(--muted)' }}
