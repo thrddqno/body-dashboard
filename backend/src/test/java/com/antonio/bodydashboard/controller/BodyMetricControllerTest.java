@@ -1,6 +1,7 @@
 package com.antonio.bodydashboard.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -100,6 +102,30 @@ class BodyMetricControllerTest {
         correct(id + 1, base, base).andExpect(status().isNotFound());
         assertThat(bodyMetricRepository.findById(id).orElseThrow().getWeightKg())
                 .isEqualByComparingTo("81.5");
+    }
+
+    @Test
+    void deletesTheVersionThatWasSeenAndDoesNoHarmTwice() throws Exception {
+        long id = saved("81.50", "90.0");
+        delete(id, "{\"date\":\"2026-08-30\",\"weightKg\":81.5}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(containsString("changed")));
+        assertThat(bodyMetricRepository.count()).isEqualTo(1);
+
+        String seen = "{\"id\":1,\"date\":\"2026-08-30\",\"weightKg\":81.5,\"waistCm\":90}";
+        delete(id, seen).andExpect(status().isNoContent());
+        assertThat(bodyMetricRepository.count()).isZero();
+        delete(id, seen).andExpect(status().isNoContent());
+        delete(id + 1, seen).andExpect(status().isNotFound());
+
+        saved("80", null);
+        assertThat(bodyMetricRepository.count()).isEqualTo(1);
+    }
+
+    private ResultActions delete(long id, String seen) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.delete("/api/body-metrics/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(seen));
     }
 
     private long saved(String weight, String waist) {

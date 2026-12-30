@@ -16,6 +16,7 @@ import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
+import com.antonio.bodydashboard.exception.RecordChangedException;
 import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
@@ -41,7 +42,11 @@ public class WorkoutService {
 
     private final WorkoutAnalyticsService analytics;
 
-    public WorkoutService(WorkoutRepository workoutRepository, WorkoutAnalyticsService analytics) {
+    private final DeletedRecords deletedRecords;
+
+    public WorkoutService(
+            WorkoutRepository workoutRepository, WorkoutAnalyticsService analytics, DeletedRecords deletedRecords) {
+        this.deletedRecords = deletedRecords;
         this.workoutRepository = workoutRepository;
         this.analytics = analytics;
     }
@@ -136,6 +141,33 @@ public class WorkoutService {
             replaceDetails(workout, merged);
         }
         return toResponse(workoutRepository.saveAndFlush(workout));
+    }
+
+    /** Deleting again does no harm. @param seen the version on screen when it was deleted */
+    @Transactional
+    public void delete(Long id, WorkoutRequest seen) {
+        Workout workout = workoutRepository.findLockedById(id).orElse(null);
+        if (workout == null) {
+            if (deletedRecords.contains(DeletedRecords.Kind.WORKOUT, id)) {
+                return;
+            }
+            throw new WorkoutNotFoundException(id);
+        }
+        if (!canonical(seen).equals(toRequest(workout))) {
+            throw new RecordChangedException("workout");
+        }
+        remove(workout, Instant.now());
+    }
+
+    void remove(Workout workout, Instant at) {
+        deletedRecords.remember(
+                DeletedRecords.Kind.WORKOUT,
+                workout.getId(),
+                workout.getClientId(),
+                workout.getDate(),
+                toRequest(workout),
+                at);
+        workoutRepository.delete(workout);
     }
 
     static WorkoutRequest merge(FieldMerge merge, WorkoutRequest base, WorkoutRequest server, WorkoutRequest edited) {

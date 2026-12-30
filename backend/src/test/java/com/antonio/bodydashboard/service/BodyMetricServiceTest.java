@@ -22,7 +22,7 @@ class BodyMetricServiceTest {
         ConstraintViolationException constraint = mock(ConstraintViolationException.class);
         when(constraint.getConstraintName()).thenReturn("public.\"uq_body_metrics_date\"");
         when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate", constraint));
-        BodyMetricService service = new BodyMetricService(repository);
+        BodyMetricService service = new BodyMetricService(repository, null);
 
         assertThatThrownBy(() -> service.create(request())).isInstanceOf(DuplicateBodyMetricDateException.class);
     }
@@ -32,7 +32,7 @@ class BodyMetricServiceTest {
         BodyMetricRepository repository = mock(BodyMetricRepository.class);
         DataIntegrityViolationException failure = new DataIntegrityViolationException("other failure");
         when(repository.saveAndFlush(any())).thenThrow(failure);
-        BodyMetricService service = new BodyMetricService(repository);
+        BodyMetricService service = new BodyMetricService(repository, null);
 
         assertThatThrownBy(() -> service.create(request())).isSameAs(failure);
     }

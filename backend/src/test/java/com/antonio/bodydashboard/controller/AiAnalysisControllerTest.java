@@ -37,6 +37,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -45,6 +46,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AiAnalysisControllerTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private MockMvc mockMvc;
@@ -67,6 +71,7 @@ class AiAnalysisControllerTest {
     @BeforeEach
     void setUp() {
         weeklyAiAnalysisRepository.deleteAll();
+        jdbcTemplate.update("delete from deleted_records");
         workoutRepository.deleteAll();
         dailyLogRepository.deleteAll();
         bodyMetricRepository.deleteAll();
@@ -143,6 +148,12 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath("$.dataGaps[1].message").value("A retired gap message."))
                 .andExpect(jsonPath("$.freshness.previousWeek").value(false))
                 .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(false));
+
+        // Deleting a record changes what the analysis was about too.
+        jdbcTemplate.update("insert into deleted_records (kind, record_id, record_date, contents_json, deleted_at)"
+                + " values ('WORKOUT', 1, date '2026-08-26', '{}', timestamp '2026-08-29 08:00:00')");
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+                .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
     }
 
     @Test

@@ -29,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -520,6 +521,30 @@ class WorkoutControllerTest {
         return mockMvc.perform(patch("/api/workouts/{id}/correction", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)));
+    }
+
+    @Test
+    void deletesAFinishedWorkoutWithItsSetsAndDoesNoHarmTwice() throws Exception {
+        WorkoutRequest seen = workoutRequest(
+                LocalDate.of(2026, 8, 26),
+                "PULL",
+                WorkoutStatus.COMPLETED,
+                List.of(exerciseRequest("Lat Pulldown", 1, List.of(setRequest(1, "50.00", 12, 2, false)))));
+        Long id = createWorkout(seen);
+        delete(id, workoutRequest(seen.date(), "PULL", WorkoutStatus.COMPLETED, List.of()))
+                .andExpect(status().isConflict());
+        assertThat(workoutRepository.count()).isEqualTo(1);
+
+        delete(id, seen).andExpect(status().isNoContent());
+        assertThat(workoutRepository.count()).isZero();
+        delete(id, seen).andExpect(status().isNoContent());
+        delete(id + 1, seen).andExpect(status().isNotFound());
+    }
+
+    private ResultActions delete(Long id, WorkoutRequest seen) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.delete("/api/workouts/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(seen)));
     }
 
     @Test

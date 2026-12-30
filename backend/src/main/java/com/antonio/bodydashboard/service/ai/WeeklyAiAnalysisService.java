@@ -7,6 +7,7 @@ import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WeeklyAiAnalysisRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.DeletedRecords;
 import com.antonio.bodydashboard.service.analytics.Units;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import java.math.BigDecimal;
@@ -40,6 +41,7 @@ public class WeeklyAiAnalysisService {
     private final BodyMetricRepository bodyMetricRepository;
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
+    private final DeletedRecords deletedRecords;
 
     public WeeklyAiAnalysisService(
             AnalysisContextBuilder analysisContextBuilder,
@@ -49,7 +51,8 @@ public class WeeklyAiAnalysisService {
             Clock clock,
             BodyMetricRepository bodyMetricRepository,
             DailyLogRepository dailyLogRepository,
-            WorkoutRepository workoutRepository) {
+            WorkoutRepository workoutRepository,
+            DeletedRecords deletedRecords) {
         this.analysisContextBuilder = analysisContextBuilder;
         this.aiProvider = aiProvider;
         this.repository = repository;
@@ -58,6 +61,7 @@ public class WeeklyAiAnalysisService {
         this.bodyMetricRepository = bodyMetricRepository;
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
+        this.deletedRecords = deletedRecords;
     }
 
     public WeeklyAiAnalysisResponse analyzeCurrentWeek() {
@@ -86,7 +90,8 @@ public class WeeklyAiAnalysisService {
         LocalDateTime generated = LocalDateTime.ofInstant(entity.getGeneratedAt(), ZoneId.systemDefault());
         boolean updated = bodyMetricRepository.existsByCreatedAtAfter(generated)
                 || dailyLogRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
-                || workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated);
+                || workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
+                || deletedRecords.anySince(entity.getGeneratedAt());
         return new WeeklyAiAnalysisResponse.Freshness(previousWeek, updated);
     }
 

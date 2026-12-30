@@ -8,6 +8,7 @@ import com.antonio.bodydashboard.exception.BodyMetricNotFoundException;
 import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.PersistenceConstraintViolation;
+import com.antonio.bodydashboard.exception.RecordChangedException;
 import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import java.time.Instant;
@@ -21,9 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class BodyMetricService {
 
     private final BodyMetricRepository bodyMetricRepository;
+    private final DeletedRecords deletedRecords;
 
-    public BodyMetricService(BodyMetricRepository bodyMetricRepository) {
+    public BodyMetricService(BodyMetricRepository bodyMetricRepository, DeletedRecords deletedRecords) {
         this.bodyMetricRepository = bodyMetricRepository;
+        this.deletedRecords = deletedRecords;
     }
 
     @Transactional
@@ -61,6 +64,28 @@ public class BodyMetricService {
             replaceDetails(metric, merged);
         }
         return BodyMetricMapper.toResponse(metric);
+    }
+
+    /** Deleting again does no harm. @param seen the version on screen when it was deleted */
+    @Transactional
+    public void delete(Long id, BodyMetricRequest seen) {
+        BodyMetric metric = bodyMetricRepository.findLockedById(id).orElse(null);
+        if (metric == null) {
+            if (deletedRecords.contains(DeletedRecords.Kind.BODY_METRIC, id)) {
+                return;
+            }
+            throw new BodyMetricNotFoundException(id);
+        }
+        if (!canonical(seen).equals(toRequest(metric))) {
+            throw new RecordChangedException("measurement");
+        }
+        remove(metric, Instant.now());
+    }
+
+    void remove(BodyMetric metric, Instant at) {
+        deletedRecords.remember(
+                DeletedRecords.Kind.BODY_METRIC, metric.getId(), null, metric.getDate(), toRequest(metric), at);
+        bodyMetricRepository.delete(metric);
     }
 
     static BodyMetricRequest merge(

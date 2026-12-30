@@ -17,6 +17,7 @@ import com.antonio.bodydashboard.entity.Routine;
 import com.antonio.bodydashboard.entity.ScheduleChange;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
+import com.antonio.bodydashboard.exception.RecordDeletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
@@ -67,6 +68,7 @@ public class SyncService {
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
+    private final DeletedRecords deletedRecords;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate write;
     private final TransactionTemplate snapshot;
@@ -87,6 +89,7 @@ public class SyncService {
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
+            DeletedRecords deletedRecords,
             JdbcTemplate jdbc,
             PlatformTransactionManager transactionManager,
             Validator validator,
@@ -104,6 +107,7 @@ public class SyncService {
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
+        this.deletedRecords = deletedRecords;
         this.jdbc = jdbc;
         this.write = new TransactionTemplate(transactionManager);
         this.snapshot = new TransactionTemplate(transactionManager);
@@ -127,6 +131,7 @@ public class SyncService {
                     workoutService.getAll(),
                     workoutRepository.findByClientIdNotNull().stream()
                             .collect(Collectors.toMap(Workout::getId, Workout::getClientId)),
+                    deletedRecords.workoutIds(),
                     dailyLogService.getAll(),
                     bodyMetricService.getAll(),
                     routineService.getAll(),
@@ -146,6 +151,8 @@ public class SyncService {
                 // The website may have created the same day's record meanwhile; the second attempt merges into it.
                 return applyOnce(op);
             }
+        } catch (RecordDeletedException exception) {
+            return new Result(op.id(), Status.DELETED, List.of(), exception.getMessage());
         } catch (WorkoutNotFoundException | InvalidRequestException | IllegalArgumentException exception) {
             return rejected(op, exception.getMessage());
         } catch (DataIntegrityViolationException | JacksonException exception) {
@@ -174,22 +181,67 @@ public class SyncService {
                         case SAVE_BODY_METRIC -> saveBodyMetric(op);
                         case SAVE_ROUTINE -> saveRoutine(op);
                         case SAVE_SCHEDULE -> saveSchedule(op);
+                        case DELETE_WORKOUT -> deleteWorkout(op);
+                        case DELETE_BODY_METRIC -> deleteBodyMetric(op);
                     };
-            List<String> kept = outcome.merge().keptFromServer();
+            List<String> kept = outcome.kept();
             Result result = kept.isEmpty()
                     ? new Result(op.id(), Status.APPLIED, List.of(), null)
                     : new Result(op.id(), Status.SUPERSEDED, kept, "A newer change was already on the server");
             jdbc.update(
                     "update applied_sync_ops set result_json = ?, replaced_json = ? where id = ?",
                     objectMapper.writeValueAsString(result),
-                    outcome.merge().replacedServer() ? objectMapper.writeValueAsString(outcome.before()) : null,
+                    outcome.replaced() == null ? null : objectMapper.writeValueAsString(outcome.replaced()),
                     op.id());
             return result;
         });
     }
 
-    /** What the merge did, and the server's version from before it. */
-    private record Outcome(FieldMerge merge, Object before) {}
+    /** Fields the server kept, and its earlier version when the phone replaced an edit in it. */
+    private record Outcome(List<String> kept, Object replaced) {
+        static Outcome of(FieldMerge merge, Object before) {
+            return new Outcome(merge.keptFromServer(), merge.replacedServer() ? before : null);
+        }
+    }
+
+    private Outcome deleteWorkout(SyncRequest.Op op) {
+        if (op.workoutId() == null && op.clientId() == null) {
+            throw new IllegalArgumentException("A workout ID is required");
+        }
+        Optional<Workout> found = op.workoutId() != null
+                ? workoutRepository.findLockedById(op.workoutId())
+                : workoutRepository.findLockedByClientId(op.clientId());
+        List<String> unseen = found.map(workout -> differing(
+                        WorkoutService.canonical(base(op, WorkoutRequest.class)), WorkoutService.toRequest(workout)))
+                .orElse(List.of());
+        if (unseen.isEmpty()) {
+            found.ifPresent(workout -> workoutService.remove(workout, occurredAt(op)));
+        }
+        return new Outcome(unseen, null);
+    }
+
+    private Outcome deleteBodyMetric(SyncRequest.Op op) {
+        if (op.date() == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        Optional<BodyMetric> found = bodyMetricRepository.findLockedByDate(op.date());
+        List<String> unseen = found.map(metric -> differing(
+                        BodyMetricService.canonical(base(op, BodyMetricRequest.class)),
+                        BodyMetricService.toRequest(metric)))
+                .orElse(List.of());
+        if (unseen.isEmpty()) {
+            found.ifPresent(metric -> bodyMetricService.remove(metric, occurredAt(op)));
+        }
+        return new Outcome(unseen, null);
+    }
+
+    private List<String> differing(Object seen, Object server) {
+        Map<String, Object> before = objectMapper.convertValue(seen, new TypeReference<>() {});
+        Map<String, Object> now = objectMapper.convertValue(server, new TypeReference<>() {});
+        return now.keySet().stream()
+                .filter(field -> !Objects.equals(before.get(field), now.get(field)))
+                .toList();
+    }
 
     private Outcome saveWorkout(SyncRequest.Op op) {
         WorkoutRequest phone = WorkoutService.canonical(body(op, WorkoutRequest.class));
@@ -212,7 +264,7 @@ public class SyncService {
             }
             workoutRepository.saveAndFlush(workout);
         }
-        return new Outcome(merge, server);
+        return Outcome.of(merge, server);
     }
 
     /** Empty when the phone is sending a workout the server has never seen. */
@@ -220,12 +272,18 @@ public class SyncService {
         if (op.workoutId() != null) {
             return Optional.of(workoutRepository
                     .findLockedById(op.workoutId())
-                    .orElseThrow(() -> new WorkoutNotFoundException(op.workoutId())));
+                    .orElseThrow(() -> deletedRecords.contains(DeletedRecords.Kind.WORKOUT, op.workoutId())
+                            ? new RecordDeletedException("workout")
+                            : new WorkoutNotFoundException(op.workoutId())));
         }
         if (op.clientId() == null) {
             throw new IllegalArgumentException("A workout ID is required");
         }
-        return workoutRepository.findLockedByClientId(op.clientId());
+        Optional<Workout> workout = workoutRepository.findLockedByClientId(op.clientId());
+        if (workout.isEmpty() && deletedRecords.containsWorkout(op.clientId())) {
+            throw new RecordDeletedException("workout");
+        }
+        return workout;
     }
 
     private Outcome saveDailyLog(SyncRequest.Op op) {
@@ -255,7 +313,7 @@ public class SyncService {
             log.setEditedAt(editedAt);
             dailyLogRepository.saveAndFlush(log);
         }
-        return new Outcome(merge, server);
+        return Outcome.of(merge, server);
     }
 
     /** Fills what nobody typed. It is not an edit, so it leaves editedAt alone. */
@@ -308,6 +366,13 @@ public class SyncService {
         BodyMetricRequest base = BodyMetricService.canonical(base(op, BodyMetricRequest.class));
         BodyMetric metric = bodyMetricRepository.findLockedByDate(phone.date()).orElseGet(BodyMetric::new);
         boolean isNew = metric.getId() == null;
+        // A weigh-in is known by its date. One made after the deletion is a new record.
+        if (isNew
+                && (op.base() == null
+                        ? deletedRecords.containsMetricDeletedAfter(phone.date(), occurredAt(op))
+                        : deletedRecords.containsMetric(phone.date()))) {
+            throw new RecordDeletedException("measurement");
+        }
         BodyMetricRequest server = isNew ? base : BodyMetricService.toRequest(metric);
 
         FieldMerge merge = new FieldMerge(isNewer(op, metric.getEditedAt(), metric.getCreatedAt()));
@@ -318,7 +383,7 @@ public class SyncService {
             metric.setEditedAt(editedAt);
             bodyMetricRepository.saveAndFlush(metric);
         }
-        return new Outcome(merge, server);
+        return Outcome.of(merge, server);
     }
 
     private Outcome saveRoutine(SyncRequest.Op op) {
@@ -342,7 +407,7 @@ public class SyncService {
         if (isNew || !merged.equals(server)) {
             routineService.replaceDetails(routine, merged, latest(op, routine.getEditedAt()), madeOn(op));
         }
-        return new Outcome(merge, server);
+        return Outcome.of(merge, server);
     }
 
     /** Each weekday is a field with its own edit time. */
@@ -360,7 +425,7 @@ public class SyncService {
             UUID merged = merge.pick(day.name(), base.get(day), stored, routine, isNewer(op, editedAt, null));
             routineService.setDay(changes, day, merged, latest(op, editedAt), madeOn(op));
         });
-        return new Outcome(merge, server);
+        return Outcome.of(merge, server);
     }
 
     private Map<DayOfWeek, UUID> week(Map<String, Object> days) {

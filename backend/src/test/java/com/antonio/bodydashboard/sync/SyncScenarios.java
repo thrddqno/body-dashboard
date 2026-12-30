@@ -92,6 +92,7 @@ abstract class SyncScenarios {
         dailyLogRepository.deleteAll();
         metricRepository.deleteAll();
         jdbc.update("delete from applied_sync_ops");
+        jdbc.update("delete from deleted_records");
         jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         jdbc.update("delete from routines where id not in"
                 + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
@@ -590,6 +591,136 @@ abstract class SyncScenarios {
         assertThat(message(sync(routine(UPPER_A, routineBody("UPPER_A", false, "Curl"), base, Instant.now()))))
                 .contains("deleted");
         assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, null);
+    }
+
+    @Test
+    void aDeletionReachesTheServerOnceAndRemembersWhatWasDeleted() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var body = workoutBody("COMPLETED", "22.5", 10);
+        sync(workout(null, clientId, body, null, Instant.now()));
+        metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.60"), null, null));
+        var workout = deleteWorkout(null, clientId, body);
+        var metric = deleteMetric(metricBody("72.6"), Instant.now());
+
+        JsonNode reply = sync(workout, metric);
+        assertThat(reply.path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+        assertThat(reply.path("workouts")).isEmpty();
+        assertThat(reply.path("bodyMetrics")).isEmpty();
+        assertThat(reply.path("deletedWorkouts").get(0).asString()).isEqualTo(clientId.toString());
+        assertThat(jdbc.queryForList("select contents_json from deleted_records order by id", String.class))
+                .satisfiesExactly(
+                        contents -> assertThat(contents).contains("UPPER_B", "22.5"),
+                        contents -> assertThat(contents).contains(DAY.toString(), "72.6"));
+
+        // Again under the same ID, and as another change from a phone that did not know.
+        sync(workout, metric);
+        assertThat(sync(deleteWorkout(null, clientId, body), deleteMetric(metricBody("72.6"), Instant.now()))
+                        .path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("APPLIED"));
+        assertThat(jdbc.queryForObject("select count(*) from deleted_records", Long.class))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void anEditNeverBringsBackAWorkoutDeletedOnTheServer() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var body = workoutBody("COMPLETED", "22.5", 10);
+        sync(workout(null, clientId, body, null, Instant.now()));
+        Long fromPhone = workoutRepository.findAll().getFirst().getId();
+        Long fromWebsite = workouts.create(workoutRequest(WorkoutStatus.COMPLETED, "22.5", 10))
+                .id();
+        assertThat(delete("/api/workouts/" + fromPhone, body)).isEqualTo(204);
+        assertThat(delete("/api/workouts/" + fromWebsite, body)).isEqualTo(204);
+
+        var edit = workoutBody("COMPLETED", "25", 10);
+        JsonNode reply = sync(
+                workout(null, clientId, edit, body, Instant.now()),
+                workout(fromWebsite, null, edit, body, Instant.now()));
+        assertThat(reply.path("results"))
+                .allSatisfy(
+                        result -> assertThat(result.path("status").asString()).isEqualTo("DELETED"));
+        assertThat(reply.path("workouts")).isEmpty();
+
+        // "Restore it with my edit" is a new record.
+        assertThat(sync(workout(null, UUID.randomUUID(), edit, null, Instant.now()))
+                        .path("workouts"))
+                .hasSize(1);
+    }
+
+    @Test
+    void aWeighInFromBeforeTheDeletionNeedsADecisionAndALaterOneIsNew() throws Exception {
+        Instant before = Instant.now();
+        Long id = metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.6"), new BigDecimal("80"), null))
+                .id();
+        assertThat(delete("/api/body-metrics/" + id, metricBody("72.6"))).isEqualTo(409);
+        assertThat(delete("/api/body-metrics/" + id, Map.of("date", DAY.toString(), "weightKg", 72.6, "waistCm", 80)))
+                .isEqualTo(204);
+
+        assertThat(status(sync(op("SAVE_BODY_METRIC", metricBody("72"), null, before))))
+                .isEqualTo("DELETED");
+        assertThat(status(sync(op("SAVE_BODY_METRIC", metricBody("72"), metricBody("72.6"), Instant.now()))))
+                .isEqualTo("DELETED");
+        assertThat(metricRepository.count()).isZero();
+
+        assertThat(status(sync(op("SAVE_BODY_METRIC", metricBody("71"), null, Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(metrics.getAll()).singleElement().satisfies(metric -> {
+            assertThat(metric.weightKg()).isEqualByComparingTo("71");
+            assertThat(metric.waistCm()).isNull();
+        });
+    }
+
+    @Test
+    void aDeletionWaitsWhenTheServerHasAnEditItDidNotKnow() throws Exception {
+        UUID clientId = UUID.randomUUID();
+        var seen = workoutBody("COMPLETED", "22.5", 10);
+        sync(workout(null, clientId, seen, null, Instant.now()));
+        var edited = workoutBody("COMPLETED", "25", 10);
+        sync(workout(null, clientId, edited, seen, Instant.now()));
+        metrics.create(new BodyMetricRequest(DAY, new BigDecimal("72.6"), new BigDecimal("80"), null));
+
+        // Even when the deletion is the newer of the two.
+        var deletion = deleteWorkout(null, clientId, seen);
+        JsonNode reply = sync(deletion, deleteMetric(metricBody("72"), Instant.now()));
+        assertThat(reply.path("results").get(0).path("status").asString()).isEqualTo("SUPERSEDED");
+        assertThat(reply.path("results").get(0).path("fields").toString()).isEqualTo("[\"exercises\"]");
+        assertThat(reply.path("results").get(1).path("status").asString()).isEqualTo("SUPERSEDED");
+        assertThat(reply.path("results").get(1).path("fields").toString()).isEqualTo("[\"weightKg\",\"waistCm\"]");
+        assertThat(reply.path("workouts")).hasSize(1);
+        assertThat(reply.path("bodyMetrics")).hasSize(1);
+        assertThat(reply.path("deletedWorkouts")).isEmpty();
+        assertThat(status(sync(deletion))).isEqualTo("SUPERSEDED");
+
+        // "Delete it anyway" carries the version it now knows.
+        assertThat(sync(deleteWorkout(null, clientId, edited)).path("workouts")).isEmpty();
+    }
+
+    private static Map<String, Object> deleteWorkout(Long id, UUID clientId, Map<String, Object> seen) {
+        var op = workout(id, clientId, Map.of(), seen, Instant.now());
+        op.put("type", "DELETE_WORKOUT");
+        return op;
+    }
+
+    private static Map<String, Object> deleteMetric(Map<String, Object> seen, Instant at) {
+        var op = op("DELETE_BODY_METRIC", Map.of(), seen, at);
+        op.put("date", DAY.toString());
+        return op;
+    }
+
+    private static Map<String, Object> metricBody(String weight) {
+        return Map.of("date", DAY.toString(), "weightKg", new BigDecimal(weight));
+    }
+
+    private int delete(String path, Object seen) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .method("DELETE", BodyPublishers.ofString(mapper.writeValueAsString(seen)));
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request.build(), BodyHandlers.discarding()).statusCode();
+        }
     }
 
     static final UUID UPPER_A = UUID.fromString("00000000-0000-4000-8000-000000000001");
