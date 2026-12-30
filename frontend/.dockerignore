@@ -11,3 +11,7 @@ npm-debug.log*
 
 .env
 .env.*
+
+# Checked before release; one reads a file outside this folder.
+**/*.test.ts
+**/*.test.tsx
