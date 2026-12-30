@@ -1,5 +1,5 @@
 import type { DailyLog, DashboardDay, Workout } from '../api/contracts'
-import { dayCard, daySide, finishedOn } from './dayCard'
+import { dayCard, daySide, finishedOn, photoIdFor } from './dayCard'
 import { coverCard } from './card'
 
 const date = '2026-01-05'
@@ -84,4 +84,13 @@ it('moves the text away from a face', () => {
   expect(daySide(card, box, face(0.7))).toBe('top')
   expect(daySide(card, box, face(0.15))).toBe('bottom')
   expect(daySide(card, box, [])).toBe('bottom')
+})
+
+it('gives every day a photo of its own, and prefers the one that exists', () => {
+  const two = [workout(), workout({ id: 2 })]
+  expect(photoIdFor(date, [], {})).toBe(date)
+  expect(photoIdFor(date, two, {})).toBe('1')
+  expect(photoIdFor(date, two, { '2': 'b', [date]: 'c' })).toBe('2')
+  // Taken before the workout was finished.
+  expect(photoIdFor(date, two, { [date]: 'c' })).toBe(date)
 })

@@ -20,6 +20,15 @@ export type DayCard = {
 export const finishedOn = (workouts: Workout[], date: string) =>
   workouts.filter((item) => item.date === date && item.status === 'COMPLETED' && !isRest(item.workoutType))
 
+/**
+ * Whose photo the day shows, and gets when one is taken: a finished workout's, or the day's own, named by its date. The
+ * one that exists comes first, so changing the photo changes the one on screen.
+ */
+export function photoIdFor(date: string, done: Workout[], photos: Record<string, string>) {
+  const ids = [...done.map((workout) => String(workout.id)), date]
+  return ids.find((id) => photos[id]) ?? ids[0]!
+}
+
 function training(day: DashboardDay, done: Workout[]): Pick<DayCard, 'title' | 'detail' | 'mark'> {
   if (done.length) {
     const sum = (value: (workout: Workout) => number | null | undefined) =>

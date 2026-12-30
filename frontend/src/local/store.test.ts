@@ -429,7 +429,7 @@ describe('deleting', () => {
     const created = (await store.handle('/workouts', 'POST', session)) as Workout
     await remove(`/workouts/${created.id}`, created)
     expect(await ops()).toEqual([])
-    expect(await store.photosToRemove([String(created.id), other])).toEqual([String(created.id)])
+    expect(await store.photosToRemove([String(created.id), other, day])).toEqual([String(created.id)])
 
     await store.acknowledge(reply({ workouts: [serverWorkout()] }))
     await store.handle('/workouts/7', 'PUT', { ...session, notes: 'mine' })

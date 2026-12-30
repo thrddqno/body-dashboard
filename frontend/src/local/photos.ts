@@ -13,7 +13,7 @@ const Photos = registerPlugin<{
   saveToGallery(card: SharedImage): Promise<void>
 }>('Photos')
 
-/** Workout IDs with a photo, and where to load it. A workout created here keeps its ID after syncing. */
+/** Workout IDs and dates with a photo, and where to load it. A workout created here keeps its ID after syncing. */
 export async function listPhotos(): Promise<Record<string, string>> {
   const { photos } = await Photos.list()
   return Object.fromEntries(

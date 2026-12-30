@@ -27,8 +27,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 /**
- * One photo per workout, in the app's private storage and named after the workout. src/local/photos.ts re-encodes each
- * image first, which leaves out its location and other metadata. Photos are never synced or backed up.
+ * One photo per workout or day, in the app's private storage and named by workout ID or date. src/local/photos.ts
+ * re-encodes each image first, which leaves out its location and other metadata. Photos are never synced or backed up.
  */
 @CapacitorPlugin(name = "Photos")
 public class PhotosPlugin extends Plugin {
@@ -201,7 +201,7 @@ public class PhotosPlugin extends Plugin {
     }
 
     private File photo(String id) {
-        if (!id.matches("[0-9a-f-]{1,36}")) throw new IllegalArgumentException("Not a workout ID");
+        if (!id.matches("[0-9a-f-]{1,36}")) throw new IllegalArgumentException("Not a workout ID or date");
         return new File(folder(), id + ".jpg");
     }
 
