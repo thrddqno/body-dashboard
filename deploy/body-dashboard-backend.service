@@ -11,8 +11,9 @@ Environment=SERVER_PORT=8080
 Environment=MCP_ENABLED=true
 Environment="PATH=%h/.local/state/omarchy/agent-accounts/bin:%h/.local/bin:/usr/local/bin:/usr/bin"
 EnvironmentFile=-%h/.local/share/body-dashboard/backend.env
-ExecStart=/usr/bin/java -jar %h/.local/share/body-dashboard/backend.jar
-Restart=on-failure
+# User units cannot be ordered after docker.service, so wait here for its PostgreSQL (port from docker-compose.yml).
+ExecStart=/bin/sh -c 'until /usr/bin/pg_isready -q -h localhost -p 5433; do sleep 1; done; exec /usr/bin/java -jar %h/.local/share/body-dashboard/backend.jar'
+Restart=always
 RestartSec=5
 TimeoutStopSec=20
 UMask=0077
