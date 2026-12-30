@@ -92,7 +92,9 @@ for which to keep: only what nobody typed. Readings never become changes in the 
 Workout photos stay in the app's private files, named by workout ID, and never sync. `savePhoto` redraws each one so no
 location or other metadata is kept.
 
-`local/live.ts` drives the workout card (`LiveWorkoutPlugin`) and the bar above the bottom nav bar. Only the logging
+Both apps log workouts in `features/workout-logger/`. The workout in progress is one draft (`draftStorage.ts`): in the
+phone's database, or in the browser's storage on the website. `liveWorkout.ts` says what the bar at the bottom of the
+screen shows, and in the app `local/live.ts` sends the same to the workout card (`LiveWorkoutPlugin`). Only the logging
 screen may show over the lock screen: `overLock` is on while it is open and must go off with it.
 
 `Widgets.java` draws the home screen widgets from the days `Background` keeps. Those days say what was logged, never the
@@ -365,7 +367,8 @@ Analytics logic should be testable without an AI provider.
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
 status, workouts done, missed and extra (`WorkoutWeek`), latest weight and distance to target, the last time an exercise was done,
-which routine applies to a date, a workout's volume, each exercise's heaviest set, sets and volume per training day,
+which routine applies to a date, a workout's sets, volume and new records, each exercise's heaviest set, sets and
+volume per training day,
 this week's averages (not the readiness verdict), and which health readings to keep.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
