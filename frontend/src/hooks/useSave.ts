@@ -28,7 +28,7 @@ export function useSave<T, R>({
   const mutation = useMutation({ mutationFn: (payload: T) => save(payload), onSuccess: onCommitted })
 
   /** @param saved called once this payload is stored, also when that took a retry */
-  function submit(payload: T, saved?: () => void) {
+  function submit(payload: T, saved?: (result: R) => void) {
     if (inFlight.current) return
     inFlight.current = true
     lastSubmit.current = () => submit(payload, saved)
@@ -37,7 +37,7 @@ export function useSave<T, R>({
       .mutateAsync(payload, {
         onSuccess: (result) => {
           if (success) toast.success(typeof success === 'function' ? success(result) : success)
-          saved?.()
+          saved?.(result)
           onSaved?.(result)
         },
         onError: (error) => {

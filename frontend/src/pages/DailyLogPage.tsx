@@ -11,6 +11,7 @@ import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Badge, Button, Choices, Field, Input, SelectField } from '../components/ui'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
 import {
   dateLabel,
   fullDate,
@@ -59,22 +60,29 @@ const sleepModes = [
   { value: 'times', label: 'Start and end times' },
 ]
 
-function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeof useDailySave> }) {
+function DailyForm({ log: opened, save }: { log: DailyLog | null; save: ReturnType<typeof useDailySave> }) {
   const mobile = useMedia(mobileMedia)
   const [sleepMode, setSleepMode] = useState('duration')
   const [sleepStart, setSleepStart] = useState('')
   const [sleepEnd, setSleepEnd] = useState('')
   const timedMinutes = sleepMinutes(sleepStart, sleepEnd)
-  const [values, setValues] = useState(() => initialValues(log))
-  const base = useRef<DailyLogInput | null>(log)
+  // What the form started from. Later changes from elsewhere are merged when saving.
+  const [log, setLog] = useState(opened)
+  const [values, setValues] = useState(() => initialValues(opened))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const form = useRef<HTMLFormElement>(null)
   const pending = save.isPending
-  const server = save.error instanceof ApiError ? save.error.fieldErrors : {}
+  const serverError = (field: keyof DailyLogInput) =>
+    save.error instanceof ApiError ? save.error.fieldErrors[`values.${field}`] : undefined
 
   const start = initialValues(log)
+  const changed = (name: keyof typeof values) => values[name] !== start[name]
+  const unsaved = useUnsavedChanges(
+    (Object.keys(start) as (keyof typeof values)[]).some(changed) || Boolean(sleepStart || sleepEnd),
+    'Your changes to this day will be lost.',
+  )
   const importedHint = (field: keyof DailyLogInput, name: keyof typeof values) =>
-    log?.importedFields?.includes(field) && values[name] === start[name] ? 'From Mi Fitness' : undefined
+    log?.importedFields?.includes(field) && !changed(name) ? 'From Mi Fitness' : undefined
 
   function update(name: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [name]: value }))
@@ -109,16 +117,22 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
       energy: values.energy === 'none' ? null : (values.energy as Energy),
       estimatedCalories: numberFrom(values.estimatedCalories),
       estimatedProteinGrams: numberFrom(values.estimatedProteinGrams),
-      painNotes: values.painNotes.trim() || null,
-      recoveryNotes: values.recoveryNotes.trim() || null,
+      painNotes: changed('painNotes') ? values.painNotes.trim() || null : (log?.painNotes ?? null),
+      recoveryNotes: changed('recoveryNotes') ? values.recoveryNotes.trim() || null : (log?.recoveryNotes ?? null),
     }
-    save.submit({ body, base: base.current }, () => (base.current = body))
+    save.submit({ body, base: log }, (result) => {
+      setLog(result)
+      setValues(initialValues(result))
+      setSleepMode('duration')
+      setSleepStart('')
+      setSleepEnd('')
+    })
   }
 
   return (
     <form id="daily-log-form" ref={form} noValidate onSubmit={submit} aria-busy={pending}>
       <p className="muted form-intro max-md:sr-only" id="daily-save-note">
-        Saving replaces the whole record for this date. Blank fields are saved as unrecorded.
+        Only what you change is saved. Empty a field to remove its value.
       </p>
       <div className="daily-grid">
         <fieldset className="panel daily-group" disabled={pending} aria-labelledby="daily-sleep">
@@ -186,7 +200,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
           ) : (
             <Field
               label="Sleep (hours)"
-              error={errors.sleepHours || server.sleepMinutes}
+              error={errors.sleepHours || serverError('sleepMinutes')}
               hint={importedHint('sleepMinutes', 'sleepHours')}
             >
               {(props) => (
@@ -199,7 +213,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
               )}
             </Field>
           )}
-          <Field label="Steps" error={errors.steps || server.steps} hint={importedHint('steps', 'steps')}>
+          <Field label="Steps" error={errors.steps || serverError('steps')} hint={importedHint('steps', 'steps')}>
             {(props) => (
               <Input
                 {...props}
@@ -209,7 +223,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
               />
             )}
           </Field>
-          <Field label="Energy" error={server.energy}>
+          <Field label="Energy" error={serverError('energy')}>
             {({ 'aria-invalid': invalid, ...props }) =>
               mobile ? (
                 <Choices
@@ -240,7 +254,10 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
             Nutrition
           </h2>
           <div className="field-pair">
-            <Field label="Estimated calories (kcal)" error={errors.estimatedCalories || server.estimatedCalories}>
+            <Field
+              label="Estimated calories (kcal)"
+              error={errors.estimatedCalories || serverError('estimatedCalories')}
+            >
               {(props) => (
                 <Input
                   {...props}
@@ -250,7 +267,10 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
                 />
               )}
             </Field>
-            <Field label="Estimated protein (g)" error={errors.estimatedProteinGrams || server.estimatedProteinGrams}>
+            <Field
+              label="Estimated protein (g)"
+              error={errors.estimatedProteinGrams || serverError('estimatedProteinGrams')}
+            >
               {(props) => (
                 <Input
                   {...props}
@@ -267,7 +287,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
             <ClipboardList size={18} aria-hidden="true" />
             Recovery
           </h2>
-          <Field label="Pain or soreness" error={errors.painNotes || server.painNotes}>
+          <Field label="Pain or soreness" error={errors.painNotes || serverError('painNotes')}>
             {(props) => (
               <textarea
                 {...props}
@@ -278,7 +298,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
               />
             )}
           </Field>
-          <Field label="Recovery notes" error={errors.recoveryNotes || server.recoveryNotes}>
+          <Field label="Recovery notes" error={errors.recoveryNotes || serverError('recoveryNotes')}>
             {(props) => (
               <textarea
                 {...props}
@@ -292,6 +312,7 @@ function DailyForm({ log, save }: { log: DailyLog | null; save: ReturnType<typeo
         </fieldset>
       </div>
       {save.isError && <ErrorState error={save.error} retry={save.retry} />}
+      {unsaved.question}
     </form>
   )
 }

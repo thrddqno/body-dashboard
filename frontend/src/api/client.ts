@@ -158,8 +158,12 @@ export const api = {
     apiRequest<DailyLog[]>(`/daily-logs${dateQuery(range)}`, { signal }),
   dailyLog: (date: string, signal?: AbortSignal) =>
     optional(apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { signal })),
-  saveDailyLog: (date: string, body: DailyLogInput, base?: DailyLogInput | null) =>
-    apiRequest<DailyLog>(`/daily-logs/${encodeURIComponent(date)}`, { method: 'PUT', body, base }),
+  /** @param base what the form started from, so fields changed elsewhere since then are kept */
+  saveDailyLog: (date: string, values: DailyLogInput, base: DailyLogInput | null) =>
+    apiRequest<DailyLog>(
+      `/daily-logs/${encodeURIComponent(date)}`,
+      isApp ? { method: 'PUT', body: values, base } : { method: 'PATCH', body: { values, base } },
+    ),
   latestAnalysis: (signal?: AbortSignal) => optional(apiRequest<Analysis>('/ai-analysis/weekly/latest', { signal })),
   generateAnalysis: () => apiRequest<Analysis>('/ai-analysis/weekly', { method: 'POST', body: {} }),
 }
