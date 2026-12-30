@@ -10,6 +10,7 @@ import { Button } from '../components/ui'
 import { CheckIn } from '../features/today/CheckIn'
 import { dayUrl } from '../features/today/links'
 import { checkedIn, dayName, nextWorkout } from '../features/today/model'
+import { NextUp } from '../features/today/NextUp'
 import { WeekStrip } from '../features/today/WeekStrip'
 import { WorkoutCard } from '../features/today/WorkoutCard'
 import { weekday } from '../features/training-year/squares'
@@ -155,6 +156,7 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
           {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}
         </p>
       )}
+      {isToday && <NextUp />}
       {unsaved.question}
     </div>
   )

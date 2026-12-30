@@ -3782,6 +3782,20 @@ section.panel > .small + form {
 .all-done {
   text-align: center;
 }
+.next-up-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+}
+.next-up-list > li {
+  list-style: decimal;
+}
+.next-up-list > li::marker {
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
 @media (min-width: 768px) {
   .week-strip a {
     padding: 12px 0;

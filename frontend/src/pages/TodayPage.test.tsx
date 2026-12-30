@@ -83,6 +83,7 @@ function setup({
     day('2026-01-10', 'NO_PLAN', { workoutType: null, plannedWorkoutType: null }),
     day('2026-01-11', 'PLANNED'),
   ]
+  vi.spyOn(api, 'latestAnalysis').mockResolvedValue(null)
   const spies = {
     dashboard: vi.spyOn(api, 'dashboard').mockResolvedValue({
       today: { date: today, dailyLog: null },
@@ -220,6 +221,14 @@ describe('the workout card', () => {
     expect(await screen.findByText(/84 kg · 7\.5 h · 3,000 steps · Energy high/)).toBeVisible()
     expect(await screen.findByText('All done. Next: Upper B, tomorrow.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Save check-in' })).toBeNull()
+  })
+
+  it('shows the AI advice on today only', async () => {
+    const { router } = setup()
+    expect(await screen.findByRole('heading', { name: 'Next up' })).toBeVisible()
+    await act(() => router.navigate('/?date=2026-01-05'))
+    await card('Workout')
+    expect(screen.queryByRole('heading', { name: 'Next up' })).toBeNull()
   })
 
   it('offers the missed workout on a rest day, until it was made up', async () => {

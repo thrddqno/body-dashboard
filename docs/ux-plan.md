@@ -250,11 +250,10 @@ Every current feature and its **one** home. A summary elsewhere links there.
 
 ### 5.1 Proposed deletions
 
-None of these removes a record or an ability.
+None of these removes a record or an ability. "Next up" was removed too, and came back below the workout and the check-in at your request, with the age of its advice.
 
 | Delete | Because |
 |---|---|
-| "Next up" on Today | Old advice. Its home is Progress › AI analysis. |
 | Weekly summary, Weekly trends, Body target, Recent sessions on Today | Each has a home elsewhere |
 | + button and sheet, phone | Repeats Today. Costs one extra tap when logging from another tab. |
 | "More", phone | Replaced by You |
@@ -611,7 +610,7 @@ Side drawers are not used.
 **States**
 - Loading keeps the page's shape. Nothing jumps.
 - Empty says what will appear and offers the action that fills it. Never show "Not recorded" in a table; leave the cell blank.
-- Out of date: say from when it is, next to the content. Old advice never appears on Today.
+- Out of date: say from when it is, next to the content.
 - Offline is normal on the phone. Show only what is waiting or needs a decision.
 
 **Words**
