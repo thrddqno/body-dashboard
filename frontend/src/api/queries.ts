@@ -37,6 +37,7 @@ export const queryKeys = {
   habitTargets: ['habit-targets'] as const,
   /** Within the ranges, so it refreshes with them. */
   sleepTiming: (range: DateRange) => ['daily-logs', 'range', 'sleep-timing', range] as const,
+  usual: (date: string) => ['daily-logs', 'range', 'usual', date] as const,
   dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
   generateAnalysis: ['analysis', 'generate'] as const,
   trainingDays: (range: DateRange) => ['workouts', 'training-days', range] as const,
@@ -109,6 +110,8 @@ export const queries = {
       queryKey: queryKeys.sleepTiming(range),
       queryFn: ({ signal }) => api.sleepTiming(range, signal),
     }),
+  usual: (date: string) =>
+    queryOptions({ queryKey: queryKeys.usual(date), queryFn: ({ signal }) => api.usual(date, signal) }),
   dailyLog: (date: string) =>
     queryOptions({
       queryKey: queryKeys.dailyLog(date),

@@ -3,6 +3,7 @@ package com.antonio.bodydashboard.service.analytics;
 import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
 import com.antonio.bodydashboard.dto.SleepTimingResponse;
+import com.antonio.bodydashboard.dto.UsualDayResponse;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.service.DateRanges;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecoveryAnalyticsService {
 
     private static final int RECOVERY_WINDOW_DAYS = 7;
+    private static final int MIN_USUAL_DAYS = 3;
 
     private final Clock clock;
     private final DailyLogRepository dailyLogRepository;
@@ -36,6 +38,23 @@ public class RecoveryAnalyticsService {
         LocalDate periodStart = periodEnd.minusDays(RECOVERY_WINDOW_DAYS - 1L);
         return summarize(
                 periodStart, periodEnd, dailyLogRepository.findByDateBetweenOrderByDateAsc(periodStart, periodEnd));
+    }
+
+    /** The averages of the seven days before a date. The date itself is not part of what it is compared with. */
+    @Transactional(readOnly = true)
+    public UsualDayResponse usual(LocalDate date) {
+        RecoveryAnalyticsSummary before = summarizeLastSevenDays(date.minusDays(1));
+        return new UsualDayResponse(
+                before.periodStart(),
+                before.periodEnd(),
+                before.averageSleepMinutes()
+                        .filter(average -> before.sleepDaysLogged() >= MIN_USUAL_DAYS)
+                        .map(average ->
+                                average.setScale(0, RoundingMode.HALF_UP).intValueExact())
+                        .orElse(null),
+                before.averageSteps()
+                        .filter(average -> before.stepsDaysLogged() >= MIN_USUAL_DAYS)
+                        .orElse(null));
     }
 
     /** Wake times are compared as clock times, because every one is on its log's own date. */

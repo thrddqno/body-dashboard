@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.controller;
 
 import com.antonio.bodydashboard.dto.SleepTimingResponse;
 import com.antonio.bodydashboard.dto.TrainingDaysResponse;
+import com.antonio.bodydashboard.dto.UsualDayResponse;
 import com.antonio.bodydashboard.dto.WeeklyAnalyticsResponse;
 import com.antonio.bodydashboard.service.WeeklyAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
@@ -53,5 +54,11 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return recoveryAnalyticsService.sleepTiming(from, to);
+    }
+
+    /** The averages of the seven days before a date, to compare that day with. */
+    @GetMapping("/usual")
+    public UsualDayResponse getUsual(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return recoveryAnalyticsService.usual(date);
     }
 }

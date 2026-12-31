@@ -16,6 +16,7 @@ import { Button, Choices, Disclosure, Field, Input } from '../../components/ui'
 import { dateLabel, formatValue, hoursToMinutes, minutesToHours, shortDate, workoutType } from '../../utils/format'
 import { clockOf, lateBedtime, lateReasonText, nightOf, nightText, sleepMinutes } from '../../utils/sleep'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../../utils/validation'
+import { CheckInCard } from './CheckInCard'
 import { checkedIn, stillMissing } from './model'
 
 /** Weight and the daily log stay two records, saved by one button. */
@@ -505,11 +506,12 @@ export function CheckIn({
         { replace: true },
       )
   }
+  const previous = recent.find((item) => item.date < date)
   const form = (
     <CheckInForm
       date={date}
       records={records}
-      lastWeight={recent.find((item) => item.date < date)}
+      lastWeight={previous}
       primary={primary || mobile}
       focus={asked ? key : undefined}
       onDirty={onDirty}
@@ -527,17 +529,11 @@ export function CheckIn({
         <span>
           <Summary {...records} />
         </span>
-        {mobile ? (
-          <Button asChild variant="ghost">
-            <Link to={openUrl} state={{ opened: true }} aria-label="Edit check-in">
-              Edit
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="ghost" aria-label="Edit check-in" onClick={() => setEditing(true)}>
+        <Button asChild variant="ghost">
+          <Link to={openUrl} state={{ opened: true }} aria-label="Edit check-in">
             Edit
-          </Button>
-        )}
+          </Link>
+        </Button>
       </div>
     </section>
   )
@@ -571,7 +567,16 @@ export function CheckIn({
         </ModalForm>
       </>
     )
-  if (done && !editing && !asked) return line
+  if (records.log && done && !editing && !asked)
+    return (
+      <CheckInCard
+        log={records.log}
+        metric={records.metric}
+        previous={previous}
+        isToday={date === today}
+        onEdit={() => setEditing(true)}
+      />
+    )
   return (
     <section className="today-card panel" aria-label="Check-in">
       <header className="panel-heading">

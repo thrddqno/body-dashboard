@@ -114,6 +114,39 @@ class AnalyticsControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void returnsTheUsualDayFromTheSevenDaysBefore() throws Exception {
+        LocalDate date = LocalDate.of(2026, 8, 30);
+        saveDailyLog(date, 60, 20_000);
+        saveDailyLog(date.minusDays(1), 400, 1000);
+        saveDailyLog(date.minusDays(3), 421, 2000);
+        saveDailyLog(date.minusDays(8), 900, 30_000);
+
+        // Two days are too few, and neither the day itself nor the eighth day before counts.
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2026-08-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value("2026-08-23"))
+                .andExpect(jsonPath("$.to").value("2026-08-29"))
+                .andExpect(jsonPath("$.sleepMinutes").isEmpty())
+                .andExpect(jsonPath("$.steps").isEmpty());
+
+        // The seventh day before counts, and sleep and steps are counted apart.
+        saveDailyLog(date.minusDays(7), 430, null);
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2026-08-30"))
+                .andExpect(jsonPath("$.sleepMinutes").value(417))
+                .andExpect(jsonPath("$.steps").isEmpty());
+        saveDailyLog(date.minusDays(2), null, 3001);
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2026-08-30"))
+                .andExpect(jsonPath("$.sleepMinutes").value(417))
+                .andExpect(jsonPath("$.steps").value(2000));
+
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2020-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sleepMinutes").isEmpty());
+        mockMvc.perform(get("/api/analytics/usual").param("date", "soon")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/analytics/usual")).andExpect(status().isBadRequest());
+    }
+
     private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {
         BodyMetric bodyMetric = new BodyMetric();
         bodyMetric.setDate(date);

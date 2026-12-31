@@ -71,6 +71,7 @@ function setup({
   workouts = [],
   monday = {},
   thursday = {},
+  usual = { sleepMinutes: null, steps: null },
 }: {
   now?: DashboardDay
   url?: string
@@ -81,6 +82,7 @@ function setup({
   workouts?: Workout[]
   monday?: Partial<DashboardDay>
   thursday?: Partial<DashboardDay>
+  usual?: { sleepMinutes: number | null; steps: number | null } | Error
 } = {}) {
   vi.stubGlobal('matchMedia', (media: string) => ({
     matches: narrow && media.includes('max-width'),
@@ -102,6 +104,9 @@ function setup({
   vi.spyOn(api, 'habitTargets').mockResolvedValue([
     { startsOn: '2026-01-01', sleep: { WEDNESDAY: { bedtime: '23:00:00', wakeTime: '06:30:00' } }, dailySteps: null },
   ])
+  vi.spyOn(api, 'usual').mockImplementation(() =>
+    usual instanceof Error ? Promise.reject(usual) : Promise.resolve({ from: '', to: '', ...usual }),
+  )
   const spies = {
     weekly: vi.spyOn(api, 'weekly').mockResolvedValue({
       period: {},
@@ -190,6 +195,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The card of a saved check-in. */
+async function saved() {
+  await screen.findByRole('button', { name: 'Edit check-in' })
+  return within(screen.getByRole('region', { name: 'Check-in' }))
+}
+
 describe('the workout card', () => {
   it.each([true, false])('starts today’s workout, or changes it first (phone: %s)', async (narrow) => {
     const { user, router } = setup({ narrow, now: day(today, 'TODAY', { session: session('PLANNED') }) })
@@ -243,7 +254,7 @@ describe('the workout card', () => {
       'href',
       '/training/workouts/8',
     )
-    expect(await screen.findByText(/84 kg · 7\.5 h · 3,000 steps · Energy high/)).toBeVisible()
+    expect((await saved()).getByText('84 kg')).toBeVisible()
     expect(await screen.findByText('All done. Next: Upper B, tomorrow.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Save check-in' })).toBeNull()
   })
@@ -426,6 +437,53 @@ describe('the week', () => {
   })
 })
 
+describe('a saved check-in', () => {
+  const usual = { sleepMinutes: 500, steps: 4000 }
+
+  it('compares with the usual day, but never calls the steps of today too few', async () => {
+    setup({ logs: { [today]: done }, metrics: [metric, { ...metric, id: 3, date: '2026-01-05', weightKg: 83 }], usual })
+    const card = await saved()
+    expect(await card.findByText('50m less than usual')).toBeVisible()
+    expect(card.getByText('7h 30m')).toBeVisible()
+    expect(card.getByText('Steps so far')).toBeVisible()
+    expect(card.getByText('Usual day: 4,000')).toBeVisible()
+    expect(card.getAllByText(/less than/)).toHaveLength(1)
+    expect(card.getByText('Up from 83 kg on Jan 5')).toBeVisible()
+    expect(card.getByText(/average of the 7 days before/)).toBeVisible()
+  })
+
+  it.each([
+    [3000, '1,000 less than usual'],
+    [4000, 'Same as usual'],
+    [4500, '500 more than usual'],
+  ])('compares %d steps of a past day', async (steps, words) => {
+    const date = '2026-01-05'
+    setup({ url: `/?date=${date}`, logs: { [date]: { ...done, date, steps } }, usual })
+    const card = await saved()
+    expect(await card.findByText(words)).toBeVisible()
+    expect(card.getByText('Steps')).toBeVisible()
+    expect(api.usual).toHaveBeenCalledWith(date, expect.anything())
+  })
+
+  it.each([
+    ['too few days', { sleepMinutes: null, steps: null }],
+    ['a failed request', new ApiError(500, 'No')],
+  ])('shows only the numbers after %s', async (_, usual) => {
+    setup({ logs: { [today]: { ...done, steps: null } }, usual })
+    const card = await saved()
+    await waitFor(() => expect(api.usual).toHaveBeenCalled())
+    expect(card.getByText('7h 30m')).toBeVisible()
+    expect(card.getByText('High')).toBeVisible()
+    for (const words of [/usual/i, /Steps/, 'Weight']) expect(card.queryByText(words)).toBeNull()
+  })
+
+  it('stays one line on a phone', async () => {
+    setup({ narrow: true, logs: { [today]: done }, metrics: [metric], usual })
+    expect(await screen.findByText(/84 kg · 7\.5 h · 3,000 steps · Energy high/)).toBeVisible()
+    expect(api.usual).not.toHaveBeenCalled()
+  })
+})
+
 describe('the check-in', () => {
   it('saves only a weight, and says what is left', async () => {
     const { user, addWeight, saveLog } = setup()
@@ -443,7 +501,7 @@ describe('the check-in', () => {
     await user.click(await screen.findByRole('button', { name: 'High' }))
     expect(reload()).toBe(true)
     await user.click(save())
-    expect(await screen.findByText(/7\.5 h · 9,000 steps · Energy high/)).toBeVisible()
+    expect((await saved()).getByText('9,000')).toBeVisible()
     expect(saveLog.mock.calls[0]![1]).toMatchObject({ energy: 'HIGH', steps: 3000, recoveryNotes: 'Fine ' })
     expect(saveLog.mock.calls[0]![2]).toMatchObject({ energy: null, steps: 3000, recoveryNotes: 'Fine ' })
     expect(addWeight).not.toHaveBeenCalled()
@@ -498,7 +556,8 @@ describe('the check-in', () => {
   it('shows and keeps the times of the night', async () => {
     const times = { sleepStart: '2026-01-06T23:30:00', wakeTime: '2026-01-07T06:00:00', sleepMinutes: 380 }
     const { user, saveLog } = setup({ logs: { [today]: { ...done, ...times } } })
-    expect(await screen.findByText(/^11:30 PM to 6:00 AM, 6h 20m asleep · /)).toBeVisible()
+    expect((await saved()).getByText('11:30 PM to 6:00 AM')).toBeVisible()
+    expect(screen.getByText('6h 20m')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Edit check-in' }))
     expect(await screen.findByLabelText('Sleep time')).toHaveValue('23:30')
     await user.click(screen.getByRole('button', { name: 'Low' }))

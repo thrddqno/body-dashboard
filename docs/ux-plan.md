@@ -387,8 +387,10 @@ OPEN (web: on the page)                     PHONE: the card is a button; it open
 │ ▸ Food   ▸ Notes   ▸ Waist, body fat │
 │ [[ Save check-in ]]                  │
 └──────────────────────────────────────┘
-DONE  ✓ Check-in · 00.0 kg · 7.5 h · 0,000 steps · Energy high      Edit
+DONE  ✓ Check-in · 00.0 kg · 7.5 h · 0,000 steps · Energy high      Edit   (phone)
 ```
+
+- On a wide screen the saved check-in is a card with a row for sleep, steps, energy and weight. Sleep and steps have a bar with a mark at the usual value: the average of the 7 days before, when at least 3 of them have one. The words are neutral, and today's steps are never called too few, because the day is not over.
 
 - **Done** means sleep and energy are recorded. Weight is the first field but optional, and it never makes a day incomplete. Steps come from the band. Food and notes are optional too.
 - Reminders, widgets and the Today card must all use this same rule.

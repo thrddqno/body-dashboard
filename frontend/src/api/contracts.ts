@@ -155,6 +155,12 @@ export interface DailyLog extends DailyLogInput {
   importedFields?: string[]
 }
 
+/** Averages of the seven days before a day. Null when too few of them have a value. */
+export interface UsualDay extends DateRange {
+  sleepMinutes: number | null
+  steps: number | null
+}
+
 export interface SleepTiming extends DateRange {
   /** Days with at least one of the two times, oldest first. */
   nights: (Pick<DailyLog, 'date' | 'sleepMinutes'> & { sleepStart: string | null; wakeTime: string | null })[]

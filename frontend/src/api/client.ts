@@ -15,6 +15,7 @@ import type {
   RoutineInput,
   Schedule,
   SleepTiming,
+  UsualDay,
   TrainingDays,
   TrainingPlan,
   WeeklyAnalytics,
@@ -147,6 +148,7 @@ export const api = {
   habitTargets: (signal?: AbortSignal) => apiRequest<HabitTargets[]>('/habits/targets', { signal }),
   saveHabitTargets: (startsOn: string, body: HabitTargetsInput) =>
     apiRequest<HabitTargets>(`/habits/targets/${startsOn}`, { method: 'PUT', body }),
+  usual: (date: string, signal?: AbortSignal) => apiRequest<UsualDay>(`/analytics/usual?date=${date}`, { signal }),
   sleepTiming: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<SleepTiming>(`/analytics/sleep-timing${dateQuery(range)}`, { signal }),
   routines: (signal?: AbortSignal) => apiRequest<Routine[]>('/routines', { signal }),

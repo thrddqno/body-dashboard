@@ -23,6 +23,7 @@ Base URL in local development: `http://localhost:8080`. All endpoints consume/pr
 | `GET /api/schedule` | `200` | Get the routine for each weekday from today on |
 | `PUT /api/schedule` | `200` | Change the routine for one or more weekdays |
 | `GET /api/analytics/training-days?from=&to=` | `200` | Get sets and kg per completed training day |
+| `GET /api/analytics/usual?date=` | `200` | Get average sleep and steps of the seven days before a date |
 | `GET /api/analytics/sleep-timing?from=&to=` | `200` | Get when each night was, with the average, earliest and latest wake time |
 | `GET /api/habits?date=` | `200` | Get repeated habits in the 7 days up to `date`, or up to today |
 | `PUT /api/workout-moves/{from}` | `200` | Move a missed gym day to a later rest day of its week |
@@ -133,6 +134,8 @@ Query: `name` (required, matched trimmed and case-insensitively), `before` (requ
 `GET /api/analytics/weekly` returns the current week, or the week containing the optional `date`. It has `period`, `body`, `recovery`, `training`, and `decision`. `recovery` includes `sleepDaysLogged` and `stepsDaysLogged`: the number of days in the window with a non-null value behind each average. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for formulas and boundaries.
 
 ## Sleep Timing Response
+
+`GET /api/analytics/usual` returns `from` and `to` (the seven days before `date`), `sleepMinutes` and `steps`. Each average is `null` when fewer than 3 of those days have a value.
 
 `GET /api/analytics/sleep-timing` needs inclusive `from` and `to`. It returns `nights` (days with at least one of the two times), `averageWakeTime`, `earliestWakeTime` and `latestWakeTime` as clock times or `null`, and `nightsMissingTimes`: days up to today without both times.
 

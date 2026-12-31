@@ -31,16 +31,24 @@ export function clockText(clock: string) {
   return `${hour % 12 || 12}:${clock.slice(3, 5)} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
-const asleep = (minutes: number) =>
-  `${[minutes >= 60 && `${Math.floor(minutes / 60)}h`, (minutes % 60 || !minutes) && `${minutes % 60}m`].filter(Boolean).join(' ')} asleep`
+/** 6h 20m */
+export const hoursText = (minutes: number) =>
+  [minutes >= 60 && `${Math.floor(minutes / 60)}h`, (minutes % 60 || !minutes) && `${minutes % 60}m`]
+    .filter(Boolean)
+    .join(' ')
 
-/** 11:30 PM to 6:00 AM, 6h 20m asleep. Null when no time was recorded. */
-export function nightText({ sleepStart, wakeTime, sleepMinutes }: Partial<DailyLog>) {
+/** 11:30 PM to 6:00 AM. Null when no time was recorded. */
+export function nightTimes({ sleepStart, wakeTime }: Partial<DailyLog>) {
   if (!sleepStart && !wakeTime) return null
   const start = sleepStart && clockText(clockOf(sleepStart))
   const wake = wakeTime && clockText(clockOf(wakeTime))
-  const times = start && wake ? `${start} to ${wake}` : start ? `Asleep from ${start}` : `Awake at ${wake}`
-  return sleepMinutes == null ? times : `${times}, ${asleep(sleepMinutes)}`
+  return start && wake ? `${start} to ${wake}` : start ? `Asleep from ${start}` : `Awake at ${wake}`
+}
+
+/** 11:30 PM to 6:00 AM, 6h 20m asleep. Null when no time was recorded. */
+export function nightText(log: Partial<DailyLog>) {
+  const times = nightTimes(log)
+  return times && log.sleepMinutes != null ? `${times}, ${hoursText(log.sleepMinutes)} asleep` : times
 }
 
 /** 11:00 PM to 6:30 AM */
