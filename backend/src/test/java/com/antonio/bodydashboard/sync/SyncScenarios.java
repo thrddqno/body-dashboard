@@ -10,6 +10,7 @@ import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.entity.LateReason;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
@@ -41,6 +42,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -450,23 +452,24 @@ abstract class SyncScenarios {
         JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
         for (JsonNode expected : contract.get("healthImports")) {
             dailyLogRepository.deleteAll();
-            JsonNode imported = expected.get("imported");
-            if (!imported.isNull()) {
-                importHealth(number(imported, "steps"), number(imported, "sleepMinutes"));
+            if (!expected.get("imported").isNull()) {
+                importHealth(expected.get("imported"));
             }
             JsonNode typed = expected.get("typed");
             if (!typed.isNull()) {
-                dailyLogs.upsert(DAY, logRequest(number(typed, "sleepMinutes"), number(typed, "steps"), null));
+                dailyLogs.upsert(HEALTH_DAY, mapper.convertValue(typed, DailyLogRequest.class));
             }
-            JsonNode reading = expected.get("reading");
-            JsonNode log = importHealth(number(reading, "steps"), number(reading, "sleepMinutes"));
+            JsonNode log = importHealth(expected.get("reading"));
 
             JsonNode result = expected.get("expected");
             String name = expected.get("name").asString();
             assertThat(log.isMissingNode()).as(name).isEqualTo(result.isNull());
             if (!result.isNull()) {
-                assertThat(number(log, "steps")).as(name).isEqualTo(number(result, "steps"));
-                assertThat(number(log, "sleepMinutes")).as(name).isEqualTo(number(result, "sleepMinutes"));
+                for (String field : List.of("steps", "sleepMinutes", "sleepStart", "wakeTime")) {
+                    assertThat(log.path(field).asString(""))
+                            .as("%s: %s", name, field)
+                            .isEqualTo(result.path(field).asString(""));
+                }
                 assertThat(log.get("importedFields"))
                         .as(name)
                         .containsExactlyInAnyOrderElementsOf(result.get("importedFields"));
@@ -474,8 +477,59 @@ abstract class SyncScenarios {
         }
     }
 
-    private static Integer number(JsonNode node, String field) {
-        return node.path(field).isNumber() ? node.path(field).asInt() : null;
+    private static final LocalDate HEALTH_DAY = LocalDate.of(2026, 1, 20);
+
+    private JsonNode importHealth(JsonNode reading) throws Exception {
+        Map<String, Object> day =
+                new HashMap<>(mapper.convertValue(reading, new TypeReference<Map<String, Object>>() {}));
+        day.put("date", HEALTH_DAY.toString());
+        return sendHealth(day);
+    }
+
+    @Test
+    void savingAFormWithImportedTimesKeepsThemImportedAndAnEditOfOneBeatsTheBand() throws Exception {
+        String evening = DAY.minusDays(1) + "T23:30:00";
+        Map<String, Object> night = Map.of(
+                "date", DAY.toString(), "sleepMinutes", 380, "sleepStart", evening, "wakeTime", DAY + "T06:00:00");
+        assertThat(sendHealth(night).path("importedFields")).hasSize(3);
+        Map<String, Object> seen = Map.of("sleepMinutes", 380, "sleepStart", evening, "wakeTime", DAY + "T06:00:00");
+        Map<String, Object> edited =
+                Map.of("sleepMinutes", 380, "sleepStart", evening, "wakeTime", DAY + "T06:45:00", "energy", "HIGH");
+        assertThat(status(sync(log(edited, seen, Instant.now().minusSeconds(3600)))))
+                .isEqualTo("APPLIED");
+
+        JsonNode log = sendHealth(night);
+        assertThat(log.path("wakeTime").asString()).isEqualTo(DAY + "T06:45:00");
+        assertThat(log.path("sleepMinutes").asInt()).isEqualTo(380);
+        assertThat(log.path("importedFields").toString()).isEqualTo("[\"sleepMinutes\",\"sleepStart\"]");
+    }
+
+    @Test
+    void aPhoneFromBeforeSleepTimesKeepsThemAndBadTimesAreRefused() throws Exception {
+        sendHealth(Map.of(
+                "date", DAY.toString(), "sleepStart", DAY.minusDays(1) + "T23:30:00", "wakeTime", DAY + "T06:00:00"));
+        assertThat(status(sync(log(Map.of("steps", 5000), Map.of(), Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(dailyLogs.getByDate(DAY).wakeTime()).isEqualTo(DAY.atTime(6, 0));
+
+        assertThat(message(sync(log(
+                        Map.of("sleepStart", DAY + "T07:00:00", "wakeTime", DAY + "T06:00:00"),
+                        Map.of("sleepStart", DAY.minusDays(1) + "T23:30:00", "wakeTime", DAY + "T06:00:00"),
+                        Instant.now()))))
+                .isEqualTo("wakeTime must be after sleepStart");
+    }
+
+    @Test
+    void sendsHabitsAndTargetsAndSavesWhyABedtimeWasLate() throws Exception {
+        JsonNode reply = sync(log(Map.of("lateReason", "GAMING"), Map.of(), Instant.now()));
+        assertThat(status(reply)).isEqualTo("APPLIED");
+        assertThat(reply.path("dailyLogs").path(0).path("lateReason").asString())
+                .isEqualTo("GAMING");
+        assertThat(reply.path("habits").path("habits")).hasSize(5);
+        assertThat(reply.path("habitTargets").isArray()).isTrue();
+
+        sync(log(Map.of("steps", 5000), Map.of(), Instant.now()));
+        assertThat(dailyLogs.getByDate(DAY).lateReason()).isEqualTo(LateReason.GAMING);
     }
 
     /** Returns the day's log as the phone receives it. */
@@ -484,6 +538,10 @@ abstract class SyncScenarios {
         day.put("date", DAY.toString());
         day.put("steps", steps);
         day.put("sleepMinutes", sleepMinutes);
+        return sendHealth(day);
+    }
+
+    private JsonNode sendHealth(Map<String, Object> day) throws Exception {
         var response = post("/api/sync", TOKEN, Map.of("ops", List.of(), "health", List.of(day)));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return mapper.readTree(response.body()).path("dailyLogs").path(0);
@@ -798,7 +856,7 @@ abstract class SyncScenarios {
     }
 
     private static DailyLogRequest logRequest(Integer sleep, Integer steps, Integer calories) {
-        return new DailyLogRequest(sleep, steps, null, null, null, calories, null);
+        return new DailyLogRequest(sleep, steps, null, null, null, calories, null, null, null, null);
     }
 
     private void setEditedAt(String table, Instant at) {

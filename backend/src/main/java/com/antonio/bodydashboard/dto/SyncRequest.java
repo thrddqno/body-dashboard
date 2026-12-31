@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,8 +15,13 @@ public record SyncRequest(
         @NotNull @Size(max = 500) List<@NotNull @Valid Op> ops,
         @Size(max = 31) List<@NotNull HealthDay> health) {
 
-    /** Either number may be missing. Sleep belongs to the day it ended. */
-    public record HealthDay(LocalDate date, Integer steps, Integer sleepMinutes) {}
+    /**
+     * Anything may be missing. Sleep belongs to the day it ended.
+     *
+     * @param sleepStart when the longest sleep that ended this day began, as local time
+     */
+    public record HealthDay(
+            LocalDate date, Integer steps, Integer sleepMinutes, LocalDateTime sleepStart, LocalDateTime wakeTime) {}
 
     public enum Type {
         SAVE_WORKOUT,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../backend/src/test/resources/contract/phone-rules.json'
-import type { DailyLog, Dashboard, Workout, WorkoutSummary } from '../api/contracts'
+import type { DailyLog, Dashboard, HabitTargets, Workout, WorkoutSummary } from '../api/contracts'
+import { lateBedtime } from '../utils/sleep'
 import {
   dashboard,
   fillHealth,
@@ -9,10 +10,12 @@ import {
   newRecords,
   numberInWeek,
   planFor,
+  sleepTiming,
   trainingDays,
   weekly,
   withTotals,
   workoutVolume,
+  type HealthDay,
   type Records,
 } from './rules'
 
@@ -54,19 +57,30 @@ describe('rules shared with the backend', () => {
     const training = weekly({ ...records, workouts: workouts as unknown as Workout[] }, today, today).training
     expect(training, name).toEqual(expected)
   })
-  it.each(contract.healthImports)('health $name', ({ imported, typed, reading, expected }) => {
+  it.each(contract.healthImports)('health $name', (item) => {
+    const { imported, typed, reading, expected } = item as unknown as Record<string, Partial<DailyLog> | null>
     const date = '2026-01-20'
-    let logs = imported ? fillHealth([], [{ date, ...imported }]) : []
+    const names = ['sleepMinutes', 'sleepStart', 'steps', 'wakeTime'] as const
+    let logs = imported ? fillHealth([], [{ date, ...imported } as HealthDay]) : []
     if (typed) {
-      const importedFields = (['sleepMinutes', 'steps'] as const).filter((field) => imported?.[field] === typed[field])
-      logs = [{ ...logs[0], date, ...typed, importedFields: imported ? importedFields : [] } as DailyLog]
+      const importedFields = names.filter((name) => imported?.[name] != null && imported[name] === typed[name])
+      logs = [{ ...logs[0], date, ...typed, importedFields } as DailyLog]
     }
-    const [log] = fillHealth(logs, [{ date, ...reading }])
+    const [log] = fillHealth(logs, [{ date, ...reading } as HealthDay])
+    const blank = { sleepMinutes: null, sleepStart: null, steps: null, wakeTime: null }
     expect(
-      log
-        ? { steps: log.steps, sleepMinutes: log.sleepMinutes, importedFields: [...log.importedFields!].sort() }
-        : null,
-    ).toEqual(expected)
+      log && {
+        ...Object.fromEntries(names.map((name) => [name, log[name] ?? null])),
+        importedFields: [...log.importedFields!].sort(),
+      },
+    ).toEqual(expected ? { ...blank, ...expected } : undefined)
+  })
+  it.each(contract.sleepTimings)('sleep timing of $name', ({ today, from, to, logs, expected }) => {
+    const { nights, ...rest } = sleepTiming(logs as unknown as DailyLog[], from, to, today)
+    expect({ ...rest, nights: nights.map((night) => night.date) }).toEqual({ from, to, ...expected })
+  })
+  it.each(contract.lateBedtimes)('late bedtime: $name', ({ date, targets, sleepStart, late }) => {
+    expect(lateBedtime(targets as HabitTargets[], date, sleepStart)).toBe(late)
   })
   it.each(contract.lastExercises)('last $name before $before', (expected) => {
     const actual = lastExercise(records.workouts, expected.name, expected.before, expected.exclude)

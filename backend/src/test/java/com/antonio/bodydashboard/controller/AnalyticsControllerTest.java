@@ -93,6 +93,27 @@ class AnalyticsControllerTest {
         mockMvc.perform(get("/api/analytics/weekly").param("date", "soon")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void returnsWhenEachNightWas() throws Exception {
+        DailyLog log = saveDailyLog(LocalDate.of(2026, 8, 29), 380, null);
+        log.setSleepStart(LocalDate.of(2026, 8, 28).atTime(23, 30));
+        log.setWakeTime(LocalDate.of(2026, 8, 29).atTime(6, 0));
+        dailyLogRepository.save(log);
+
+        mockMvc.perform(get("/api/analytics/sleep-timing")
+                        .param("from", "2026-08-28")
+                        .param("to", "2026-08-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nights.length()").value(1))
+                .andExpect(jsonPath("$.nights[0].sleepStart").value("2026-08-28T23:30:00"))
+                .andExpect(jsonPath("$.averageWakeTime").value("06:00:00"))
+                .andExpect(jsonPath("$.nightsMissingTimes").value(2));
+        mockMvc.perform(get("/api/analytics/sleep-timing")
+                        .param("from", "2026-08-30")
+                        .param("to", "2026-08-28"))
+                .andExpect(status().isBadRequest());
+    }
+
     private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {
         BodyMetric bodyMetric = new BodyMetric();
         bodyMetric.setDate(date);

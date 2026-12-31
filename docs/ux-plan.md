@@ -225,7 +225,7 @@ Every current feature and its **one** home. A summary elsewhere links there.
 | PDF guide | Today's workout, ⋯ (web) |
 | Unfinished workout from another day | Top of Today |
 | Weight, waist, body fat entry | Today, check-in |
-| Sleep (hours or bed and wake times), steps, energy, calories, protein, pain, recovery notes | Today, check-in |
+| Sleep (hours, sleep time and wake time), why a bedtime was late, steps, energy, calories, protein, pain, recovery notes | Today, check-in |
 | "From Mi Fitness" labels | Today, check-in |
 | Week statuses | Today, week strip |
 | Weekly schedule; routine list, create, edit, duplicate, delete, reorder; muscle map | Training › Plan |
@@ -235,7 +235,7 @@ Every current feature and its **one** home. A summary elsewhere links there.
 | Year squares, totals, month by month, month picture (phone) | Training › Year |
 | Weight, waist, body fat charts, ranges and history | Progress › Body |
 | Distance to target, weekly weight change | Progress › Body |
-| Sleep, step and calorie charts; weekly averages; days logged | Progress › Daily log |
+| Sleep, step and calorie charts; when the last 14 nights were; repeated habits; weekly averages; days logged | Progress › Daily log |
 | "Workouts done" this week | Training › Plan |
 | AI summary, facts, advice, strengths, concerns, gaps, generate (web) | Progress › AI analysis |
 | Weight stages, weekly pace, calorie target, maintenance, starting point | You › Goals |
@@ -391,7 +391,7 @@ DONE  ✓ Check-in · 00.0 kg · 7.5 h · 0,000 steps · Energy high      Edit
 - The first Save with only a weight is fine. The card then says "Weight saved. Sleep and energy left."
 - Clearing a field that had a value shows "Will be cleared" beside it. Fields you did not touch are never sent.
 - Weight and the daily log stay two records. If one save fails, the message says which, and that part stays in the form.
-- "Use bed and wake times" sits under Sleep. Waist and body fat need a weight, as today.
+- Sleep time and wake time sit beside Sleep. They need no date, and fill the hours only when those are empty. After a bedtime more than an hour past its target, the form asks why. Answering is optional. Waist and body fat need a weight, as today.
 
 ### 6.5 Workout view
 

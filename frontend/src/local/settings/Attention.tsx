@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { PlanExercise, Routine, WorkoutInput } from '../../api/contracts'
+import type { LateReason, PlanExercise, Routine, WorkoutInput } from '../../api/contracts'
 import { queries } from '../../api/queries'
 import { Button } from '../../components/ui'
 import { planText } from '../../features/routines/prescription'
 import { formatValue, minutesToHours, recordDate, workoutType } from '../../utils/format'
+import { clockOf, clockText, lateReasonText } from '../../utils/sleep'
 import { phoneStore } from '../app'
 import { isDeletion, type Attention, type Fields } from '../store'
 
@@ -17,6 +18,9 @@ const fieldLabels: Record<string, string> = {
   exercises: 'Exercises and sets',
   durationMinutes: 'Duration',
   sleepMinutes: 'Sleep',
+  sleepStart: 'Sleep time',
+  wakeTime: 'Wake time',
+  lateReason: 'Why so late',
   steps: 'Steps',
   energy: 'Energy',
   painNotes: 'Pain or soreness',
@@ -58,6 +62,8 @@ function fieldText({ op }: Attention, field: string, value: unknown, routines: R
       .join('; ')
   }
   if (field === 'sleepMinutes') return `${minutesToHours(Number(value), 2)} h`
+  if (field === 'sleepStart' || field === 'wakeTime') return clockText(clockOf(value as string))
+  if (field === 'lateReason') return lateReasonText(value as LateReason)
   if (typeof value === 'number') return formatValue(value, units[field])
   if (field === 'date') return recordDate(value as string)
   return ['workoutType', 'status', 'energy'].includes(field) ? workoutType(value as string) : (value as string)

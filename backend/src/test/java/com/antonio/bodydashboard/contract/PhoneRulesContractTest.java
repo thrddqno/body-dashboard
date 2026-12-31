@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.DashboardResponse;
+import com.antonio.bodydashboard.dto.HabitTargetsResponse;
 import com.antonio.bodydashboard.dto.TrainingPlanResponse;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.dto.WorkoutSummaryResponse;
+import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
@@ -19,14 +21,17 @@ import com.antonio.bodydashboard.service.WeeklyAnalyticsService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import com.antonio.bodydashboard.service.analytics.BodyAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.FitnessGoals;
+import com.antonio.bodydashboard.service.analytics.HabitService;
 import com.antonio.bodydashboard.service.analytics.ReadinessDecisionService;
 import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -197,6 +202,42 @@ class PhoneRulesContractTest {
                         .as("%s: %s", expected.get("name"), field)
                         .isEqualTo(expected.get(field));
             }
+        }
+    }
+
+    @Test
+    void sharedSleepTimingsHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        for (JsonNode expected : contract.get("sleepTimings")) {
+            dailyLogRepository.deleteAll();
+            dailyLogRepository.flush();
+            for (JsonNode log : expected.get("logs")) {
+                dailyLogRepository.save(mapper.convertValue(log, DailyLog.class));
+            }
+            Clock clock = Clock.fixed(
+                    LocalDate.parse(text(expected.get("today"))).atTime(12, 0).toInstant(ZoneOffset.UTC),
+                    ZoneOffset.UTC);
+            var actual = new RecoveryAnalyticsService(clock, dailyLogRepository)
+                    .sleepTiming(
+                            LocalDate.parse(text(expected.get("from"))), LocalDate.parse(text(expected.get("to"))));
+            ObjectNode result = mapper.valueToTree(actual);
+            result.remove(List.of("from", "to"));
+            ArrayNode nights = mapper.createArrayNode();
+            actual.nights().forEach(night -> nights.add(night.date().toString()));
+            result.set("nights", nights);
+            assertThat(result).as(text(expected.get("name"))).isEqualTo(expected.get("expected"));
+        }
+    }
+
+    @Test
+    void sharedLateBedtimesHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        for (JsonNode expected : contract.get("lateBedtimes")) {
+            LocalDate date = LocalDate.parse(text(expected.get("date")));
+            var targets = Arrays.asList(mapper.treeToValue(expected.get("targets"), HabitTargetsResponse[].class));
+            assertThat(HabitService.isLateBedtime(targets, date, LocalDateTime.parse(text(expected.get("sleepStart")))))
+                    .as(text(expected.get("name")))
+                    .isEqualTo(expected.get("late").asBoolean());
         }
     }
 

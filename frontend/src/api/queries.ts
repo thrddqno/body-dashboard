@@ -32,6 +32,11 @@ export const queryKeys = {
   workout: (id: string) => ['workouts', 'detail', id] as const,
   measurementList: (range?: DateRange) => ['measurements', range] as const,
   dailyLogRange: (range: DateRange) => ['daily-logs', 'range', range] as const,
+  /** Under the weekly numbers, because every record that changes those can change a habit. */
+  habits: ['weekly', 'habits'] as const,
+  habitTargets: ['habit-targets'] as const,
+  /** Within the ranges, so it refreshes with them. */
+  sleepTiming: (range: DateRange) => ['daily-logs', 'range', 'sleep-timing', range] as const,
   dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
   generateAnalysis: ['analysis', 'generate'] as const,
   trainingDays: (range: DateRange) => ['workouts', 'training-days', range] as const,
@@ -95,6 +100,14 @@ export const queries = {
     queryOptions({
       queryKey: queryKeys.dailyLogRange(range),
       queryFn: ({ signal }) => api.dailyLogs(range, signal),
+    }),
+  habits: () => queryOptions({ queryKey: queryKeys.habits, queryFn: ({ signal }) => api.habits(signal) }),
+  habitTargets: () =>
+    queryOptions({ queryKey: queryKeys.habitTargets, queryFn: ({ signal }) => api.habitTargets(signal) }),
+  sleepTiming: (range: DateRange) =>
+    queryOptions({
+      queryKey: queryKeys.sleepTiming(range),
+      queryFn: ({ signal }) => api.sleepTiming(range, signal),
     }),
   dailyLog: (date: string) =>
     queryOptions({

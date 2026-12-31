@@ -23,6 +23,10 @@ Base URL in local development: `http://localhost:8080`. All endpoints consume/pr
 | `GET /api/schedule` | `200` | Get the routine for each weekday from today on |
 | `PUT /api/schedule` | `200` | Change the routine for one or more weekdays |
 | `GET /api/analytics/training-days?from=&to=` | `200` | Get sets and kg per completed training day |
+| `GET /api/analytics/sleep-timing?from=&to=` | `200` | Get when each night was, with the average, earliest and latest wake time |
+| `GET /api/habits?date=` | `200` | Get repeated habits in the 7 days up to `date`, or up to today |
+| `GET /api/habits/targets` | `200` | List sleep and step targets by start date, oldest first |
+| `PUT /api/habits/targets/{startsOn}` | `200` | Create or replace the full set of targets starting that day |
 | `GET /api/analytics/weekly?date=` | `200` | Get calendar-week facts for the week containing `date`, or the current week without it |
 | `POST /api/ai-analysis/weekly` | `200` | Interpret structured facts or return insufficient-data output |
 
@@ -51,7 +55,10 @@ PUT request fields are all optional:
 
 ```json
 {
-  "sleepMinutes":450,
+  "sleepMinutes":380,
+  "sleepStart":"2026-08-30T23:30",
+  "wakeTime":"2026-08-31T06:00",
+  "lateReason":null,
   "steps":9000,
   "energy":"HIGH",
   "painNotes":null,
@@ -63,6 +70,9 @@ PUT request fields are all optional:
 
 - Numeric fields must be nonnegative when present.
 - `energy`: `VERY_LOW`, `LOW`, `AVERAGE`, `HIGH`, or `VERY_HIGH`.
+- `sleepStart` and `wakeTime` are local Asia/Manila times, kept to the minute. A `Z` or offset is refused. The log's date is the day of waking up, so `wakeTime` must be on it and `sleepStart` is often the day before. `wakeTime` must be after `sleepStart` and less than 24 hours from it. A partial change is checked against the saved time.
+- `sleepMinutes` is time asleep, so it can be shorter than the time between the two. It is filled in from newly given times only when it is empty, and never overwritten.
+- `lateReason`: why the bedtime was late, one of `CODING`, `PHONE`, `GAMING`, `WORK`, `SOCIAL`, `CANT_SLEEP` or `OTHER`.
 - PUT is a full replacement/upsert. Omitted and explicit `null` fields clear old values.
 - The path supplies the date. Creation and update both return `200`.
 - Response adds `id`, path `date`, `createdAt`, and `updatedAt`.
@@ -118,6 +128,24 @@ Query: `name` (required, matched trimmed and case-insensitively), `before` (requ
 ## Weekly Analytics Response
 
 `GET /api/analytics/weekly` returns the current week, or the week containing the optional `date`. It has `period`, `body`, `recovery`, `training`, and `decision`. `recovery` includes `sleepDaysLogged` and `stepsDaysLogged`: the number of days in the window with a non-null value behind each average. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for formulas and boundaries.
+
+## Sleep Timing Response
+
+`GET /api/analytics/sleep-timing` needs inclusive `from` and `to`. It returns `nights` (days with at least one of the two times), `averageWakeTime`, `earliestWakeTime` and `latestWakeTime` as clock times or `null`, and `nightsMissingTimes`: days up to today without both times.
+
+## Habits
+
+`GET /api/habits` returns five `habits`, each with `type`, `status`, `trend`, and the `current` and `previous` 7 days. Each week has `from`, `to`, `status`, `daysWithData`, and `days`: the dates that count toward the habit, with what was recorded and its target. A date after today returns `400`. See [ANALYTICS_AND_AI.md](ANALYTICS_AND_AI.md) for the rules.
+
+Targets request:
+
+```json
+{"sleep":{"MONDAY":{"bedtime":"23:00","wakeTime":"06:30"}},"dailySteps":8000}
+```
+
+- `sleep` is by the day of waking up. A bedtime that is not before the wake time is the evening before. A weekday left out has no target; one that is given needs both times, and they must differ.
+- `dailySteps` is `null` for no target, or from 1 to 200000.
+- A set applies until the next one starts. `startsOn` can be in the past only when that day has no targets yet, so past days never change theirs.
 
 ## Weekly AI Response
 
@@ -192,7 +220,9 @@ Each entry in `ops` has:
 - `body`: the same body as the matching REST endpoint.
 - `base`: the version the phone started from, or null for a new record.
 
-An optional `health` list carries up to 31 days read from Mi Fitness, each with `date`, `steps` and `sleepMinutes`. After the `ops`, a number fills its daily log field only if the field is empty or still holds the last imported number, so a typed value always stays. Missing, zero or impossible numbers are skipped. An import is not an edit and never beats one. Daily logs list the fields still holding an imported number in `importedFields`.
+An optional `health` list carries up to 31 days read from Mi Fitness, each with `date`, `steps`, `sleepMinutes`, `sleepStart` and `wakeTime`. After the `ops`, a number fills its daily log field only if the field is empty or still holds the last imported number, so a typed value always stays. Missing, zero or impossible numbers are skipped. An import is not an edit and never beats one. Daily logs list the fields still holding an imported number in `importedFields`. The two times are of the day's longest session and are used only together, when it lasted at least 3 hours. They are skipped when one would contradict a typed time.
+
+The reply also has `habits` as of today and `habitTargets`.
 
 The server merges field by field. A field changed on one side keeps that change. If both sides changed it, the newer edit wins. A workout's whole exercise list, with its sets, is one field. The nightly job that marks workouts as missed does not count as an edit.
 

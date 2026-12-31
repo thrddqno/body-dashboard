@@ -9,6 +9,7 @@ import type {
   LastExercise,
   Measurement,
   Routine,
+  SleepTiming,
   TrainingDays,
   TrainingPlan,
   Weekday,
@@ -18,6 +19,7 @@ import type {
   WorkoutStatus,
   WorkoutSummary,
 } from '../api/contracts'
+import { weekdays } from '../api/contracts'
 import { isRest, nameKey } from '../features/workouts/rest'
 import { shiftDate } from '../utils/format'
 
@@ -31,7 +33,6 @@ export type Records = Plans & {
   bodyMetrics: Measurement[]
 }
 
-export const weekdays: Weekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
 const dayOfWeek = (date: string) => weekdays[weekdayIndex(date)]!
 
@@ -186,8 +187,23 @@ export function weekly(records: Records, date: string, today: string): Omit<Week
 }
 
 /** One day read from Health Connect. */
-export type HealthDay = { date: string; steps?: number; sleepMinutes?: number }
+export type HealthDay = {
+  date: string
+  steps?: number
+  sleepMinutes?: number
+  sleepStart?: string
+  wakeTime?: string
+}
 const healthLimits = { sleepMinutes: 1440, steps: 200_000 }
+
+const shortestNight = 180
+const toMinute = (time: string | undefined) => time && `${time.slice(0, 16)}:00`
+
+/** SleepTimes.problem, for two times: how long the night was, or null when these cannot be one that ended that day. */
+function nightMinutes(date: string, start: string, wake: string) {
+  const minutes = (Date.parse(`${wake}Z`) - Date.parse(`${start}Z`)) / 60_000
+  return wake.slice(0, 10) === date && minutes > 0 && minutes < 1440 ? minutes : null
+}
 
 /** SyncService.importHealth: fills what nobody typed. */
 export function fillHealth(logs: DailyLog[], health: HealthDay[]): DailyLog[] {
@@ -195,15 +211,28 @@ export function fillHealth(logs: DailyLog[], health: HealthDay[]): DailyLog[] {
   for (const day of health) {
     const index = result.findIndex((log) => log.date === day.date)
     const log = result[index]
-    const fields = (['sleepMinutes', 'steps'] as const).filter((field) => {
+    const free = (field: keyof HealthDay) => log?.[field] == null || log.importedFields?.includes(field)
+    const values: Partial<DailyLog> = {}
+    for (const field of ['sleepMinutes', 'steps'] as const) {
       const value = day[field]
-      const free = log?.[field] == null || log.importedFields?.includes(field)
-      return value != null && value > 0 && value <= healthLimits[field] && free && value !== log?.[field]
-    })
+      if (value != null && value > 0 && value <= healthLimits[field] && free(field) && value !== log?.[field])
+        values[field] = value
+    }
+    const [start, wake] = [toMinute(day.sleepStart), toMinute(day.wakeTime)]
+    if (start && wake && (nightMinutes(day.date, start, wake) ?? 0) >= shortestNight) {
+      const sleepStart = free('sleepStart') ? start : log!.sleepStart!
+      const wakeTime = free('wakeTime') ? wake : log!.wakeTime!
+      // A typed time can contradict the other one from the band.
+      if (nightMinutes(day.date, sleepStart, wakeTime) != null) {
+        if (sleepStart !== log?.sleepStart) values.sleepStart = sleepStart
+        if (wakeTime !== log?.wakeTime) values.wakeTime = wakeTime
+      }
+    }
+    const fields = Object.keys(values)
     if (!fields.length) continue
     const filled = {
       ...(log ?? blankLog(day.date)),
-      ...Object.fromEntries(fields.map((field) => [field, day[field]])),
+      ...values,
       importedFields: [...new Set([...(log?.importedFields ?? []), ...fields])],
     }
     if (log) result[index] = filled
@@ -222,9 +251,36 @@ const blankLog = (date: string): DailyLog => ({
   recoveryNotes: null,
   estimatedCalories: null,
   estimatedProteinGrams: null,
+  sleepStart: null,
+  wakeTime: null,
+  lateReason: null,
   createdAt: `${date}T00:00:00`,
   updatedAt: `${date}T00:00:00`,
 })
+
+/** RecoveryAnalyticsService.sleepTiming */
+export function sleepTiming(logs: DailyLog[], from: string, to: string, today: string): SleepTiming {
+  const nights = logs
+    .filter((log) => log.date >= from && log.date <= to && (log.sleepStart || log.wakeTime))
+    .sort(byDate)
+    .map(({ date, sleepStart = null, wakeTime = null, sleepMinutes }) => ({ date, sleepStart, wakeTime, sleepMinutes }))
+  const wakes = nights.flatMap(({ wakeTime }) => (wakeTime ? [wakeTime.slice(11)] : [])).sort()
+  const minutes = wakes.map((time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)))
+  const average = Math.round(minutes.reduce((sum, value) => sum + value, 0) / minutes.length)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const last = to < today ? to : today
+  const days = Math.max(0, (Date.parse(last) - Date.parse(from)) / 86_400_000 + 1)
+  return {
+    from,
+    to,
+    nights,
+    averageWakeTime: minutes.length ? `${pad(Math.floor(average / 60))}:${pad(average % 60)}:00` : null,
+    earliestWakeTime: wakes[0] ?? null,
+    latestWakeTime: wakes.at(-1) ?? null,
+    nightsMissingTimes:
+      days - nights.filter((night) => night.sleepStart && night.wakeTime && night.date <= last).length,
+  }
+}
 
 /** WorkoutService.findLastExercise */
 export function lastExercise(

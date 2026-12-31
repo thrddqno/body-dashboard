@@ -85,9 +85,9 @@ Do not independently redesign existing components.
 Build the APK with `./gradlew assembleDebug` in `frontend/android/`.
 
 While the app is closed, `SyncWorker` syncs and `Reminders` notifies. They share `Background.java` with the app and
-must never open the app's database. `Health` attaches steps and sleep from Health Connect to every sync, and the app
+must never open the app's database. `Health` attaches steps, sleep and the times of each night from Health Connect to every sync, and the app
 also keeps them (`Store.setHealth`) to show them before the server has them. `SyncService` and `fillHealth` share the rule
-for which to keep: only what nobody typed. Readings never become changes in the outbox. A change that may have been sent must not be edited in place; see `takeBack`.
+for which to keep: only what nobody typed. Only a session of at least 3 hours gives a night's times, so naps never do. Readings never become changes in the outbox. A change that may have been sent must not be edited in place; see `takeBack`.
 
 Deleting a workout or weigh-in is its own change (`DELETE_…` in the outbox). It carries the version that was on screen, and
 is refused or waits for a decision when the record has changed since. `DeletedRecords` remembers each one, so an old copy
@@ -376,7 +376,8 @@ The Android app works offline, so `frontend/src/local/rules.ts` repeats a few ba
 status, workouts done, missed and extra (`WorkoutWeek`), latest weight and distance to target, the last time an exercise was done,
 which routine applies to a date, a workout's sets, volume and new records, each exercise's heaviest set, sets and
 volume per training day,
-a week's averages (not the readiness verdict), and which health readings to keep.
+a week's averages (not the readiness verdict), sleep timing, whether a bedtime was late (`utils/sleep.ts`), and which
+health readings to keep. Habits and targets are shown as last synced.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 

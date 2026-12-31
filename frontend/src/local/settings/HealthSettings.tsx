@@ -3,6 +3,7 @@ import { ExternalLink, HeartPulse } from 'lucide-react'
 import { ErrorState, Loading, PageHeader } from '../../components/shared'
 import { SettingsList, type SettingsItem } from '../../features/settings/SettingsList'
 import { formatValue, minutesToHours, recordDate } from '../../utils/format'
+import { nightText } from '../../utils/sleep'
 import { autoSync, Phone } from '../app'
 import { healthQuery } from '../phone'
 
@@ -76,6 +77,11 @@ export function HealthSettings() {
                             value: latest.sleepMinutes
                               ? `${minutesToHours(latest.sleepMinutes, 2)} h`
                               : formatValue(null),
+                          },
+                          {
+                            kind: 'info' as const,
+                            label: 'Sleep and wake time',
+                            value: nightText({ ...latest, sleepMinutes: null }) ?? formatValue(null),
                           },
                         ]
                       : [],

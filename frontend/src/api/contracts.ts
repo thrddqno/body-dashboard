@@ -1,6 +1,8 @@
 export type WorkoutStatus = 'PLANNED' | 'COMPLETED' | 'MISSED'
 export const energyLevels = ['VERY_LOW', 'LOW', 'AVERAGE', 'HIGH', 'VERY_HIGH'] as const
 export type Energy = (typeof energyLevels)[number]
+export const lateReasons = ['CODING', 'PHONE', 'GAMING', 'WORK', 'SOCIAL', 'CANT_SLEEP', 'OTHER'] as const
+export type LateReason = (typeof lateReasons)[number]
 
 export interface SetInput {
   setNumber: number
@@ -101,7 +103,8 @@ export interface Routine extends RoutineInput {
   optional: string[]
 }
 
-export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+export const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
+export type Weekday = (typeof weekdays)[number]
 /** Routine IDs by weekday. Null means rest. */
 export type Schedule = Partial<Record<Weekday, string | null>>
 
@@ -137,6 +140,10 @@ export interface DailyLogInput {
   recoveryNotes: string | null
   estimatedCalories: number | null
   estimatedProteinGrams: number | null
+  /** Local date-times. The log's date is the date of `wakeTime`. Missing from a server that does not have them yet. */
+  sleepStart?: string | null
+  wakeTime?: string | null
+  lateReason?: LateReason | null
 }
 
 export interface DailyLog extends DailyLogInput {
@@ -146,6 +153,63 @@ export interface DailyLog extends DailyLogInput {
   updatedAt: string
   /** Fields filled from Mi Fitness and not changed since. */
   importedFields?: string[]
+}
+
+export interface SleepTiming extends DateRange {
+  /** Days with at least one of the two times, oldest first. */
+  nights: (Pick<DailyLog, 'date' | 'sleepMinutes'> & { sleepStart: string | null; wakeTime: string | null })[]
+  /** Clock times, or null without any wake time. */
+  averageWakeTime: string | null
+  earliestWakeTime: string | null
+  latestWakeTime: string | null
+  /** Days up to today without both times. */
+  nightsMissingTimes: number
+}
+
+/** Clock times for one day of waking up. A bedtime that is not before the wake time is the evening before. */
+export type SleepTarget = { bedtime: string; wakeTime: string }
+
+export interface HabitTargetsInput {
+  sleep: Partial<Record<Weekday, SleepTarget>>
+  dailySteps: number | null
+}
+/** Applies from `startsOn` until the next set starts. */
+export interface HabitTargets extends HabitTargetsInput {
+  startsOn: string
+}
+
+export type HabitType = 'LATE_BEDTIME' | 'IRREGULAR_WAKE' | 'SHORT_SLEEP' | 'LOW_STEPS' | 'MISSED_WORKOUTS'
+
+/** What was recorded on a day that counts toward a habit. Only the fields of that habit are present. */
+export interface HabitDay {
+  date: string
+  sleepStart?: string
+  targetBedtime?: string
+  wakeTime?: string
+  targetWakeTime?: string
+  minutesOff?: number
+  lateReason?: LateReason
+  sleepMinutes?: number
+  targetSleepMinutes?: number
+  steps?: number
+  targetSteps?: number
+  workoutType?: string
+}
+export interface HabitWeek extends DateRange {
+  status: 'ACTIVE' | 'CLEAR' | 'NOT_ENOUGH_DATA'
+  daysWithData: number
+  days: HabitDay[]
+}
+export interface Habit {
+  type: HabitType
+  status: HabitWeek['status']
+  trend: 'NEW' | 'CONTINUING' | 'IMPROVING' | 'RESOLVED' | 'UNKNOWN' | null
+  current: HabitWeek
+  previous: HabitWeek
+}
+export interface Habits {
+  date: string
+  habits: Habit[]
 }
 
 export interface DateRange {

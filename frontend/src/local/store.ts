@@ -4,6 +4,8 @@ import type {
   DailyLog,
   DailyLogInput,
   Dashboard,
+  Habits,
+  HabitTargets,
   Measurement,
   MeasurementInput,
   PlanExercise,
@@ -17,6 +19,7 @@ import type {
   WorkoutPage,
   WorkoutStatus,
 } from '../api/contracts'
+import { weekdays } from '../api/contracts'
 import { nameKey } from '../features/workouts/rest'
 import { localDate } from '../utils/format'
 import type { Db, Statement } from './db'
@@ -29,8 +32,8 @@ import {
   lastExercise,
   planFor,
   setDay,
+  sleepTiming,
   trainingDays,
-  weekdays,
   weekly,
   withTotals,
   type HealthDay,
@@ -68,6 +71,9 @@ export type Reply = {
   goal: Dashboard['body']['goal']
   weekly: WeeklyAnalytics
   analysis: Analysis | null
+  /** Missing from a server that does not find habits yet. */
+  habits?: Habits
+  habitTargets?: HabitTargets[]
 }
 /**
  * A change the server refused, fields where it kept a newer edit, or an edit to a record that was deleted there. A
@@ -79,8 +85,11 @@ export type State = Records & {
   goal?: Dashboard['body']['goal']
   weekly?: WeeklyAnalytics
   analysis?: Analysis
+  habits?: Habits
+  habitTargets: HabitTargets[]
 }
-type Kind = 'workout' | 'log' | 'metric' | 'routine' | 'schedule' | 'goal' | 'weekly' | 'analysis'
+type Kind =
+  'workout' | 'log' | 'metric' | 'routine' | 'schedule' | 'goal' | 'weekly' | 'analysis' | 'habits' | 'habitTargets'
 
 const put = (kind: Kind, id: string, data: unknown): Statement => ({
   statement: 'INSERT OR REPLACE INTO records (kind, id, data) VALUES (?, ?, ?)',
@@ -125,6 +134,9 @@ const logFields = (log: DailyLogInput): Fields => ({
   recoveryNotes: blankToNull(log.recoveryNotes),
   estimatedCalories: log.estimatedCalories ?? null,
   estimatedProteinGrams: log.estimatedProteinGrams ?? null,
+  sleepStart: log.sleepStart ?? null,
+  wakeTime: log.wakeTime ?? null,
+  lateReason: log.lateReason ?? null,
 })
 const metricFields = (metric: MeasurementInput): Fields => ({
   date: metric.date,
@@ -275,6 +287,8 @@ export class Store {
       goal: of<Dashboard['body']['goal']>('goal')[0],
       weekly: of<WeeklyAnalytics>('weekly')[0],
       analysis: of<Analysis>('analysis')[0],
+      habits: of<Habits>('habits')[0],
+      habitTargets: of('habitTargets'),
     }
   }
 
@@ -441,6 +455,8 @@ export class Store {
           put('goal', '', reply.goal),
           put('weekly', '', reply.weekly),
           ...(reply.analysis ? [put('analysis', '', reply.analysis)] : []),
+          ...(reply.habits ? [put('habits', '', reply.habits)] : []),
+          ...(reply.habitTargets ?? []).map((item) => put('habitTargets', item.startsOn, item)),
           ...this.metaStatements({ generatedAt: reply.generatedAt, lastSync: reply.generatedAt }),
           // A deletion that waited has nothing left to decide once the record is gone.
           ...(await this.waitingAttention())
@@ -713,6 +729,7 @@ export class Store {
     }
     if (root === 'days') return days(state, from!, to!, localDate())
     if (root === 'analytics' && id === 'training-days') return trainingDays(state.workouts, from!, to!)
+    if (root === 'analytics' && id === 'sleep-timing') return sleepTiming(state.dailyLogs, from!, to!, localDate())
     if (root === 'analytics') {
       if (!state.weekly) throw notFound('Weekly summary')
       // Only the verdict is the server's, and it is about the current week.
@@ -726,6 +743,12 @@ export class Store {
     if (root === 'ai-analysis') {
       if (!state.analysis) throw notFound('Analysis')
       return state.analysis
+    }
+    if (root === 'habits') {
+      if (id === 'targets') return state.habitTargets
+      // As last synced. The phone does not find habits itself.
+      if (!state.habits) throw notFound('Habits')
+      return state.habits
     }
     if (root === 'training-plans') {
       const plan = planFor(state, id!, query.get('workoutType'))

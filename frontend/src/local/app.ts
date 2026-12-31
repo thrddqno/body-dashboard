@@ -5,7 +5,7 @@ import type { DailyLog, DashboardDay, Routine } from '../api/contracts'
 import { localDate, shiftDate } from '../utils/format'
 import { openPhoneDb } from './db'
 import { copyPhoto, listPhotos, removePhoto } from './photos'
-import { days, weekOf } from './rules'
+import { days, weekOf, type HealthDay } from './rules'
 import { Store } from './store'
 import { applySavedReply, batchSize, changesText, countChanges, pending, syncOnce, type Server } from './sync'
 
@@ -33,7 +33,7 @@ export const Phone = registerPlugin<{
     supported: boolean
     connected: boolean
     background?: boolean
-    days?: { date: string; steps?: number; sleepMinutes?: number }[]
+    days?: HealthDay[]
   }>
   connectHealth(): Promise<void>
   openHealth(): Promise<void>

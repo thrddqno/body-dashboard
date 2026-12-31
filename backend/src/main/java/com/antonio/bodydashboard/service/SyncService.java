@@ -25,6 +25,7 @@ import com.antonio.bodydashboard.repository.RoutineRepository;
 import com.antonio.bodydashboard.repository.ScheduleChangeRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
+import com.antonio.bodydashboard.service.analytics.HabitService;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -68,6 +69,8 @@ public class SyncService {
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
+    private final HabitService habitService;
+    private final HabitTargetsService habitTargetsService;
     private final DeletedRecords deletedRecords;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate write;
@@ -89,6 +92,8 @@ public class SyncService {
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
+            HabitService habitService,
+            HabitTargetsService habitTargetsService,
             DeletedRecords deletedRecords,
             JdbcTemplate jdbc,
             PlatformTransactionManager transactionManager,
@@ -107,6 +112,8 @@ public class SyncService {
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
+        this.habitService = habitService;
+        this.habitTargetsService = habitTargetsService;
         this.deletedRecords = deletedRecords;
         this.jdbc = jdbc;
         this.write = new TransactionTemplate(transactionManager);
@@ -139,7 +146,9 @@ public class SyncService {
                     dashboardService.getGoal(),
                     dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
                     weeklyAnalyticsService.getCurrentWeekSummary(),
-                    weeklyAiAnalysisService.latest().orElse(null));
+                    weeklyAiAnalysisService.latest().orElse(null),
+                    habitService.today(),
+                    habitTargetsService.getAll());
         });
     }
 
@@ -304,7 +313,10 @@ public class SyncService {
                 base.painNotes(),
                 base.recoveryNotes(),
                 base.estimatedCalories(),
-                base.estimatedProteinGrams());
+                base.estimatedProteinGrams(),
+                base(base.sleepStart(), server.sleepStart(), log.getImportedSleepStart(), phone.sleepStart()),
+                base(base.wakeTime(), server.wakeTime(), log.getImportedWakeTime(), phone.wakeTime()),
+                base.lateReason());
         DailyLogRequest merged = DailyLogPersistenceService.merge(merge, started, server, phone);
         if (isNew || !merged.equals(server)) {
             Instant editedAt = latest(op, log.getEditedAt());
@@ -320,7 +332,10 @@ public class SyncService {
     private void importHealth(SyncRequest.HealthDay day) {
         Integer steps = within(day.steps(), 200_000);
         Integer sleep = within(day.sleepMinutes(), 1440);
-        if (day.date() == null || (steps == null && sleep == null)) {
+        LocalDateTime start = SleepTimes.toMinute(day.sleepStart());
+        LocalDateTime wake = SleepTimes.toMinute(day.wakeTime());
+        boolean night = day.date() != null && SleepTimes.isImportableNight(day.date(), start, wake);
+        if (day.date() == null || (steps == null && sleep == null && !night)) {
             return;
         }
         try {
@@ -328,7 +343,18 @@ public class SyncService {
                 DailyLog log = dailyLogRepository.findLockedByDate(day.date()).orElseGet(DailyLog::new);
                 boolean fillSteps = canFill(steps, log.getSteps(), log.getImportedSteps());
                 boolean fillSleep = canFill(sleep, log.getSleepMinutes(), log.getImportedSleepMinutes());
-                if (!fillSteps && !fillSleep) {
+                boolean fillStart = night && canFill(start, log.getSleepStart(), log.getImportedSleepStart());
+                boolean fillWake = night && canFill(wake, log.getWakeTime(), log.getImportedWakeTime());
+                // A typed time can contradict the other one from the band.
+                if (SleepTimes.problem(
+                                day.date(),
+                                fillStart ? start : log.getSleepStart(),
+                                fillWake ? wake : log.getWakeTime())
+                        .isPresent()) {
+                    fillStart = false;
+                    fillWake = false;
+                }
+                if (!fillSteps && !fillSleep && !fillStart && !fillWake) {
                     return;
                 }
                 log.setDate(day.date());
@@ -339,6 +365,14 @@ public class SyncService {
                 if (fillSleep) {
                     log.setSleepMinutes(sleep);
                     log.setImportedSleepMinutes(sleep);
+                }
+                if (fillStart) {
+                    log.setSleepStart(start);
+                    log.setImportedSleepStart(start);
+                }
+                if (fillWake) {
+                    log.setWakeTime(wake);
+                    log.setImportedWakeTime(wake);
                 }
                 dailyLogRepository.saveAndFlush(log);
             });
@@ -352,12 +386,12 @@ public class SyncService {
         return value != null && value > 0 && value <= max ? value : null;
     }
 
-    private static boolean canFill(Integer value, Integer current, Integer imported) {
+    private static <T> boolean canFill(T value, T current, T imported) {
         return value != null && !value.equals(current) && (current == null || current.equals(imported));
     }
 
     /** An imported value is nobody's edit, so a phone edit replaces it whatever its time. */
-    private static Integer base(Integer base, Integer server, Integer imported, Integer phone) {
+    private static <T> T base(T base, T server, T imported, T phone) {
         return server != null && server.equals(imported) && !Objects.equals(phone, base) ? server : base;
     }
 

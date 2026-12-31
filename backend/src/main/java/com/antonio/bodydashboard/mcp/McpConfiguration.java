@@ -5,6 +5,8 @@ import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.TrainingPlanService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
+import com.antonio.bodydashboard.service.analytics.HabitService;
+import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
@@ -63,7 +65,11 @@ public class McpConfiguration {
 
     @Bean
     AnalyticsMcpTools analyticsMcpTools(
-            WorkoutAnalyticsService workoutAnalyticsService, WeeklyAiAnalysisService weeklyAiAnalysisService) {
-        return new AnalyticsMcpTools(workoutAnalyticsService, weeklyAiAnalysisService);
+            WorkoutAnalyticsService workoutAnalyticsService,
+            WeeklyAiAnalysisService weeklyAiAnalysisService,
+            RecoveryAnalyticsService recoveryAnalyticsService,
+            HabitService habitService) {
+        return new AnalyticsMcpTools(
+                workoutAnalyticsService, weeklyAiAnalysisService, recoveryAnalyticsService, habitService);
     }
 }

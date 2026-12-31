@@ -8,9 +8,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** The one rule for each day's status and for what counts as done in a week. The phone repeats it in rules.ts. */
@@ -23,8 +25,11 @@ public final class WorkoutWeek {
      * @param missed scheduled days that passed without a workout, also when made up later
      * @param madeUp how many of the missed ones were made up. They are in both numbers above
      * @param extra finished workouts beyond the schedule
+     * @param due what each scheduled day that is done or missed was meant to hold
+     * @param open the missed days that were not made up
      */
-    public record Counts(long done, long missed, long madeUp, long extra) {
+    public record Counts(
+            long done, long missed, long madeUp, long extra, Map<LocalDate, String> due, Set<LocalDate> open) {
 
         /** Compared with the days that are already done or missed, so days still to come do not lower it. */
         public Optional<BigDecimal> percentDone() {
@@ -46,7 +51,8 @@ public final class WorkoutWeek {
     public static Counts count(
             LocalDate start, LocalDate end, LocalDate today, Map<LocalDate, String> schedule, List<Workout> workouts) {
         Map<LocalDate, List<Workout>> byDate = workouts.stream().collect(Collectors.groupingBy(Workout::getDate));
-        List<String> open = new ArrayList<>();
+        Map<LocalDate, String> due = new LinkedHashMap<>();
+        Map<LocalDate, String> open = new LinkedHashMap<>();
         long onTheirDay = 0;
         long missed = 0;
         long madeUp = 0;
@@ -56,7 +62,9 @@ public final class WorkoutWeek {
             DayStatus status = status(date, today, schedule.get(date), records);
             if (status == DayStatus.MISSED) {
                 missed++;
-                open.add(routineKey(workoutType(schedule.get(date), records)));
+                String type = workoutType(schedule.get(date), records);
+                due.put(date, type);
+                open.put(date, routineKey(type));
             }
             if (status != DayStatus.DONE) {
                 continue;
@@ -68,19 +76,21 @@ public final class WorkoutWeek {
             String planned = plannedType(schedule.get(date), records);
             if (planned != null && !isRest(planned)) {
                 onTheirDay++;
+                due.put(date, planned);
                 if (!finished.remove(routineKey(planned))) {
                     finished.removeFirst();
                 }
             }
             for (String routine : finished) {
-                if (open.remove(routine)) {
+                // Removes the earliest one only.
+                if (open.values().remove(routine)) {
                     madeUp++;
                 } else {
                     extra++;
                 }
             }
         }
-        return new Counts(onTheirDay + madeUp, missed, madeUp, extra);
+        return new Counts(onTheirDay + madeUp, missed, madeUp, extra, due, open.keySet());
     }
 
     /**

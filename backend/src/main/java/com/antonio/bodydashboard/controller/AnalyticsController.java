@@ -1,8 +1,10 @@
 package com.antonio.bodydashboard.controller;
 
+import com.antonio.bodydashboard.dto.SleepTimingResponse;
 import com.antonio.bodydashboard.dto.TrainingDaysResponse;
 import com.antonio.bodydashboard.dto.WeeklyAnalyticsResponse;
 import com.antonio.bodydashboard.service.WeeklyAnalyticsService;
+import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,11 +19,15 @@ public class AnalyticsController {
 
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WorkoutAnalyticsService workoutAnalyticsService;
+    private final RecoveryAnalyticsService recoveryAnalyticsService;
 
     public AnalyticsController(
-            WeeklyAnalyticsService weeklyAnalyticsService, WorkoutAnalyticsService workoutAnalyticsService) {
+            WeeklyAnalyticsService weeklyAnalyticsService,
+            WorkoutAnalyticsService workoutAnalyticsService,
+            RecoveryAnalyticsService recoveryAnalyticsService) {
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.workoutAnalyticsService = workoutAnalyticsService;
+        this.recoveryAnalyticsService = recoveryAnalyticsService;
     }
 
     /** The week containing the date, or this week without one. */
@@ -39,5 +45,13 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return workoutAnalyticsService.trainingDays(from, to);
+    }
+
+    /** When each night was, with the average, earliest and latest wake time. */
+    @GetMapping("/sleep-timing")
+    public SleepTimingResponse getSleepTiming(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return recoveryAnalyticsService.sleepTiming(from, to);
     }
 }

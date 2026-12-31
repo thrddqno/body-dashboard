@@ -84,6 +84,9 @@ function setup({
     day('2026-01-11', 'PLANNED'),
   ]
   vi.spyOn(api, 'latestAnalysis').mockResolvedValue(null)
+  vi.spyOn(api, 'habitTargets').mockResolvedValue([
+    { startsOn: '2026-01-01', sleep: { WEDNESDAY: { bedtime: '23:00:00', wakeTime: '06:30:00' } }, dailySteps: null },
+  ])
   const spies = {
     dashboard: vi.spyOn(api, 'dashboard').mockResolvedValue({
       today: { date: today, dailyLog: null },
@@ -319,6 +322,61 @@ describe('the check-in', () => {
     expect(addWeight).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Edit check-in' }))
     expect(await screen.findByLabelText('Steps')).toHaveValue('9000')
+  })
+
+  it('saves the times of a night across midnight, and fills only empty hours', async () => {
+    const { user, saveLog } = setup()
+    await user.type(await screen.findByLabelText('Sleep time'), '23:30')
+    await user.type(screen.getByLabelText('Wake time'), '06:00')
+    expect(screen.getByText('Will be 6.5 h, from your times')).toBeVisible()
+    await user.click(save())
+    await waitFor(() =>
+      expect(saveLog.mock.calls[0]![1]).toMatchObject({
+        sleepStart: '2026-01-06T23:30:00',
+        wakeTime: '2026-01-07T06:00:00',
+        sleepMinutes: 390,
+      }),
+    )
+  })
+
+  it('keeps recorded hours when times are added, and refuses equal times', async () => {
+    const { user, saveLog } = setup({ logs: { [today]: log } })
+    await user.type(await screen.findByLabelText('Sleep time'), '06:00')
+    await user.type(screen.getByLabelText('Wake time'), '06:00')
+    await user.click(save())
+    expect(await screen.findByText('Enter different sleep and wake times.')).toBeVisible()
+    expect(saveLog).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Sleep time'))
+    await user.type(screen.getByLabelText('Sleep time'), '00:15')
+    await user.click(save())
+    await waitFor(() =>
+      expect(saveLog.mock.calls[0]![1]).toMatchObject({ sleepStart: '2026-01-07T00:15:00', sleepMinutes: 450 }),
+    )
+  })
+
+  it('asks why only after a late bedtime, and the answer is optional', async () => {
+    const { user, saveLog } = setup()
+    const bedtime = await screen.findByLabelText('Sleep time')
+    await user.type(bedtime, '00:00')
+    expect(screen.queryByRole('group', { name: 'Why so late?' })).not.toBeInTheDocument()
+    await user.clear(bedtime)
+    await user.type(bedtime, '00:01')
+    await user.click(within(await screen.findByRole('group', { name: 'Why so late?' })).getByText('Couldn’t sleep'))
+    await user.click(save())
+    await waitFor(() =>
+      expect(saveLog.mock.calls[0]![1]).toMatchObject({ sleepStart: '2026-01-07T00:01:00', lateReason: 'CANT_SLEEP' }),
+    )
+  })
+
+  it('shows and keeps the times of the night', async () => {
+    const times = { sleepStart: '2026-01-06T23:30:00', wakeTime: '2026-01-07T06:00:00', sleepMinutes: 380 }
+    const { user, saveLog } = setup({ logs: { [today]: { ...done, ...times } } })
+    expect(await screen.findByText(/^11:30 PM to 6:00 AM, 6h 20m asleep · /)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Edit check-in' }))
+    expect(await screen.findByLabelText('Sleep time')).toHaveValue('23:30')
+    await user.click(screen.getByRole('button', { name: 'Low' }))
+    await user.click(save())
+    await waitFor(() => expect(saveLog.mock.calls[0]![1]).toMatchObject(times))
   })
 
   it('says that an emptied field will be cleared, then sends it empty', async () => {

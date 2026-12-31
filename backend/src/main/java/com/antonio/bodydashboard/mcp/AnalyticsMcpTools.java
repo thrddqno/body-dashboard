@@ -1,7 +1,11 @@
 package com.antonio.bodydashboard.mcp;
 
+import com.antonio.bodydashboard.dto.HabitsResponse;
+import com.antonio.bodydashboard.dto.SleepTimingResponse;
 import com.antonio.bodydashboard.dto.WeeklyAiAnalysisResponse;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
+import com.antonio.bodydashboard.service.analytics.HabitService;
+import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
 import java.math.BigDecimal;
@@ -15,11 +19,18 @@ public class AnalyticsMcpTools {
 
     private final WorkoutAnalyticsService workoutAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
+    private final RecoveryAnalyticsService recoveryAnalyticsService;
+    private final HabitService habitService;
 
     public AnalyticsMcpTools(
-            WorkoutAnalyticsService workoutAnalyticsService, WeeklyAiAnalysisService weeklyAiAnalysisService) {
+            WorkoutAnalyticsService workoutAnalyticsService,
+            WeeklyAiAnalysisService weeklyAiAnalysisService,
+            RecoveryAnalyticsService recoveryAnalyticsService,
+            HabitService habitService) {
         this.workoutAnalyticsService = workoutAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
+        this.recoveryAnalyticsService = recoveryAnalyticsService;
+        this.habitService = habitService;
     }
 
     @McpTool(
@@ -50,6 +61,48 @@ public class AnalyticsMcpTools {
                 .latest()
                 .map(analysis -> new LatestAnalysisResult(true, analysis))
                 .orElseGet(() -> new LatestAnalysisResult(false, null)));
+    }
+
+    // Without an output schema, because the average and range are null when no wake time is recorded.
+    @McpTool(
+            name = "get_sleep_timing",
+            description =
+                    "Read when each night was, for an inclusive date range of at most 366 days, with the average, earliest and latest wake time. A night's date is the day of waking up, and times are local Asia/Manila. nightsMissingTimes counts days without both times. They are unknown, not bad nights.",
+            generateOutputSchema = false,
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = true,
+                            destructiveHint = false,
+                            idempotentHint = true,
+                            openWorldHint = false))
+    public SleepTimingResponse getSleepTiming(
+            @McpToolParam(description = "Date in YYYY-MM-DD format", required = true) String from,
+            @McpToolParam(description = "Date in YYYY-MM-DD format", required = true) String to) {
+        return McpToolSupport.invoke("get_sleep_timing", () -> {
+            LocalDate start = McpToolSupport.parseDate(from, "from");
+            LocalDate end = McpToolSupport.parseDate(to, "to");
+            McpToolSupport.requireBoundedRange("Sleep timing", start, end);
+            return recoveryAnalyticsService.sleepTiming(start, end);
+        });
+    }
+
+    // Without an output schema, because each kind of habit fills other fields.
+    @McpTool(
+            name = "get_habit_flags",
+            description =
+                    "Read repeated habits in the 7 days up to a date, calculated by fixed rules and compared with the 7 days before. LATE_BEDTIME: more than 60 minutes past the target on 3 or more nights. IRREGULAR_WAKE: more than 60 minutes from the target, early or late, on 3 or more days. SHORT_SLEEP: under 6 hours on 2 nights in a row. LOW_STEPS: below the target on 4 or more days. MISSED_WORKOUTS: 2 or more scheduled workouts missed and not made up that week. Only status ACTIVE is a habit now. NOT_ENOUGH_DATA and days without data are unknown: never call them good or bad. trend compares the two weeks; RESOLVED means it was active the week before. days lists the dates with the recorded values and their targets. Use only these facts. Never suggest a cause for a late bedtime unless that day has a lateReason. Raise at most 2 habits at a time.",
+            generateOutputSchema = false,
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = true,
+                            destructiveHint = false,
+                            idempotentHint = true,
+                            openWorldHint = false))
+    public HabitsResponse getHabitFlags(
+            @McpToolParam(description = "Last day of the 7, in YYYY-MM-DD format, not after today", required = true)
+                    String date) {
+        return McpToolSupport.invoke(
+                "get_habit_flags", () -> habitService.find(McpToolSupport.parseDate(date, "date")));
     }
 
     public record WeeklyWorkoutSummaryResult(

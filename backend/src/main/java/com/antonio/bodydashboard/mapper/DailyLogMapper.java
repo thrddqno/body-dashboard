@@ -13,6 +13,9 @@ public final class DailyLogMapper {
                 dailyLog.getId(),
                 dailyLog.getDate(),
                 dailyLog.getSleepMinutes(),
+                dailyLog.getSleepStart(),
+                dailyLog.getWakeTime(),
+                dailyLog.getLateReason(),
                 dailyLog.getSteps(),
                 dailyLog.getEnergy(),
                 dailyLog.getPainNotes(),
@@ -31,6 +34,12 @@ public final class DailyLogMapper {
         }
         if (log.getSteps() != null && log.getSteps().equals(log.getImportedSteps())) {
             fields.add("steps");
+        }
+        if (log.getSleepStart() != null && log.getSleepStart().equals(log.getImportedSleepStart())) {
+            fields.add("sleepStart");
+        }
+        if (log.getWakeTime() != null && log.getWakeTime().equals(log.getImportedWakeTime())) {
+            fields.add("wakeTime");
         }
         return fields;
     }

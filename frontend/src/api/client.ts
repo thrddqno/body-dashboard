@@ -5,12 +5,16 @@ import type {
   Dashboard,
   DashboardDay,
   DateRange,
+  Habits,
+  HabitTargets,
+  HabitTargetsInput,
   LastExercise,
   Measurement,
   MeasurementInput,
   Routine,
   RoutineInput,
   Schedule,
+  SleepTiming,
   TrainingDays,
   TrainingPlan,
   WeeklyAnalytics,
@@ -137,6 +141,13 @@ export const api = {
     ),
   trainingDays: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<TrainingDays>(`/analytics/training-days${dateQuery(range)}`, { signal }),
+  /** Null on a phone whose server does not send them yet. */
+  habits: (signal?: AbortSignal) => optional(apiRequest<Habits>('/habits', { signal })),
+  habitTargets: (signal?: AbortSignal) => apiRequest<HabitTargets[]>('/habits/targets', { signal }),
+  saveHabitTargets: (startsOn: string, body: HabitTargetsInput) =>
+    apiRequest<HabitTargets>(`/habits/targets/${startsOn}`, { method: 'PUT', body }),
+  sleepTiming: (range: DateRange, signal?: AbortSignal) =>
+    apiRequest<SleepTiming>(`/analytics/sleep-timing${dateQuery(range)}`, { signal }),
   routines: (signal?: AbortSignal) => apiRequest<Routine[]>('/routines', { signal }),
   saveRoutine: (id: string, body: RoutineInput, base?: RoutineInput) =>
     apiRequest<Routine>(`/routines/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),

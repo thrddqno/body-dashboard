@@ -290,6 +290,18 @@ describe('health readings', () => {
     expect(await ops()).toMatchObject([{ base: null, body: { energy: 'HIGH', steps: null, sleepMinutes: null } }])
     expect(await log()).toMatchObject({ energy: 'HIGH', steps: 5000 })
   })
+  it('answer when the nights were, and stay out of a change to another field', async () => {
+    const night = { sleepStart: '2026-01-04T23:30:00', wakeTime: `${day}T06:00:00` }
+    await store.setHealth([{ date: day, ...night }])
+    expect(await log()).toMatchObject({ ...night, importedFields: ['sleepStart', 'wakeTime'] })
+    expect(await get(`/analytics/sleep-timing?from=${day}&to=${day}`)).toMatchObject({
+      nights: [{ date: day, ...night }],
+      averageWakeTime: '06:00:00',
+      nightsMissingTimes: 0,
+    })
+    await saveLog({ ...(await log()), energy: 'HIGH' }, await log())
+    expect(await ops()).toMatchObject([{ body: { energy: 'HIGH', sleepStart: null, wakeTime: null } }])
+  })
   it('queue nothing when their form is saved as it was', async () => {
     await saveLog(await log(), await log())
     expect(await ops()).toEqual([])
@@ -305,6 +317,16 @@ describe('health readings', () => {
 })
 
 describe('sync', () => {
+  it('shows habits and targets as last synced, and none from an older server', async () => {
+    const targets = [{ startsOn: day, sleep: {}, dailySteps: 8000 }]
+    await store.acknowledge(reply({ habits: { date: day, habits: [] }, habitTargets: targets }))
+    expect(await get('/habits')).toEqual({ date: day, habits: [] })
+    expect(await get('/habits/targets')).toEqual(targets)
+    await store.acknowledge(reply())
+    await expect(get('/habits')).rejects.toMatchObject({ status: 404 })
+    expect(await get('/habits/targets')).toEqual([])
+  })
+
   it('keeps the phone ID of a workout after the server gives it a number', async () => {
     const created = (await store.handle('/workouts', 'POST', session)) as Workout
     const op = await take()

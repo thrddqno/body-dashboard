@@ -2,14 +2,19 @@ package com.antonio.bodydashboard.service.analytics;
 
 import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
+import com.antonio.bodydashboard.dto.SleepTimingResponse;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.service.DateRanges;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +36,38 @@ public class RecoveryAnalyticsService {
         LocalDate periodStart = periodEnd.minusDays(RECOVERY_WINDOW_DAYS - 1L);
         return summarize(
                 periodStart, periodEnd, dailyLogRepository.findByDateBetweenOrderByDateAsc(periodStart, periodEnd));
+    }
+
+    /** Wake times are compared as clock times, because every one is on its log's own date. */
+    @Transactional(readOnly = true)
+    public SleepTimingResponse sleepTiming(LocalDate from, LocalDate to) {
+        DateRanges.requireValid("Sleep timing", from, to);
+        List<SleepTimingResponse.Night> nights = dailyLogRepository.findByDateBetweenOrderByDateAsc(from, to).stream()
+                .filter(log -> log.getSleepStart() != null || log.getWakeTime() != null)
+                .map(log -> new SleepTimingResponse.Night(
+                        log.getDate(), log.getSleepStart(), log.getWakeTime(), log.getSleepMinutes()))
+                .toList();
+        List<LocalTime> wakeTimes = nights.stream()
+                .filter(night -> night.wakeTime() != null)
+                .map(night -> night.wakeTime().toLocalTime())
+                .sorted()
+                .toList();
+        OptionalDouble average =
+                wakeTimes.stream().mapToInt(time -> time.toSecondOfDay() / 60).average();
+        LocalDate today = LocalDate.now(clock);
+        LocalDate last = to.isAfter(today) ? today : to;
+        long complete = nights.stream()
+                .filter(night -> night.sleepStart() != null && night.wakeTime() != null)
+                .filter(night -> !night.date().isAfter(last))
+                .count();
+        return new SleepTimingResponse(
+                from,
+                to,
+                nights,
+                average.isEmpty() ? null : LocalTime.ofSecondOfDay(Math.round(average.getAsDouble()) * 60),
+                wakeTimes.isEmpty() ? null : wakeTimes.getFirst(),
+                wakeTimes.isEmpty() ? null : wakeTimes.getLast(),
+                (int) (Math.max(0, ChronoUnit.DAYS.between(from, last) + 1) - complete));
     }
 
     public RecoveryAnalyticsSummary summarize(LocalDate periodStart, LocalDate periodEnd, List<DailyLog> logs) {

@@ -13,6 +13,7 @@ import java.util.UUID;
  * @param deletedWorkouts IDs of deleted workouts, so the phone can remove their photos
  * @param days status of each day from this Monday to two weeks ahead, for widgets and reminders
  * @param analysis latest saved AI analysis, or null
+ * @param habits as of today
  */
 public record SyncResponse(
         Instant generatedAt,
@@ -27,7 +28,9 @@ public record SyncResponse(
         DashboardResponse.Goal goal,
         List<DashboardResponse.Day> days,
         WeeklyAnalyticsResponse weekly,
-        WeeklyAiAnalysisResponse analysis) {
+        WeeklyAiAnalysisResponse analysis,
+        HabitsResponse habits,
+        List<HabitTargetsResponse> habitTargets) {
 
     public enum Status {
         /** Everything the phone changed is stored. */
