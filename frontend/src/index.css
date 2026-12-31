@@ -4389,7 +4389,7 @@ section.panel > .small + form {
   }
   .today-cards > .day-line,
   .today-cards > .day-line + section,
-  .today-cards > section:has(+ .day-line),
+  .today-cards > section:not(.plan-tile):has(+ .day-line),
   .today-cards > .all-done,
   .today-bento .today-cards > section[aria-label='Check-in'],
   .today-cards > .day-line ~ .plan-tile {
