@@ -177,14 +177,13 @@ function Day({
   const first = checkInFirst ? checkIn : workout
   const second = checkInFirst ? workout : checkIn
   const allDone = isToday && day?.status === 'DONE' && !running && checkedIn(log)
-  // On a wide screen the plan sits beside the workout, and the check-in gets a row of its own.
   const plan = isToday && <NextUp key="plan" />
   return (
     <>
       <div className={isToday ? 'today-bento' : undefined}>
         <div className="today-cards">
           {/* Keyed, so what is typed stays when the two change places. */}
-          {[first, !mobile && plan, second]}
+          {[first, second, !mobile && plan]}
           {allDone && (
             <p className="muted all-done">
               {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}

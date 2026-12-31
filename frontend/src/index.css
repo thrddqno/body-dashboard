@@ -3973,12 +3973,9 @@ textarea.control {
   align-items: center;
   gap: var(--space-1);
 }
-/* Its columns stay narrow on a wide screen. */
 .week {
   display: grid;
   gap: var(--space-4);
-  width: 100%;
-  max-width: 560px;
 }
 .week-head {
   display: flex;
@@ -4387,13 +4384,16 @@ section.panel > .small + form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-content: start;
   }
-  .today-cards > .day-line,
-  .today-cards > .day-line + section,
-  .today-cards > section:not(.plan-tile):has(+ .day-line),
+  /* The check-in is beside the workout, but one line would leave a hole beside an open form. */
+  .today-cards > .plan-tile,
   .today-cards > .all-done,
-  .today-bento .today-cards > section[aria-label='Check-in'],
-  .today-cards > .day-line ~ .plan-tile {
+  .today-cards > .day-line:has(+ section:not(.day-line, .plan-tile)),
+  .today-cards > .day-line + section:not(.day-line) {
     grid-column: 1 / -1;
+  }
+  .today-cards > .day-line {
+    display: grid;
+    align-content: center;
   }
   .today-cards > .hero {
     display: flex;
@@ -4403,12 +4403,40 @@ section.panel > .small + form {
     margin-top: auto;
     padding-top: var(--space-3);
   }
-  .today-cards > .day-line ~ .plan-tile .advice {
+  .today-cards > .plan-tile .advice {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   }
-  .today-cards > .day-line ~ .plan-tile .advice > li {
+  .today-cards > .plan-tile .advice > li {
     padding-top: 0;
     border-top: 0;
+  }
+}
+@media (min-width: 1400px) {
+  /* The card about the selected day sits between the date and the arrows. */
+  .today {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+  }
+  .today > *,
+  .week > * {
+    grid-column: 1 / -1;
+  }
+  .day-header,
+  .week {
+    display: contents;
+  }
+  .day-header > .page-heading {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .day-header > .day-steps {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .week > .day-detail {
+    grid-row: 1;
+    grid-column: 2;
+    margin-left: var(--space-4);
   }
 }
 @media (min-width: 1200px) {
@@ -4416,8 +4444,11 @@ section.panel > .small + form {
     grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   }
   .today-bento .today-cards {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-    grid-template-rows: 1fr;
+    /* The plan takes what is left beside the tiles. */
+    grid-template-rows: auto 1fr;
+  }
+  .today-bento .today-cards:has(> .day-line + section:not(.day-line, .plan-tile)) {
+    grid-template-rows: auto auto 1fr;
   }
   .today-bento .tiles {
     grid-template-columns: minmax(0, 1fr);
@@ -4428,34 +4459,34 @@ section.panel > .small + form {
   }
 }
 @media (min-width: 1000px) {
-  /* The whole check-in in one row: three numbers, then energy. */
-  .today-bento .check-in-form {
+  /* Under a finished workout the whole check-in is one row: three numbers, then energy. */
+  .today-bento .day-line + section .check-in-form {
     grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
     column-gap: var(--space-5);
   }
-  .today-bento .check-in-form > .check-in-fields {
+  .today-bento .day-line + section .check-in-form > .check-in-fields {
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   }
-  .today-bento .check-in-form > .check-in-fields > .field:first-child {
+  .today-bento .day-line + section .check-in-form > .check-in-fields > .field:first-child {
     grid-column: auto;
   }
-  .today-bento .check-in-form > .field {
+  .today-bento .day-line + section .check-in-form > .field {
     grid-row: 1 / span 2;
     grid-column: 2;
   }
-  .today-bento .check-in-form > .error-state {
+  .today-bento .day-line + section .check-in-form > .error-state {
     grid-column: 1 / -1;
   }
-  .today-bento .check-in-groups {
+  .today-bento .day-line + section .check-in-groups {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     column-gap: var(--space-5);
   }
-  .today-bento .check-in-groups > [data-state='open'] {
+  .today-bento .day-line + section .check-in-groups > [data-state='open'] {
     flex-basis: 100%;
   }
-  .today-bento .check-in-form > .hero-action {
+  .today-bento .day-line + section .check-in-form > .hero-action {
     align-self: end;
     justify-self: end;
   }
