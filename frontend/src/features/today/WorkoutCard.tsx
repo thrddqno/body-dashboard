@@ -19,8 +19,9 @@ import { Elapsed } from '../workout-logger/Elapsed'
 import { counted, workoutFacts } from '../workouts/facts'
 import { startUrl, workoutLogUrl } from '../workouts/links'
 import { isRest } from '../workouts/rest'
-import { dayName, missedToDo, nextWorkout } from './model'
+import { dayName, missedToDo } from './model'
 import { PlanDetails } from './PlanDetails'
+import { shownStatus } from './status'
 import { useDayRecord } from './useDayRecord'
 
 export type CardProps = {
@@ -28,7 +29,6 @@ export type CardProps = {
   today: string
   /** This week, up to Sunday. */
   week: DashboardDay[]
-  coming: DashboardDay[]
   draft: WorkoutDraft | null
   mobile: boolean
   /** Says whether something typed here is not saved yet. */
@@ -44,7 +44,7 @@ function Card({
   children,
 }: {
   tone: string
-  label: ReactNode
+  label?: ReactNode
   title?: string
   figure?: string
   children: ReactNode
@@ -52,7 +52,7 @@ function Card({
   return (
     <section className={`today-card hero hero-${tone}`} aria-label="Workout">
       {figure && <ExerciseFigure name={figure} />}
-      <p className="hero-label">{label}</p>
+      {label && <p className="hero-label">{label}</p>}
       {title && <h2>{title}</h2>}
       {children}
     </section>
@@ -297,18 +297,29 @@ function Missed({
   )
 }
 
-function Rest({ day, today, week, coming }: Pick<CardProps, 'day' | 'today' | 'week' | 'coming'>) {
+/** Logging it on its own day after all is still possible, and ends the move. */
+function Moved({ day, today }: Pick<CardProps, 'day' | 'today'>) {
+  const type = day.workoutType ?? 'Workout'
+  return (
+    <Card tone="rest" label={`Moved to ${dateLabel(day.movedTo!, { weekday: 'long' })}`} title={workoutType(type)}>
+      <div className="card-actions">
+        <LinkButton to={workoutLogUrl(day.date, type)}>
+          {day.date === today ? 'Do it after all' : 'I did this'}
+        </LinkButton>
+      </div>
+    </Card>
+  )
+}
+
+/** Only what can be done. The card under the week already says that it is a rest day and what comes next. */
+function Rest({ day, today, week }: Pick<CardProps, 'day' | 'today' | 'week'>) {
   const isToday = day.date === today
-  const next = nextWorkout(coming)
   const missedAny = isToday && week.some((item) => item.status === 'MISSED')
   const range = { from: week[0]?.date ?? today, to: today }
   const workouts = useQuery({ ...queries.workouts(range), enabled: missedAny }).data
   const missed = missedAny && workouts ? missedToDo(week, workouts) : undefined
   return (
-    <Card tone="rest" label={isToday ? 'Today' : dateLabel(day.date, { weekday: 'long' })} title="Rest day">
-      {isToday && next?.workoutType && (
-        <p className="muted">{`Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}`}</p>
-      )}
+    <Card tone="rest">
       {day.session?.notes && <p className="record-notes">{day.session.notes}</p>}
       <div className="card-actions">
         {missed?.workoutType && (
@@ -323,11 +334,14 @@ function Rest({ day, today, week, coming }: Pick<CardProps, 'day' | 'today' | 'w
 }
 
 export function WorkoutCard(props: CardProps) {
-  const { day, today, week, coming, draft, mobile } = props
+  const { day, today, week, draft, mobile } = props
   const plan = useQuery(queries.plan(day.date, day.plannedWorkoutType ?? undefined))
   const isToday = day.date === today
   if (draft?.date === day.date) return <InProgress draft={draft} />
   if (day.status === 'DONE') return <Finished day={day} today={today} />
+  // The card under the week already says that it is a rest day.
+  if (day.status === 'REST' && day.date > today) return null
+  if (day.movedTo) return <Moved day={day} today={today} />
   if (plan.isPending) return <Loading label="Loading workout" />
   if (plan.isError) return <ErrorState error={plan.error} retry={() => void plan.refetch()} />
   // The plan of another type than the day's, when a record replaced what was scheduled.
@@ -335,19 +349,13 @@ export function WorkoutCard(props: CardProps) {
   if (day.date > today)
     return (
       <Card
-        tone={day.status.toLowerCase()}
+        tone={shownStatus(day.status).toLowerCase()}
         label={
           day.status === 'PLANNED'
             ? `Planned for ${dayName(day.date, today)}`
             : dateLabel(day.date, { weekday: 'long' })
         }
-        title={
-          day.status === 'REST'
-            ? 'Rest day'
-            : day.status === 'PLANNED'
-              ? workoutType(day.workoutType ?? '')
-              : 'No workout planned'
-        }
+        title={day.status === 'PLANNED' ? workoutType(day.workoutType ?? '') : 'No workout planned'}
         figure={own?.exercises[0]?.name}
       >
         {own && own.exercises.length > 0 && <p className="muted">{counted(own.exercises.length, 'exercise')}</p>}
@@ -356,7 +364,7 @@ export function WorkoutCard(props: CardProps) {
     )
   if (day.status === 'TODAY') return <Planned day={day} plan={own} mobile={mobile} />
   if (day.status === 'MISSED') return <Missed {...props} plan={own} />
-  if (day.status === 'REST') return <Rest day={day} today={today} week={week} coming={coming} />
+  if (day.status === 'REST') return <Rest day={day} today={today} week={week} />
   return (
     <Card
       tone="no_plan"

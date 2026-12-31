@@ -19,6 +19,7 @@ import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.RoutineService;
 import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
+import com.antonio.bodydashboard.service.WorkoutMoveService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -77,6 +78,9 @@ abstract class SyncScenarios {
     RoutineService routines;
 
     @Autowired
+    WorkoutMoveService moves;
+
+    @Autowired
     WorkoutAutoResolveService autoResolve;
 
     @Autowired
@@ -95,6 +99,7 @@ abstract class SyncScenarios {
         metricRepository.deleteAll();
         jdbc.update("delete from applied_sync_ops");
         jdbc.update("delete from deleted_records");
+        jdbc.update("delete from workout_moves");
         jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         jdbc.update("delete from routines where id not in"
                 + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
@@ -610,6 +615,117 @@ abstract class SyncScenarios {
                 Instant.now().minusSeconds(3 * 86_400)));
 
         assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, LOWER_A);
+    }
+
+    // In the default schedule Monday, Tuesday, Saturday and Sunday are gym days. This week is long past.
+    private static final LocalDate MONDAY = DAY.minusDays(2);
+    private static final LocalDate TUESDAY = DAY.minusDays(1);
+
+    private static Map<String, Object> move(LocalDate from, LocalDate base, LocalDate to, Instant at) {
+        var op = op("SAVE_MOVE", target(to), base == null ? null : target(base), at);
+        op.put("date", from);
+        return op;
+    }
+
+    private static Map<String, Object> target(LocalDate to) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("to", to);
+        return body;
+    }
+
+    private void logTraining(LocalDate date, String type) {
+        workouts.create(new WorkoutRequest(date, type, WorkoutStatus.COMPLETED, null, List.of(), null));
+    }
+
+    @Test
+    void anOfflineMoveIsTakenAfterItsNewDayHasPassed() throws Exception {
+        var op = move(MONDAY, null, DAY, Instant.now().minusSeconds(5 * 86_400));
+
+        for (JsonNode reply : List.of(sync(op), sync(op))) {
+            assertThat(status(reply)).isEqualTo("APPLIED");
+            assertThat(reply.path("workoutMoves")).hasSize(1);
+            JsonNode saved = reply.path("workoutMoves").get(0);
+            assertThat(saved.path("fromDate").asString()).isEqualTo(MONDAY.toString());
+            assertThat(saved.path("toDate").asString()).isEqualTo(DAY.toString());
+            assertThat(saved.path("workoutType").asString()).isEqualTo("UPPER_A");
+        }
+    }
+
+    @Test
+    void theFirstOfTwoDevicesKeepsTheDayAndTheRestOfTheSyncContinues() throws Exception {
+        moves.move(MONDAY, DAY);
+
+        JsonNode reply = sync(
+                move(TUESDAY, null, DAY, Instant.now().minusSeconds(3600)),
+                log(Map.of("steps", 100), null, Instant.now()));
+
+        assertThat(status(reply)).isEqualTo("REJECTED");
+        assertThat(message(reply)).isEqualTo("Wednesday already holds another moved workout");
+        assertThat(reply.path("results").get(1).path("status").asString()).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).singleElement().satisfies(move -> assertThat(move.fromDate())
+                .isEqualTo(MONDAY));
+
+        // The same session to another day is refused too, and the same day again is not a change.
+        assertThat(message(sync(move(MONDAY, null, DAY.plusDays(1), Instant.now()))))
+                .isEqualTo("Monday was already moved to Wednesday");
+        assertThat(status(sync(move(MONDAY, null, DAY, Instant.now())))).isEqualTo("APPLIED");
+    }
+
+    @Test
+    void aLateUndoIsRefusedOnceTheMovedWorkoutIsDone() throws Exception {
+        moves.move(MONDAY, DAY);
+        logTraining(DAY, "UPPER_A");
+
+        JsonNode reply = sync(move(MONDAY, DAY, null, Instant.now().minusSeconds(3 * 86_400)));
+
+        assertThat(status(reply)).isEqualTo("REJECTED");
+        assertThat(message(reply)).contains("already done on Wednesday");
+        assertThat(moves.getAll()).hasSize(1);
+        assertThat(workoutRepository.count()).isOne();
+    }
+
+    @Test
+    void anUndoneMoveFreesTheDayAndAnOlderOfflineMoveDoesNotBringItBack() throws Exception {
+        moves.move(MONDAY, DAY);
+        assertThat(status(sync(move(MONDAY, DAY, null, Instant.now())))).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).isEmpty();
+
+        assertThat(message(sync(move(MONDAY, null, DAY, Instant.now().minusSeconds(3600)))))
+                .contains("undone on another device");
+        assertThat(status(sync(move(TUESDAY, null, DAY, Instant.now())))).isEqualTo("APPLIED");
+        // Moved and undone before it was ever sent, so it says nothing about the server's move.
+        assertThat(status(sync(move(TUESDAY, null, null, Instant.now())))).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).hasSize(1);
+        // Undone and moved elsewhere while offline arrives as one change.
+        assertThat(status(sync(move(TUESDAY, DAY, DAY.plusDays(1), Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(moves.getAll()).singleElement().satisfies(move -> assertThat(move.toDate())
+                .isEqualTo(DAY.plusDays(1)));
+    }
+
+    @Test
+    void refusesMovesTheWeekDoesNotAllow() throws Exception {
+        logTraining(TUESDAY, "LOWER_A");
+        Map<Map<String, Object>, String> refused = Map.of(
+                move(MONDAY, null, MONDAY.minusDays(1), Instant.now()), "later day in the same week",
+                move(MONDAY, null, MONDAY.plusDays(7), Instant.now()), "later day in the same week",
+                move(MONDAY, null, DAY.plusDays(3), Instant.now()), "Saturday is not a rest day",
+                move(DAY, null, DAY.plusDays(1), Instant.now()), "Wednesday is not a gym day",
+                move(TUESDAY, null, DAY, Instant.now()), "Tuesday is already done");
+        for (var entry : refused.entrySet()) {
+            assertThat(message(sync(entry.getKey()))).contains(entry.getValue());
+        }
+        assertThat(moves.getAll()).isEmpty();
+    }
+
+    @Test
+    void aMoveThatStoppedApplyingDoesNotKeepTheDay() throws Exception {
+        moves.move(MONDAY, DAY);
+        logTraining(MONDAY, "UPPER_A");
+
+        assertThat(status(sync(move(TUESDAY, null, DAY, Instant.now())))).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).singleElement().satisfies(move -> assertThat(move.fromDate())
+                .isEqualTo(TUESDAY));
     }
 
     @Test

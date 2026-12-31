@@ -304,7 +304,9 @@ Wednesday, 30 December              [Today]      Wednesday
                                                  └──────────────────────┘
 ```
 
-- `✓` done, `✕` missed, `•` planned, `☾` rest, `–` nothing. The word always shows under the mark.
+- `✓` done, `✕` missed, `•` gym, `☾` rest, `→` moved, blank for nothing. The word always shows under the mark.
+- Above the days: the dates of the week, and how many gym days are done. Today keeps a dark badge on its date; the selected day sits on a raised pill.
+- Under the days, a card says what the selected day holds. A missed gym day can move to the first free day from there, and move back until it is done.
 - `‹ ›` changes the week. Tapping the title opens a calendar. **Today** appears only on another day.
 - Order on the phone: running workout, planned workout, check-in, finished items. Web keeps both cards in place and gives the next action the primary button.
 - A finished card shrinks to one line with a check mark.
@@ -341,12 +343,14 @@ After 6 hours the timer is replaced by "Started yesterday. Still going?" with `[
 
 **Rest day**
 ```text
-┌ Rest day ──────────────────────────────────┐
-│ Next: Lower A, tomorrow                    │
+┌ Thursday, today ───────────────────────────┐
+│ Rest day. Next gym day is Friday.          │   the card under the week
+└────────────────────────────────────────────┘
+┌────────────────────────────────────────────┐
 │ [Do a workout anyway]                      │
 └────────────────────────────────────────────┘
 ```
-The check-in is the main card. If a workout was missed this week, a second line offers "Do Upper A today (missed Monday)".
+Only the card under the week says it is a rest day; the workout card has just the buttons, and is left out on a coming day. The check-in is the main card. If a workout was missed this week, a second line offers "Do Upper A today (missed Monday)".
 
 **Missed workout (a past day)**
 ```text
@@ -535,7 +539,9 @@ A week runs from Monday to Sunday.
 - The missed day keeps its mark. If you do Monday's workout on Wednesday, the strip shows Monday Missed and Wednesday Done, and the week counts it once.
 - Percent done compares weekly done with the scheduled days that are already Done or Missed. Days still to come are left out.
 - A workout done *before* its day is an extra, because nothing was missed yet.
-- This needs no new data: the date, routine and status decide it.
+- A **moved** gym day counts only on its new day, so the number scheduled stays the same. If the new day is missed too, that is one missed day, and it cannot move again.
+- A missed day that was made up cannot move, because it would count twice.
+- Only moves need data of their own. For the rest, the date, routine and status decide it.
 
 Shared Java and TypeScript cases in `phone-rules.json`:
 
@@ -548,6 +554,8 @@ Shared Java and TypeScript cases in `phone-rules.json`:
 | Every scheduled workout done, plus one more | all scheduled | 1 |
 | Monday missed, done the next week | 0 in both weeks | 1 in the next week |
 | Workout planned for today or later, not done | 0, and not missed | 0 |
+| Monday moved to Wednesday, not done yet | 0, and not missed | 0 |
+| Monday moved to Wednesday, missed again | 0, missed once | 0 |
 | Missed day with a saved "missed" record, and one without a record | both missed | 0 |
 
 ---

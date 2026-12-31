@@ -127,6 +127,15 @@ export function invalidatePlans(cache: QueryClient) {
     void cache.invalidateQueries({ queryKey })
 }
 
+/** Refresh everything that shows on which day a workout is. Settles once the screen has the new days. */
+export function invalidateMoves(cache: QueryClient) {
+  return Promise.all(
+    [['plan'], queryKeys.dashboard, queryKeys.days, queryKeys.weekly].map((queryKey) =>
+      cache.invalidateQueries({ queryKey }),
+    ),
+  )
+}
+
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */
 export function invalidateRecordViews(cache: QueryClient, records: readonly unknown[]) {
   for (const queryKey of [records, queryKeys.dashboard, queryKeys.days, queryKeys.weekly, queryKeys.analysis])

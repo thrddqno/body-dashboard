@@ -64,6 +64,8 @@ function training(day: DashboardDay, done: Workout[]): Pick<DayCard, 'title' | '
   if (day.status === 'REST') return { title: 'Rest day', detail: '', mark: 'rest' }
   const planned = day.workoutType && !isRest(day.workoutType) ? workoutType(day.workoutType) : null
   if (planned && day.status === 'TODAY') return { title: planned, detail: 'Planned for today', mark: null }
+  if (planned && day.movedTo)
+    return { title: planned, detail: `Moved to ${dateLabel(day.movedTo, { weekday: 'long' })}`, mark: null }
   if (planned && day.status === 'MISSED') return { title: planned, detail: 'Missed', mark: null }
   return { title: 'No workout', detail: '', mark: null }
 }

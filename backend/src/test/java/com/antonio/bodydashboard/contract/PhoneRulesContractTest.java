@@ -25,6 +25,7 @@ import com.antonio.bodydashboard.service.analytics.HabitService;
 import com.antonio.bodydashboard.service.analytics.ReadinessDecisionService;
 import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -58,6 +59,9 @@ class PhoneRulesContractTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager entityManager;
 
     @Autowired
     FitnessGoals goals;
@@ -196,11 +200,64 @@ class PhoneRulesContractTest {
                     .forEach(workout -> workouts.create(mapper.convertValue(workout, WorkoutRequest.class)));
             LocalDate today = LocalDate.parse(text(expected.get("today")));
             JsonNode actual = week(today, today);
-            for (String field :
-                    List.of("completedWorkouts", "missedWorkouts", "adherencePercentage", "extraWorkouts")) {
+            for (String field : List.of(
+                    "scheduledWorkouts",
+                    "completedWorkouts",
+                    "missedWorkouts",
+                    "adherencePercentage",
+                    "extraWorkouts")) {
                 assertThat(actual.get(field))
                         .as("%s: %s", expected.get("name"), field)
                         .isEqualTo(expected.get(field));
+            }
+        }
+    }
+
+    @Test
+    void sharedMovesHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        load(contract, new HashMap<>(), new HashMap<>());
+        for (JsonNode expected : contract.get("weekMoves")) {
+            String name = text(expected.get("name"));
+            workoutRepository.deleteAll();
+            jdbc.update("delete from workout_moves");
+            expected.get("workouts")
+                    .forEach(workout -> workouts.create(mapper.convertValue(workout, WorkoutRequest.class)));
+            for (JsonNode move : expected.get("moves")) {
+                jdbc.update(
+                        "insert into workout_moves (from_date, to_date, workout_type, edited_at)"
+                                + " values (?, ?, ?, current_timestamp)",
+                        LocalDate.parse(text(move.get("fromDate"))),
+                        LocalDate.parse(text(move.get("toDate"))),
+                        text(move.get("workoutType")));
+            }
+            // The moves went around JPA, which would answer with the ones of the case before.
+            entityManager.flush();
+            entityManager.clear();
+            LocalDate today = LocalDate.parse(text(expected.get("today")));
+            List<DashboardResponse.Day> days = dashboard(today).week();
+            ArrayNode actual = mapper.createArrayNode();
+            for (DashboardResponse.Day day : days) {
+                actual.add(day.status() + " " + day.workoutType()
+                        + (day.movedTo() == null ? "" : " to " + day.movedTo())
+                        + (day.movedFrom() == null ? "" : " from " + day.movedFrom())
+                        + (day.canMoveTo() == null ? "" : " can " + day.canMoveTo()));
+                // The plan of the day follows the move, also without a type to look it up by.
+                if (day.movedFrom() != null) {
+                    assertThat(plans.getForDate(day.date()).orElseThrow().workoutType())
+                            .as(name)
+                            .isEqualTo(day.workoutType());
+                }
+                if (day.movedTo() != null) {
+                    assertThat(plans.getForDate(day.date()).orElseThrow().type())
+                            .as(name)
+                            .isEqualTo("rest");
+                }
+            }
+            assertThat(actual).as(name).isEqualTo(expected.get("days"));
+            JsonNode week = week(today, today);
+            for (String field : List.of("scheduledWorkouts", "completedWorkouts", "missedWorkouts", "extraWorkouts")) {
+                assertThat(week.get(field)).as("%s: %s", name, field).isEqualTo(expected.get(field));
             }
         }
     }
@@ -246,6 +303,7 @@ class PhoneRulesContractTest {
         workoutRepository.deleteAll();
         dailyLogRepository.deleteAll();
         metricRepository.deleteAll();
+        jdbc.update("delete from workout_moves");
         jdbc.update("delete from schedule_changes");
         jdbc.update("delete from routines");
         for (JsonNode routine : contract.get("routines")) {
@@ -301,6 +359,7 @@ class PhoneRulesContractTest {
         result.put("averageSteps", actual.recovery().averageSteps());
         result.put("sleepDaysLogged", (int) actual.recovery().sleepDaysLogged());
         result.put("stepsDaysLogged", (int) actual.recovery().stepsDaysLogged());
+        result.put("scheduledWorkouts", (int) actual.training().scheduledWorkouts());
         result.put("completedWorkouts", (int) actual.training().completedWorkouts());
         result.put("missedWorkouts", (int) actual.training().missedWorkouts());
         result.set("adherencePercentage", plain(actual.training().adherencePercentage()));
@@ -308,10 +367,9 @@ class PhoneRulesContractTest {
         return result;
     }
 
-    /** The dashboard in the shape of the contract, with records named by their keys. */
-    private JsonNode dashboard(LocalDate today, Map<Long, String> keys) {
+    private DashboardResponse dashboard(LocalDate today) {
         Clock clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        DashboardResponse actual = new DashboardService(
+        return new DashboardService(
                         clock,
                         goals,
                         metricRepository,
@@ -320,6 +378,11 @@ class PhoneRulesContractTest {
                         workoutAnalytics(clock),
                         plans)
                 .getDashboard();
+    }
+
+    /** The dashboard in the shape of the contract, with records named by their keys. */
+    private JsonNode dashboard(LocalDate today, Map<Long, String> keys) {
+        DashboardResponse actual = dashboard(today);
         ObjectNode result = mapper.createObjectNode();
         result.put("today", today.toString());
         result.set("currentWeightKg", plain(actual.body().currentWeightKg()));

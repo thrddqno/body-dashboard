@@ -10,6 +10,7 @@ import com.antonio.bodydashboard.dto.SyncRequest;
 import com.antonio.bodydashboard.dto.SyncResponse;
 import com.antonio.bodydashboard.dto.SyncResponse.Result;
 import com.antonio.bodydashboard.dto.SyncResponse.Status;
+import com.antonio.bodydashboard.dto.WorkoutMoveRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
@@ -66,6 +67,7 @@ public class SyncService {
     private final RoutineRepository routineRepository;
     private final ScheduleChangeRepository scheduleRepository;
     private final RoutineService routineService;
+    private final WorkoutMoveService workoutMoveService;
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
@@ -89,6 +91,7 @@ public class SyncService {
             RoutineRepository routineRepository,
             ScheduleChangeRepository scheduleRepository,
             RoutineService routineService,
+            WorkoutMoveService workoutMoveService,
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
@@ -109,6 +112,7 @@ public class SyncService {
         this.routineRepository = routineRepository;
         this.scheduleRepository = scheduleRepository;
         this.routineService = routineService;
+        this.workoutMoveService = workoutMoveService;
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
@@ -143,6 +147,7 @@ public class SyncService {
                     bodyMetricService.getAll(),
                     routineService.getAll(),
                     routineService.getScheduleChanges(),
+                    workoutMoveService.getAll(),
                     dashboardService.getGoal(),
                     dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
                     weeklyAnalyticsService.getCurrentWeekSummary(),
@@ -190,6 +195,7 @@ public class SyncService {
                         case SAVE_BODY_METRIC -> saveBodyMetric(op);
                         case SAVE_ROUTINE -> saveRoutine(op);
                         case SAVE_SCHEDULE -> saveSchedule(op);
+                        case SAVE_MOVE -> saveMove(op);
                         case DELETE_WORKOUT -> deleteWorkout(op);
                         case DELETE_BODY_METRIC -> deleteBodyMetric(op);
                     };
@@ -460,6 +466,18 @@ public class SyncService {
             routineService.setDay(changes, day, merged, latest(op, editedAt), madeOn(op));
         });
         return Outcome.of(merge, server);
+    }
+
+    private Outcome saveMove(SyncRequest.Op op) {
+        if (op.date() == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        workoutMoveService.replay(
+                op.date(),
+                base(op, WorkoutMoveRequest.class).to(),
+                objectMapper.convertValue(op.body(), WorkoutMoveRequest.class).to(),
+                occurredAt(op));
+        return new Outcome(List.of(), null);
     }
 
     private Map<DayOfWeek, UUID> week(Map<String, Object> days) {

@@ -16,6 +16,7 @@ import type {
   WeeklyAnalytics,
   Workout,
   WorkoutInput,
+  WorkoutMove,
   WorkoutStatus,
   WorkoutSummary,
 } from '../api/contracts'
@@ -25,10 +26,9 @@ import { shiftDate } from '../utils/format'
 
 /** What a weekday holds from a date until the next change. No routine means rest. */
 export type ScheduleChange = { dayOfWeek: Weekday; startsOn: string; routineId: string | null }
-export type Plans = { routines: Routine[]; schedule: ScheduleChange[] }
+export type Plans = { routines: Routine[]; schedule: ScheduleChange[]; moves: WorkoutMove[]; workouts: Workout[] }
 
 export type Records = Plans & {
-  workouts: Workout[]
   dailyLogs: DailyLog[]
   bodyMetrics: Measurement[]
 }
@@ -65,12 +65,53 @@ function summary(workout: Workout): WorkoutSummary {
   return { id, date, workoutType, status, notes, createdAt, updatedAt }
 }
 
+/** WorkoutWeek.workoutType: recorded training, then the schedule, then any other record. */
+const typeOn = (onDay: Workout[], scheduled: string | null) =>
+  onDay.find((item) => !isRest(item.workoutType))?.workoutType ?? scheduled ?? onDay[0]?.workoutType ?? null
+
+/** What a day held before its workout moved. */
+export const typeToMove = (records: Plans, date: string) =>
+  typeOn(
+    records.workouts.filter((item) => item.date === date).sort(byDate),
+    weeklyPlan(records, date)?.workoutType ?? null,
+  )
+
 /** DashboardService.getDays */
 export function days(records: Records, start: string, end: string, today: string): DashboardDay[] {
+  const result = statuses(records, start, end, today)
+  const thisWeek = weekOf(today)
+  if (start > thisWeek.end || end < thisWeek.start) return result
+  // The whole week decides this, also when only a part of it was asked for.
+  const week = statuses(records, thisWeek.start, thisWeek.end, today)
+  const free = freeDay(records, week, today)
+  const { open } = weekCounts(records, week)
+  return result.map((day) => ({
+    ...day,
+    canMoveTo: day.movedFrom == null && open.includes(day.date) && isGymDay(records, day.date) ? free : null,
+  }))
+}
+
+const isGymDay = (records: Plans, date: string) => weeklyPlan(records, date)?.type === 'workout'
+
+/** WorkoutWeek.freeDay */
+const freeDay = (records: Plans, week: DashboardDay[], today: string) =>
+  week.find(
+    ({ date, movedTo, movedFrom }) =>
+      date > today &&
+      weeklyPlan(records, date)?.type === 'rest' &&
+      !movedTo &&
+      !movedFrom &&
+      !records.workouts.some((item) => item.date === date),
+  )?.date ?? null
+
+function statuses(records: Records, start: string, end: string, today: string): DashboardDay[] {
   const result: DashboardDay[] = []
+  const moves = movesThatApply(records)
   for (let date = start; date <= end; date = shiftDate(date, 1)) {
     const onDay = records.workouts.filter((item) => item.date === date).sort(byDate)
-    const scheduled = scheduledOn(records, date)?.workoutType ?? null
+    const move = moves.find((item) => item.fromDate === date)
+    const arrived = moves.find((item) => item.toDate === date)
+    const scheduled = move ? 'REST' : (arrived?.workoutType ?? weeklyPlan(records, date)?.workoutType ?? null)
     const training = (status: WorkoutStatus) =>
       onDay.find((item) => !isRest(item.workoutType) && item.status === status)
     const planned = training('PLANNED')
@@ -79,28 +120,31 @@ export function days(records: Records, start: string, end: string, today: string
     const log = records.dailyLogs.find((item) => item.date === date)
     result.push({
       date,
-      status: dayStatus(date, today, scheduled, onDay),
+      status: move ? 'MOVED' : dayStatus(date, today, scheduled, onDay),
       plannedWorkoutType: planned?.workoutType ?? scheduled,
-      workoutType:
-        onDay.find((item) => !isRest(item.workoutType))?.workoutType ?? scheduled ?? onDay[0]?.workoutType ?? null,
+      workoutType: move ? move.workoutType : typeOn(onDay, scheduled),
       session: session ? summary(session) : null,
       sleepMinutes: log?.sleepMinutes ?? null,
       steps: log?.steps ?? null,
       estimatedCalories: log?.estimatedCalories ?? null,
       weightKg: records.bodyMetrics.find((item) => item.date === date)?.weightKg ?? null,
+      movedTo: move?.toDate ?? null,
+      movedFrom: arrived?.fromDate ?? null,
+      canMoveTo: null,
     })
   }
   return result
 }
 
-/** WorkoutWeek.count. A made-up day is in both `done` and `missed`. */
+/** WorkoutWeek.count. A made-up day is in both `done` and `missed`, but not in `open`. */
 function weekCounts(records: Records, week: DashboardDay[]) {
-  const open: string[] = []
+  const open: { date: string; routine: string }[] = []
   let [onTheirDay, missed, madeUp, extra] = [0, 0, 0, 0]
+  const toDo = week.filter((day) => day.status === 'TODAY' || day.status === 'PLANNED').length
   for (const day of week) {
     if (day.status === 'MISSED') {
       missed++
-      open.push(nameKey(day.workoutType ?? ''))
+      open.push({ date: day.date, routine: nameKey(day.workoutType ?? '') })
     }
     const finished = records.workouts
       .filter((item) => item.date === day.date && item.status === 'COMPLETED' && !isRest(item.workoutType))
@@ -110,7 +154,7 @@ function weekCounts(records: Records, week: DashboardDay[]) {
       finished.splice(Math.max(0, finished.indexOf(nameKey(day.plannedWorkoutType))), 1)
     }
     for (const routine of finished) {
-      const missedDay = open.indexOf(routine)
+      const missedDay = open.findIndex((item) => item.routine === routine)
       if (missedDay < 0) extra++
       else {
         open.splice(missedDay, 1)
@@ -122,7 +166,7 @@ function weekCounts(records: Records, week: DashboardDay[]) {
   const done = onTheirDay + madeUp
   // Rounded in two steps, as on the server.
   const percentDone = due ? Math.round(Math.round((done * 10_000) / due) / 10) / 10 : null
-  return { done, missed, extra, percentDone }
+  return { scheduled: due + toDo, done, missed, extra, percentDone, open: open.map((item) => item.date) }
 }
 
 /** DashboardService.getDashboard */
@@ -164,7 +208,10 @@ export function weekly(records: Records, date: string, today: string): Omit<Week
   const weights = inWeek(records.bodyMetrics)
     .sort(byDate)
     .map((metric) => metric.weightKg)
-  const { done, missed, extra, percentDone } = weekCounts(records, days(records, period.start, period.end, today))
+  const { scheduled, done, missed, extra, percentDone } = weekCounts(
+    records,
+    days(records, period.start, period.end, today),
+  )
   return {
     period,
     body: {
@@ -178,6 +225,7 @@ export function weekly(records: Records, date: string, today: string): Omit<Week
       stepsDaysLogged: steps.length,
     },
     training: {
+      scheduledWorkouts: scheduled,
       completedWorkouts: done,
       missedWorkouts: missed,
       adherencePercentage: percentDone,
@@ -415,7 +463,8 @@ function toPlan(date: string, routine?: Routine): TrainingPlan {
   }
 }
 
-function scheduledOn({ routines, schedule }: Plans, date: string): TrainingPlan | null {
+/** What the weekly schedule alone says. */
+function weeklyPlan({ routines, schedule }: Pick<Plans, 'routines' | 'schedule'>, date: string): TrainingPlan | null {
   const change = currentChange(schedule, dayOfWeek(date), date)
   return change
     ? toPlan(
@@ -423,6 +472,27 @@ function scheduledOn({ routines, schedule }: Plans, date: string): TrainingPlan 
         routines.find((routine) => routine.id === change.routineId),
       )
     : null
+}
+
+/** TrainingPlanService.applies: the schedule wins, and so does doing the workout on its own day after all. */
+const movesThatApply = (records: Plans) =>
+  records.moves.filter(
+    ({ fromDate, toDate }) =>
+      isGymDay(records, fromDate) &&
+      weeklyPlan(records, toDate)?.type === 'rest' &&
+      !training(records.workouts).some((item) => item.date === fromDate),
+  )
+
+/** TrainingPlanService.afterMoves */
+function scheduledOn(records: Plans, date: string): TrainingPlan | null {
+  const moves = movesThatApply(records)
+  if (moves.some((move) => move.fromDate === date)) return toPlan(date)
+  const arrived = moves.find((move) => move.toDate === date)
+  if (!arrived) return weeklyPlan(records, date)
+  const routine = records.routines
+    .filter((item) => nameKey(item.name) === nameKey(arrived.workoutType))
+    .sort((a, b) => Number(a.archived) - Number(b.archived))[0]
+  return routine ? toPlan(date, routine) : null
 }
 
 const retiredTypes = new Set(['push', 'pull', 'legs', 'upper', 'lower'])

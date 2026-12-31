@@ -108,6 +108,10 @@ numbers, because anyone who sees the phone can read a widget.
 A check-in is done once sleep and energy are recorded. `checkedIn` in `features/today/model.ts` and `Background.java`
 both decide this, so change them together.
 
+A missed gym day can move to a rest day of its week (`workout_moves`). `canMoveTo` is what the apps may offer; the server
+does not compare a move with today, because an offline one can arrive days later. The schedule always wins over a move,
+and nothing in it changes the schedule or a logged workout.
+
 #### Exercise List
 
 `scripts/fetch-exercises.py` writes the exercise list and drawings to `frontend/public/exercises/repdb/`. Their license
@@ -373,7 +377,8 @@ Analytics logic should be testable without an AI provider.
 ### Phone app exception
 
 The Android app works offline, so `frontend/src/local/rules.ts` repeats a few backend rules: the week, each day's
-status, workouts done, missed and extra (`WorkoutWeek`), latest weight and distance to target, the last time an exercise was done,
+status, workouts done, missed and extra (`WorkoutWeek`), where a missed gym day can move and which moves apply,
+latest weight and distance to target, the last time an exercise was done,
 which routine applies to a date, a workout's sets, volume and new records, each exercise's heaviest set, sets and
 volume per training day,
 a week's averages (not the readiness verdict), sleep timing, whether a bedtime was late (`utils/sleep.ts`), and which

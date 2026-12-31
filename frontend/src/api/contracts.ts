@@ -217,7 +217,14 @@ export interface DateRange {
   to: string
 }
 
-export type DayStatus = 'DONE' | 'MISSED' | 'TODAY' | 'PLANNED' | 'REST' | 'NO_PLAN'
+export type DayStatus = 'DONE' | 'MISSED' | 'TODAY' | 'PLANNED' | 'REST' | 'MOVED' | 'NO_PLAN'
+
+/** A gym day done on a later rest day of the same week. */
+export interface WorkoutMove {
+  fromDate: string
+  toDate: string
+  workoutType: string
+}
 
 export interface DashboardDay {
   date: string
@@ -229,6 +236,10 @@ export interface DashboardDay {
   steps: number | null
   estimatedCalories: number | null
   weightKg: number | null
+  movedTo: string | null
+  movedFrom: string | null
+  /** The day to offer for a missed workout, or null when it cannot move. */
+  canMoveTo: string | null
 }
 
 export interface Dashboard {
@@ -272,6 +283,8 @@ export interface WeeklyAnalytics {
   }
   /** Scheduled workouts only. Extra ones are finished workouts beyond the schedule. */
   training: {
+    /** How many the whole week holds. A moved one counts once. */
+    scheduledWorkouts: number
     completedWorkouts: number
     missedWorkouts: number
     adherencePercentage: number | null

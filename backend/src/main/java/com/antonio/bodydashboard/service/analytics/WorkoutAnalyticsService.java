@@ -49,17 +49,13 @@ public class WorkoutAnalyticsService {
                 .toList()
                 .reversed();
         return summarize(
-                weekStart,
-                weekEnd,
-                trainingPlanService.scheduledWorkoutTypes(weekStart, weekEnd),
-                workoutsThisWeek,
-                workouts);
+                weekStart, weekEnd, trainingPlanService.schedule(weekStart, weekEnd), workoutsThisWeek, workouts);
     }
 
     public WorkoutAnalyticsSummary summarize(
             LocalDate weekStart,
             LocalDate weekEnd,
-            Map<LocalDate, String> schedule,
+            WorkoutSchedule schedule,
             List<Workout> workoutsThisWeek,
             List<Workout> allWorkouts) {
         WorkoutWeek.Counts counts =
@@ -74,6 +70,7 @@ public class WorkoutAnalyticsService {
         return new WorkoutAnalyticsSummary(
                 weekStart,
                 weekEnd,
+                counts.scheduled(),
                 counts.done(),
                 counts.missed(),
                 counts.madeUp(),

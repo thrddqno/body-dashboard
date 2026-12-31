@@ -36,7 +36,7 @@ class AnalyticsMcpToolsTest {
         LocalDate start = LocalDate.of(2026, 8, 31);
         LocalDate end = LocalDate.of(2026, 9, 6);
         WorkoutAnalyticsSummary summary = new WorkoutAnalyticsSummary(
-                start, end, 3, 1, 1, 0, Optional.of(new BigDecimal("75.00")), List.of(), List.of());
+                start, end, 4, 3, 1, 1, 0, Optional.of(new BigDecimal("75.00")), List.of(), List.of());
         when(analyticsService.summarizeWeek(start, end)).thenReturn(summary);
 
         AnalyticsMcpTools.WeeklyWorkoutSummaryResult result = tools.getWeeklyWorkoutSummary("2026-08-31");

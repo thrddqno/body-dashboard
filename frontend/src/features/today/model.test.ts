@@ -1,5 +1,5 @@
 import type { DailyLog, DashboardDay, Workout } from '../../api/contracts'
-import { checkedIn, dayName, missedToDo, nextWorkout, stillMissing } from './model'
+import { checkedIn, dayDetail, dayName, missedToDo, nextWorkout, stillMissing } from './model'
 
 const log = (values: Partial<DailyLog>) => values as DailyLog
 const day = (date: string, status: DashboardDay['status'], workoutType: string | null = null) =>
@@ -32,4 +32,65 @@ it('offers a missed workout until it was made up', () => {
   expect(missedToDo(week, [done('2026-01-07', 'Upper A')])?.workoutType).toBe('LOWER_A')
   // Done before its day, so it was not a make-up.
   expect(missedToDo(week, [done('2026-01-05', 'LOWER_A')])?.workoutType).toBe('UPPER_A')
+})
+
+describe('what a day says', () => {
+  const wednesday = '2025-12-31'
+  // A week across the new year. Thursday and Friday are free.
+  const week = (over: Record<string, Partial<DashboardDay>> = {}) =>
+    [
+      day('2025-12-29', 'DONE'),
+      day('2025-12-30', 'MISSED'),
+      day(wednesday, 'TODAY'),
+      day('2026-01-01', 'REST'),
+      day('2026-01-02', 'REST'),
+      day('2026-01-03', 'PLANNED'),
+      day('2026-01-04', 'NO_PLAN'),
+    ].map((item) => ({ ...item, ...over[item.date] }))
+  const say = (date: string, days = week(), today = wednesday) =>
+    dayDetail(
+      days.find((item) => item.date === date)!,
+      days,
+      today,
+    )
+
+  it('says it in one line', () => {
+    expect(say('2025-12-29').text).toBe('Gym day done.')
+    expect(say(wednesday).text).toBe('Gym day planned.')
+    expect(say('2026-01-01').text).toBe('Rest day. Next gym day is Saturday.')
+    expect(say('2026-01-04').text).toBe('No gym day planned.')
+    expect(say('2026-01-01', week({ '2026-01-03': { status: 'REST' } })).text).toBe('Rest day.')
+  })
+  it('offers the free day of a missed one, or says there is none', () => {
+    expect(say('2025-12-30', week({ '2025-12-30': { canMoveTo: '2026-01-01' } }))).toEqual({
+      text: 'Gym day missed. Thursday is free.',
+      moveTo: '2026-01-01',
+      canUndo: false,
+    })
+    const full = week({ '2026-01-01': { status: 'PLANNED' }, '2026-01-02': { status: 'PLANNED' } })
+    expect(say('2025-12-30', full)).toMatchObject({
+      text: 'Gym day missed. No free day left this week.',
+      moveTo: null,
+    })
+  })
+  it('offers nothing for a made-up, moved or older missed day', () => {
+    expect(say('2025-12-30')).toEqual({ text: 'Gym day missed.', moveTo: null, canUndo: false })
+    const target = week({
+      '2025-12-30': { movedFrom: '2025-12-29' },
+      '2026-01-01': { status: 'PLANNED' },
+      '2026-01-02': { status: 'PLANNED' },
+    })
+    expect(say('2025-12-30', target).text).toBe('Gym day missed.')
+    expect(say('2025-12-30', week(), '2026-01-07').text).toBe('Gym day missed.')
+  })
+  it('undoes a move until its workout is done', () => {
+    const moved = { status: 'MOVED', movedTo: '2026-01-01' } as const
+    expect(say('2025-12-30', week({ '2025-12-30': moved }))).toEqual({
+      text: 'Moved to Thursday.',
+      moveTo: null,
+      canUndo: true,
+    })
+    const done = week({ '2025-12-30': moved, '2026-01-01': { status: 'DONE' } })
+    expect(say('2025-12-30', done).canUndo).toBe(false)
+  })
 })

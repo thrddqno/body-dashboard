@@ -991,7 +991,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 2,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 5
     },
     {
       "today": "2026-01-13",
@@ -1006,7 +1007,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 1,
       "adherencePercentage": 50,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "today": "2026-01-19",
@@ -1021,7 +1023,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 0,
       "adherencePercentage": null,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "date": "2026-01-05",
@@ -1037,7 +1040,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 4,
       "adherencePercentage": 40,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 5
     }
   ],
   "healthImports": [
@@ -1285,7 +1289,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 2,
       "adherencePercentage": 50,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, Wednesday does Monday's workout and its own",
@@ -1305,7 +1310,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 2,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 5
     },
     {
       "name": "Monday missed, a different routine on a rest day",
@@ -1320,7 +1326,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 2,
       "adherencePercentage": 0,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, made up twice",
@@ -1340,7 +1347,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 2,
       "adherencePercentage": 50,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "every scheduled workout done, plus one more",
@@ -1375,7 +1383,8 @@
       "completedWorkouts": 4,
       "missedWorkouts": 0,
       "adherencePercentage": 100,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, done the next week: this week",
@@ -1400,7 +1409,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 4,
       "adherencePercentage": 0,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, done the next week: next week",
@@ -1425,7 +1435,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 1,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 5
     },
     {
       "name": "planned for today and later, not done",
@@ -1445,7 +1456,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 0,
       "adherencePercentage": null,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 5
     },
     {
       "name": "missed with a saved record and without one",
@@ -1460,7 +1472,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 2,
       "adherencePercentage": 0,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "done before its day, then missed on it",
@@ -1485,7 +1498,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 1,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "a scheduled day does another day's workout",
@@ -1500,7 +1514,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 1,
       "adherencePercentage": 50,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "a scheduled day turned into a rest day",
@@ -1515,7 +1530,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 0,
       "adherencePercentage": null,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 3
     }
   ],
   "sleepTimings": [
@@ -1725,6 +1741,320 @@
       ],
       "sleepStart": "2026-01-18T03:00:00",
       "late": false
+    }
+  ],
+  "weekMoves": [
+    {
+      "name": "a missed day is offered the first rest day after today",
+      "today": "2026-01-27",
+      "moves": [],
+      "workouts": [],
+      "days": [
+        "MISSED UPPER_A can 2026-01-28",
+        "TODAY LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a rest day with something recorded is skipped",
+      "today": "2026-01-27",
+      "moves": [],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "REST",
+          "status": "PLANNED"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A can 2026-01-29",
+        "TODAY LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a moved workout counts once, on its new day",
+      "today": "2026-01-27",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MOVED UPPER_A to 2026-01-28",
+        "TODAY LOWER_A",
+        "PLANNED UPPER_A from 2026-01-26",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "no free day is left for the second missed day",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-29",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MOVED UPPER_A to 2026-01-29",
+        "MISSED LOWER_A",
+        "REST REST",
+        "PLANNED UPPER_A from 2026-01-26",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a saved missed record does not hide the move",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-29",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "MISSED"
+        }
+      ],
+      "days": [
+        "MOVED UPPER_A to 2026-01-29",
+        "MISSED LOWER_A",
+        "REST REST",
+        "PLANNED UPPER_A from 2026-01-26",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "the moved workout is done",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "days": [
+        "MOVED UPPER_A to 2026-01-28",
+        "MISSED LOWER_A can 2026-01-29",
+        "DONE UPPER_A from 2026-01-26",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "the new day is missed: it counts once and cannot move again",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "MISSED"
+        }
+      ],
+      "days": [
+        "MOVED UPPER_A to 2026-01-28",
+        "MISSED LOWER_A can 2026-01-29",
+        "MISSED UPPER_A from 2026-01-26",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "made up without a move: it cannot move and count twice",
+      "today": "2026-01-28",
+      "moves": [],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A",
+        "MISSED LOWER_A can 2026-01-29",
+        "DONE UPPER_A",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "done on its own day after all, so the move stops applying",
+      "today": "2026-01-27",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "days": [
+        "DONE UPPER_A",
+        "TODAY LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 0,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "the schedule makes the new day a gym day, and wins",
+      "today": "2026-02-03",
+      "moves": [
+        {
+          "fromDate": "2026-02-02",
+          "toDate": "2026-02-04",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MISSED UPPER_A can 2026-02-05",
+        "TODAY LOWER_A",
+        "PLANNED Old arms",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 5,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a week across the new year, before the move",
+      "today": "2025-12-31",
+      "moves": [],
+      "workouts": [],
+      "days": [
+        "MISSED UPPER_A can 2026-01-01",
+        "MISSED LOWER_A can 2026-01-01",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a week across the new year, after the new day passed",
+      "today": "2026-01-02",
+      "moves": [
+        {
+          "fromDate": "2025-12-29",
+          "toDate": "2026-01-01",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MOVED UPPER_A to 2026-01-01",
+        "MISSED LOWER_A",
+        "REST REST",
+        "MISSED UPPER_A from 2025-12-29",
+        "TODAY UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
     }
   ]
 }

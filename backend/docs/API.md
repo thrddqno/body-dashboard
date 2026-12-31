@@ -25,6 +25,8 @@ Base URL in local development: `http://localhost:8080`. All endpoints consume/pr
 | `GET /api/analytics/training-days?from=&to=` | `200` | Get sets and kg per completed training day |
 | `GET /api/analytics/sleep-timing?from=&to=` | `200` | Get when each night was, with the average, earliest and latest wake time |
 | `GET /api/habits?date=` | `200` | Get repeated habits in the 7 days up to `date`, or up to today |
+| `PUT /api/workout-moves/{from}` | `200` | Move a missed gym day to a later rest day of its week |
+| `DELETE /api/workout-moves/{from}` | `204` | Undo a move |
 | `GET /api/habits/targets` | `200` | List sleep and step targets by start date, oldest first |
 | `PUT /api/habits/targets/{startsOn}` | `200` | Create or replace the full set of targets starting that day |
 | `GET /api/analytics/weekly?date=` | `200` | Get calendar-week facts for the week containing `date`, or the current week without it |
@@ -118,8 +120,9 @@ Responses add IDs/timestamps, sort exercises by `orderIndex`, and sort sets by `
 - `body`: latest weight plus at most 30 recent metrics.
 - `training`: latest workout regardless of status plus current Monday-Sunday completed/missed counts. `PLANNED` is excluded.
 - `week`: seven entries, Monday to Sunday, each with `date`, `status`, `plannedWorkoutType`, `workoutType`, `session` (workout summary or `null`), and that day's `sleepMinutes`, `steps`, `estimatedCalories`, and `weightKg` (each `null` when not recorded).
-  - `status` is one of `DONE`, `MISSED`, `TODAY`, `PLANNED`, `REST`, `NO_PLAN`. Recorded non-rest training wins (completed → `DONE`, missed → `MISSED`); a planned record is `MISSED` once its date has passed. Without planned training, a `REST` schedule or rest record gives `REST` and an unscheduled day gives `NO_PLAN`. `REST` matching ignores case and surrounding spaces.
-  - `plannedWorkoutType` is the type to request the day's training plan with: a planned non-rest record's type, otherwise the weekday schedule type.
+  - `status` is one of `DONE`, `MISSED`, `TODAY`, `PLANNED`, `REST`, `MOVED`, `NO_PLAN`. A day whose workout moved away is `MOVED`, whatever is recorded. Otherwise recorded non-rest training wins (completed → `DONE`, missed → `MISSED`); a planned record is `MISSED` once its date has passed. Without planned training, a `REST` schedule or rest record gives `REST` and an unscheduled day gives `NO_PLAN`. `REST` matching ignores case and surrounding spaces.
+  - `plannedWorkoutType` is the type to request the day's training plan with: a planned non-rest record's type, otherwise the schedule's type after moves.
+  - `movedTo` is on a `MOVED` day, `movedFrom` on the day that received the workout. `canMoveTo` is the first free rest day after today, and only on a missed day of this week that was not made up or itself moved.
 
 ### `GET /api/workouts/last-exercise`
 
@@ -207,6 +210,10 @@ Returns the routine for an ISO `yyyy-MM-dd` date. By default the weekly schedule
 
 `PUT /api/schedule` takes `{"MONDAY": "<routine id>", "FRIDAY": null}`. `null` means rest, and a missing day stays as it is. A change starts today, so earlier days keep what was planned for them.
 
+`PUT /api/workout-moves/{from}` takes `{"to": "2026-01-09"}` and answers `fromDate`, `toDate` and `workoutType`. `from` must be a gym day of the weekly schedule without a finished workout, and `to` a later rest day of the same week that no other move uses. Neither is compared with today, because a move made offline can arrive days later. A moved workout cannot move again, and a move cannot be undone once its workout is done. Each refusal is a `400` that says why.
+
+A move never changes the schedule or a logged workout. It stops applying when the schedule makes `to` a gym day, or when the workout is logged on `from` after all.
+
 ## Phone sync
 
 `POST /api/sync` applies changes made offline on the phone and returns everything it shows offline. It needs `Authorization: Bearer <SYNC_TOKEN>`: a wrong token gets 401, and with no token configured the endpoint answers 404.
@@ -214,7 +221,7 @@ Returns the routine for an ISO `yyyy-MM-dd` date. By default the weekly schedule
 Each entry in `ops` has:
 
 - `id`: UUID of the change. Resending it returns the first result and changes nothing.
-- `type`: `SAVE_WORKOUT`, `SAVE_DAILY_LOG`, `SAVE_BODY_METRIC`, `SAVE_ROUTINE` (its ID goes in `clientId`) or `SAVE_SCHEDULE` (each weekday merges on its own).
+- `type`: `SAVE_WORKOUT`, `SAVE_DAILY_LOG`, `SAVE_BODY_METRIC`, `SAVE_ROUTINE` (its ID goes in `clientId`), `SAVE_SCHEDULE` (each weekday merges on its own), `SAVE_MOVE` (`date` is the day it moves from, and `to` in the body is null to undo), `DELETE_WORKOUT` or `DELETE_BODY_METRIC`.
 - `occurredAt`: when it was made on the phone. A time in the future counts as now.
 - `workoutId`, or `clientId` (UUID) for a workout created on the phone; `date` for a daily log.
 - `body`: the same body as the matching REST endpoint.
@@ -222,7 +229,7 @@ Each entry in `ops` has:
 
 An optional `health` list carries up to 31 days read from Mi Fitness, each with `date`, `steps`, `sleepMinutes`, `sleepStart` and `wakeTime`. After the `ops`, a number fills its daily log field only if the field is empty or still holds the last imported number, so a typed value always stays. Missing, zero or impossible numbers are skipped. An import is not an edit and never beats one. Daily logs list the fields still holding an imported number in `importedFields`. The two times are of the day's longest session and are used only together, when it lasted at least 3 hours. They are skipped when one would contradict a typed time.
 
-The reply also has `habits` as of today and `habitTargets`.
+The reply also has `habits` as of today, `habitTargets` and `workoutMoves`. When two devices move a workout to the same day, the first to arrive keeps it and the other is `REJECTED`. The rest of the sync goes on.
 
 The server merges field by field. A field changed on one side keeps that change. If both sides changed it, the newer edit wins. A workout's whole exercise list, with its sets, is one field. The nightly job that marks workouts as missed does not count as an edit.
 

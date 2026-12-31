@@ -12,6 +12,7 @@ PostgreSQL is the source of truth. Flyway migrations are append-only; Hibernate 
 | `workout_exercises` | Ordered workout exercise | FK to workout; positive `order_index` |
 | `exercise_sets` | Ordered exercise set | FK to exercise; nonnegative weight, positive reps, RIR 0-10 |
 | `habit_targets`, `habit_sleep_targets` | Sleep and step targets by start date | One set/start date; one bedtime and wake time per weekday |
+| `workout_moves` | Gym days done on a later rest day of the week | One row per day moved from; a day receives at most one; empty `to_date` once undone |
 | `weekly_ai_analyses` | Saved weekly AI interpretations | Generated timestamp plus JSON analysis payload |
 | `training_plans` | Recurring weekday and optional training templates | One active plan per weekday plus optional unscheduled templates, with a canonical workout type and JSON presentation content |
 
@@ -41,6 +42,14 @@ Migrations are append-only. `V5` seeds the original recurring plans, `V6` adds c
 `startsOn` (key), `dailySteps`, and `sleep`: one `habit_sleep_targets` row with `bedtime` and `wakeTime` per weekday that has a target.
 
 - The latest set starting on or before a day applies to it. V15 adds the tables empty.
+
+### WorkoutMove
+
+`fromDate` (key), `toDate`, `workoutType`, `editedAt`.
+
+- `workoutType` is what the day held when it moved, so a later schedule change does not rename it.
+- An undone row stays with an empty `toDate`, so an older move that syncs late is refused.
+- `TrainingPlanService` decides whether a move applies. The schedule wins over it.
 
 ### Workout Aggregate
 

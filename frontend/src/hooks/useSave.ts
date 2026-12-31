@@ -11,7 +11,8 @@ export function useSave<T, R>({
   save: (payload: T) => Promise<R>
   /** Leave out when the next screen already says it. */
   success?: string | ((result: R) => string)
-  onCommitted?: (result: R) => void
+  /** The save stays pending until a returned promise settles. */
+  onCommitted?: (result: R) => unknown
   onSaved?: (result: R) => void
 }) {
   const failureToast = useRef<string | number | undefined>(undefined)

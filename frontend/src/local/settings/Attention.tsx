@@ -21,6 +21,7 @@ const fieldLabels: Record<string, string> = {
   sleepStart: 'Sleep time',
   wakeTime: 'Wake time',
   lateReason: 'Why so late',
+  to: 'Moved to',
   steps: 'Steps',
   energy: 'Energy',
   painNotes: 'Pain or soreness',
@@ -50,6 +51,7 @@ function fieldText({ op }: Attention, field: string, value: unknown, routines: R
     if (field === 'exercises')
       return (value as PlanExercise[]).map((item) => `${item.name}: ${planText(item)}`).join('; ') || 'None'
   }
+  if (op.type === 'SAVE_MOVE') return value ? recordDate(value as string) : 'Not moved'
   if (value == null) return 'Not recorded'
   if (field === 'exercises') {
     const exercises = value as WorkoutInput['exercises']
@@ -71,6 +73,7 @@ function fieldText({ op }: Attention, field: string, value: unknown, routines: R
 
 function attentionTitle({ op }: Attention) {
   if (op.type === 'SAVE_SCHEDULE') return 'Your week'
+  if (op.type === 'SAVE_MOVE') return `Gym day, ${recordDate(op.date!)}`
   if (op.type === 'SAVE_ROUTINE') return `${workoutType(op.body.name as string)} routine`
   if (op.type === 'SAVE_WORKOUT')
     return `${workoutType(op.body.workoutType as string)}, ${recordDate(op.body.date as string)}`
@@ -92,7 +95,9 @@ function explain({ op, status, message }: Attention) {
 }
 
 /** The words for dropping the phone's change and for using it. */
-function choices({ op, status }: Attention): [string, string] {
+function choices({ op, status }: Attention): [string, string?] {
+  // The same move would be refused again. The day shows what is possible now.
+  if (op.type === 'SAVE_MOVE') return ['OK']
   if (isDeletion(op)) return ['Keep it', 'Delete it anyway']
   return status === 'DELETED' ? ['Keep it deleted', 'Restore with my edit'] : ['Discard', 'Use mine']
 }
@@ -137,9 +142,11 @@ export function AttentionItem({ item }: { item: Attention & { current: Fields | 
         <Button disabled={resolve.isPending} onClick={() => resolve.mutate(false)}>
           {drop}
         </Button>
-        <Button variant="primary" disabled={resolve.isPending} onClick={() => resolve.mutate(true)}>
-          {use}
-        </Button>
+        {use && (
+          <Button variant="primary" disabled={resolve.isPending} onClick={() => resolve.mutate(true)}>
+            {use}
+          </Button>
+        )}
       </div>
     </section>
   )

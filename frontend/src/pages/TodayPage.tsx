@@ -3,7 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Share2 } from 'lucid
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isApp } from '../api/client'
-import type { Dashboard } from '../api/contracts'
+import type { Dashboard, DashboardDay } from '../api/contracts'
 import { queries } from '../api/queries'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
@@ -15,6 +15,7 @@ import { NextUp } from '../features/today/NextUp'
 import { WeekStrip } from '../features/today/WeekStrip'
 import { WorkoutCard } from '../features/today/WorkoutCard'
 import { weekday } from '../features/training-year/squares'
+import type { WorkoutDraft } from '../features/workout-logger/draft'
 import { draftQuery } from '../features/workout-logger/draftStorage'
 import { workoutLogUrl } from '../features/workouts/links'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
@@ -80,19 +81,64 @@ function DayHeader({ date, today, mobile }: { date: string; today: string; mobil
   )
 }
 
-function Day({ data, date }: { data: Dashboard; date: string }) {
+/** Stays on the page while the day changes, so the pressed day keeps the focus and the change is read out. */
+function Today({ data, date }: { data: Dashboard; date: string }) {
   const mobile = useMedia(mobileMedia)
   const today = data.today.date
   const monday = shiftDate(date, -weekday(date))
   const thisWeek = data.week.some((item) => item.date === date)
   const other = useQuery({ ...queries.days({ from: monday, to: shiftDate(monday, 6) }), enabled: !thisWeek })
   const week = thisWeek ? data.week : other.data
+  const draft = useQuery(draftQuery).data ?? null
+  return (
+    <div className="today">
+      <DayHeader date={date} today={today} mobile={mobile} />
+      {draft && draft.date !== date && (
+        <section className="phone-list" aria-label="Unfinished workout">
+          <Link className="phone-row" to={workoutLogUrl(draft.date)}>
+            <span className="row-icon row-todo">
+              <Dumbbell size={20} aria-hidden="true" />
+            </span>
+            <span className="row-text">
+              <strong>Unfinished {workoutType(draft.type || 'workout')}</strong>
+              <span className="muted small">{shortDate(draft.date)}</span>
+            </span>
+            <ChevronRight size={20} className="row-end" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+      {week ? (
+        <WeekStrip days={week} today={today} selected={date} />
+      ) : other.isError ? (
+        <ErrorState error={other.error} retry={() => void other.refetch()} />
+      ) : (
+        <Loading label="Loading week" />
+      )}
+      <Day key={date} data={data} date={date} week={week} draft={draft} mobile={mobile} />
+    </div>
+  )
+}
+
+/** Everything of one day. Another day starts it again, so nothing typed moves along. */
+function Day({
+  data,
+  date,
+  week,
+  draft,
+  mobile,
+}: {
+  data: Dashboard
+  date: string
+  week: DashboardDay[] | undefined
+  draft: WorkoutDraft | null
+  mobile: boolean
+}) {
+  const today = data.today.date
   const day = week?.find((item) => item.date === date)
   const isToday = date === today
   const coming =
     useQuery({ ...queries.days({ from: shiftDate(today, 1), to: shiftDate(today, 7) }), enabled: isToday }).data ?? []
   const log = useQuery({ ...queries.dailyLog(date), enabled: date <= today }).data
-  const draft = useQuery(draftQuery).data ?? null
 
   const [dirty, setDirty] = useState({ checkIn: false, note: false })
   const checkInDirty = useCallback((checkIn: boolean) => setDirty((current) => ({ ...current, checkIn })), [])
@@ -109,7 +155,6 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
       day={day}
       today={today}
       week={data.week}
-      coming={coming}
       draft={draft}
       mobile={mobile}
       onDirty={noteDirty}
@@ -135,29 +180,7 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
   // On a wide screen the plan sits beside the workout, and the check-in gets a row of its own.
   const plan = isToday && <NextUp key="plan" />
   return (
-    <div className="today">
-      <DayHeader date={date} today={today} mobile={mobile} />
-      {draft && !running && (
-        <section className="phone-list" aria-label="Unfinished workout">
-          <Link className="phone-row" to={workoutLogUrl(draft.date)}>
-            <span className="row-icon row-todo">
-              <Dumbbell size={20} aria-hidden="true" />
-            </span>
-            <span className="row-text">
-              <strong>Unfinished {workoutType(draft.type || 'workout')}</strong>
-              <span className="muted small">{shortDate(draft.date)}</span>
-            </span>
-            <ChevronRight size={20} className="row-end" aria-hidden="true" />
-          </Link>
-        </section>
-      )}
-      {week ? (
-        <WeekStrip days={week} today={today} selected={date} />
-      ) : other.isError ? (
-        <ErrorState error={other.error} retry={() => void other.refetch()} />
-      ) : (
-        <Loading label="Loading week" />
-      )}
+    <>
       <div className={isToday ? 'today-bento' : undefined}>
         <div className="today-cards">
           {/* Keyed, so what is typed stays when the two change places. */}
@@ -192,7 +215,7 @@ function Day({ data, date }: { data: Dashboard; date: string }) {
         </nav>
       )}
       {unsaved.question}
-    </div>
+    </>
   )
 }
 
@@ -213,5 +236,5 @@ export function TodayPage() {
       </>
     )
   const date = chosen ?? dashboard.data.today.date
-  return <Day key={date} data={dashboard.data} date={date} />
+  return <Today data={dashboard.data} date={date} />
 }

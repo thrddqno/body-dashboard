@@ -30,6 +30,7 @@ const records = {
   bodyMetrics: contract.bodyMetrics.map((metric) => ({ ...metric, createdAt: '' })),
   routines: contract.routines,
   schedule: contract.schedule,
+  moves: [],
 } as unknown as Records
 const goal = { stage1TargetKg: contract.activeTargetKg } as Dashboard['body']['goal']
 const key = (workout: WorkoutSummary | null) => workout?.id ?? null
@@ -46,7 +47,7 @@ describe('rules shared with the backend', () => {
       completedThisWeek: actual.training.completedThisWeek,
       missedThisWeek: actual.training.missedThisWeek,
       week: actual.week.map((day) => ({ ...day, session: key(day.session) })),
-    }).toEqual(expected)
+    }).toMatchObject(expected)
   })
   it.each(contract.weeks)('week of $today', ({ date, today, start, end, ...expected }) => {
     const { period, body, recovery, training } = weekly(records, date ?? today, today)
@@ -56,6 +57,28 @@ describe('rules shared with the backend', () => {
   it.each(contract.weekCounts)('workouts done: $name', ({ name, today, workouts, ...expected }) => {
     const training = weekly({ ...records, workouts: workouts as unknown as Workout[] }, today, today).training
     expect(training, name).toEqual(expected)
+  })
+  it.each(contract.weekMoves)('moves: $name', ({ name, today, moves, workouts, days: expected, ...counts }) => {
+    const moved = { ...records, moves, workouts: workouts as unknown as Workout[] }
+    const { week } = dashboard(moved, goal, today)
+    expect(
+      week.map(({ status, workoutType, movedTo, movedFrom, canMoveTo }) =>
+        [
+          `${status} ${workoutType}`,
+          movedTo && `to ${movedTo}`,
+          movedFrom && `from ${movedFrom}`,
+          canMoveTo && `can ${canMoveTo}`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      ),
+      name,
+    ).toEqual(expected)
+    for (const day of week) {
+      if (day.movedFrom) expect(planFor(moved, day.date)?.workoutType).toBe(day.workoutType)
+      if (day.movedTo) expect(planFor(moved, day.date)?.type).toBe('rest')
+    }
+    expect(weekly(moved, today, today).training).toMatchObject(counts)
   })
   it.each(contract.healthImports)('health $name', (item) => {
     const { imported, typed, reading, expected } = item as unknown as Record<string, Partial<DailyLog> | null>

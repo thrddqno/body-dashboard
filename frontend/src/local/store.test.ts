@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   DailyLog,
   Dashboard,
+  DashboardDay,
   Measurement,
   Routine,
   Schedule,
@@ -162,6 +163,81 @@ describe('routines on the phone', () => {
     await store.acknowledge(reply({ results: [answer(await take(), 'REJECTED')], routines }))
     await store.resolve((await store.attention())[0]!, true)
     expect(await get<Routine[]>('/routines')).toMatchObject([{ name: 'Heavy', archived: false }])
+  })
+})
+
+describe('moved workouts on the phone', () => {
+  // Monday is a gym day, the rest of the week is free.
+  const monday = '2026-01-05'
+  const wednesday = '2026-01-07'
+  const friday = '2026-01-09'
+  const move = { fromDate: monday, toDate: wednesday, workoutType: 'UPPER_A' }
+  const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
+  const schedule = days.map((dayOfWeek, index) => ({
+    dayOfWeek,
+    startsOn: '1970-01-01',
+    routineId: index ? null : 'r1',
+  }))
+  const from = (over: Partial<Reply> = {}) => reply({ schedule, ...over })
+  const week = async () => (await get<DashboardDay[]>(`/days?from=${monday}&to=2026-01-11`)).map((item) => item.status)
+  const put = (to: string) => store.handle(`/workout-moves/${monday}`, 'PUT', { to })
+  const undo = () => store.handle(`/workout-moves/${monday}`, 'DELETE')
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: new Date(`2026-01-06T12:00:00`), toFake: ['Date'] })
+    await store.acknowledge(from())
+    return () => vi.useRealTimers()
+  })
+
+  it('moves and undoes offline as one change, and keeps the logged workouts', async () => {
+    expect(await get(`/days?from=${monday}&to=${monday}`)).toMatchObject([{ status: 'MISSED', canMoveTo: wednesday }])
+    await expect(put(friday)).rejects.toMatchObject({ status: 400 })
+    expect(await put(wednesday)).toEqual(move)
+    expect(await week()).toEqual(['MOVED', 'REST', 'PLANNED', 'REST', 'REST', 'REST', 'REST'])
+    expect(await get(`/training-plans/${wednesday}`)).toMatchObject({ workoutType: 'UPPER_A' })
+    expect(await get(`/analytics/weekly?date=${monday}`)).toMatchObject({
+      training: { scheduledWorkouts: 1, completedWorkouts: 0, missedWorkouts: 0 },
+    })
+    expect(await ops()).toMatchObject([{ type: 'SAVE_MOVE', date: monday, body: { to: wednesday }, base: null }])
+    await undo()
+    expect((await week())[0]).toBe('MISSED')
+    expect(await get('/workouts')).toEqual([])
+  })
+
+  it('survives a reload and an older server, and sends an undo with what it knew', async () => {
+    await put(wednesday)
+    const op = await take()
+    await store.acknowledge(from({ results: [answer(op)], workoutMoves: [move] }))
+    expect((await week())[0]).toBe('MOVED')
+    await undo()
+    expect(await take()).toMatchObject({ type: 'SAVE_MOVE', date: monday, body: { to: null }, base: { to: wednesday } })
+    expect((await week())[0]).toBe('MISSED')
+  })
+
+  it('refuses to undo once the moved workout is done', async () => {
+    await store.acknowledge(from({ workoutMoves: [move] }))
+    await store.handle('/workouts', 'POST', { ...session, date: wednesday, status: 'COMPLETED' })
+    await expect(undo()).rejects.toMatchObject({ status: 400 })
+    expect(await week()).toMatchObject(['MOVED', 'REST', 'DONE', 'REST', 'REST', 'REST', 'REST'])
+    expect((await ops()).map((op) => op.type)).toEqual(['SAVE_WORKOUT'])
+  })
+
+  it('restores the day when the server refuses, and the other changes still count', async () => {
+    await put(wednesday)
+    await saveLog({ steps: 5000 })
+    const { ops: sent } = await store.takeWaiting(100)
+    await store.acknowledge(
+      from({ results: [answer(sent[0]!, 'REJECTED'), answer(sent[1]!)], dailyLogs: [serverLog({ steps: 5000 })] }),
+    )
+    expect((await week()).slice(0, 3)).toEqual(['MISSED', 'REST', 'REST'])
+    expect(await ops()).toEqual([])
+    expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(5000)
+    expect(await store.attention()).toMatchObject([{ op: { type: 'SAVE_MOVE' }, status: 'REJECTED' }])
+  })
+
+  it('sends a move after the change of the week it needs, and one from before it first', async () => {
+    await put(wednesday)
+    await store.handle('/schedule', 'PUT', { FRIDAY: 'r2' })
+    expect((await store.takeWaiting(100)).ops.map((op) => op.type)).toEqual(['SAVE_MOVE', 'SAVE_SCHEDULE'])
   })
 })
 

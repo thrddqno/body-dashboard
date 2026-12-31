@@ -5,7 +5,15 @@ import { Tooltip } from 'radix-ui'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { api, ApiError } from '../api/client'
-import type { DailyLog, Dashboard, DashboardDay, Measurement, TrainingPlan, Workout } from '../api/contracts'
+import type {
+  DailyLog,
+  Dashboard,
+  DashboardDay,
+  Measurement,
+  TrainingPlan,
+  WeeklyAnalytics,
+  Workout,
+} from '../api/contracts'
 import { makeQueryClient } from '../api/queries'
 import type { WorkoutDraft } from '../features/workout-logger/draft'
 import { TodayPage } from './TodayPage'
@@ -44,6 +52,9 @@ const day = (date: string, status: DashboardDay['status'], over: Partial<Dashboa
   steps: null,
   estimatedCalories: null,
   weightKg: null,
+  movedTo: null,
+  movedFrom: null,
+  canMoveTo: null,
   ...over,
 })
 const rest = { plannedWorkoutType: 'REST', workoutType: 'REST' }
@@ -58,6 +69,8 @@ function setup({
   narrow = false,
   draft,
   workouts = [],
+  monday = {},
+  thursday = {},
 }: {
   now?: DashboardDay
   url?: string
@@ -66,6 +79,8 @@ function setup({
   narrow?: boolean
   draft?: WorkoutDraft
   workouts?: Workout[]
+  monday?: Partial<DashboardDay>
+  thursday?: Partial<DashboardDay>
 } = {}) {
   vi.stubGlobal('matchMedia', (media: string) => ({
     matches: narrow && media.includes('max-width'),
@@ -75,10 +90,10 @@ function setup({
   localStorage.clear()
   if (draft) localStorage.setItem('body-dashboard-workout', JSON.stringify(draft))
   const week = [
-    day('2026-01-05', 'MISSED', { workoutType: 'UPPER_A', plannedWorkoutType: 'UPPER_A' }),
+    day('2026-01-05', 'MISSED', { workoutType: 'UPPER_A', plannedWorkoutType: 'UPPER_A', ...monday }),
     day('2026-01-06', 'DONE', { session: session('COMPLETED', { id: 7, date: '2026-01-06' }) }),
     now,
-    day('2026-01-08', 'PLANNED', { workoutType: 'UPPER_B', plannedWorkoutType: 'UPPER_B' }),
+    day('2026-01-08', 'PLANNED', { workoutType: 'UPPER_B', plannedWorkoutType: 'UPPER_B', ...thursday }),
     day('2026-01-09', 'REST', rest),
     day('2026-01-10', 'NO_PLAN', { workoutType: null, plannedWorkoutType: null }),
     day('2026-01-11', 'PLANNED'),
@@ -88,6 +103,12 @@ function setup({
     { startsOn: '2026-01-01', sleep: { WEDNESDAY: { bedtime: '23:00:00', wakeTime: '06:30:00' } }, dailySteps: null },
   ])
   const spies = {
+    weekly: vi.spyOn(api, 'weekly').mockResolvedValue({
+      period: {},
+      body: {},
+      recovery: {},
+      training: { scheduledWorkouts: 4, completedWorkouts: 1, extraWorkouts: 0 },
+    } as unknown as WeeklyAnalytics),
     dashboard: vi.spyOn(api, 'dashboard').mockResolvedValue({
       today: { date: today, dailyLog: null },
       week,
@@ -157,6 +178,7 @@ function setup({
 const at = (router: ReturnType<typeof setup>['router']) => router.state.location.pathname + router.state.location.search
 const card = (name: string) => screen.findByRole('region', { name })
 const link = (name: string | RegExp) => screen.findByRole('link', { name })
+const dayButton = (name: string | RegExp) => screen.findByRole('button', { name })
 const save = () => screen.getByRole('button', { name: 'Save check-in' })
 const reload = () => {
   const event = new Event('beforeunload', { cancelable: true })
@@ -236,13 +258,24 @@ describe('the workout card', () => {
 
   it('offers the missed workout on a rest day, until it was made up', async () => {
     setup({ now: day(today, 'REST', rest) })
-    const region = await card('Workout')
-    expect(await within(region).findByText('Next: Upper B, tomorrow')).toBeVisible()
+    await card('Workout')
     expect(await link('Do Upper A today (missed Monday)')).toHaveAttribute(
       'href',
       `/workout/${today}?type=UPPER_A&start`,
     )
     expect(await link('Do a workout anyway')).toHaveAttribute('href', `/workout/${today}`)
+  })
+
+  it.each([
+    ['today', '/', { now: day(today, 'REST', rest) }, 'Do a workout anyway'],
+    ['a past day', '/?date=2026-01-05', { monday: { status: 'REST', ...rest } }, 'Log a workout'],
+    ['a coming day', '/?date=2026-01-09', {}, null],
+  ] as const)('says "Rest day" once on %s', async (_, url, over, action) => {
+    setup({ url, ...over })
+    if (action) expect(await link(action)).toBeVisible()
+    else expect(await dayButton('Friday 9, Rest')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByText(/rest day(?! saved)/i)).toHaveLength(1)
+    expect(screen.queryAllByRole('region', { name: 'Workout' })).toHaveLength(action ? 1 : 0)
   })
 
   it('makes up, logs or explains a missed day', async () => {
@@ -284,13 +317,107 @@ describe('the week', () => {
   it('opens another day or week, and comes back to today', async () => {
     const { user, router, days } = setup()
     expect(screen.queryByRole('link', { name: 'Today' })).toBeNull()
-    await user.click(await link(/^Monday, January 5, 2026, Upper A, Missed/))
+    await user.click(await dayButton('Monday 5, Missed'))
     expect(at(router)).toBe('/?date=2026-01-05')
     await user.click(await link('Previous week'))
     expect(at(router)).toBe('/?date=2025-12-29')
     await waitFor(() => expect(days).toHaveBeenCalledWith({ from: '2025-12-29', to: '2026-01-04' }, expect.anything()))
     await user.click(await link('Today'))
     expect(at(router)).toBe('/')
+  })
+
+  it('shows today and the selected day apart, and keeps the focus on the pressed day', async () => {
+    const { user } = setup()
+    expect(await dayButton('Wednesday 7, today, Gym')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Jan 5 – Jan 11')).toBeVisible()
+    expect(await screen.findByText('1 of 4')).toBeVisible()
+    expect(screen.getByText('Wednesday, today')).toBeVisible()
+    for (const name of ['Tuesday 6, Done', 'Thursday 8, Gym', 'Friday 9, Rest', 'Saturday 10, None', 'Sunday 11, Gym'])
+      expect(await dayButton(name)).toHaveAttribute('aria-pressed', 'false')
+
+    const friday = await dayButton('Friday 9, Rest')
+    await user.click(friday)
+    expect(friday).toHaveAttribute('aria-pressed', 'true')
+    expect(friday).toHaveFocus()
+    expect(await dayButton('Wednesday 7, today, Gym')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Rest day. Next gym day is Sunday.')).toBeVisible()
+    // The workout card has nothing to add on a coming rest day.
+    expect(screen.queryByRole('region', { name: 'Workout' })).toBeNull()
+  })
+
+  const missed = { canMoveTo: '2026-01-09' }
+  const moved = { status: 'MOVED', movedTo: '2026-01-09' } as const
+  const weekWith = (monday: Partial<DashboardDay>, friday: Partial<DashboardDay> = {}) =>
+    ({
+      today: { date: today, dailyLog: null },
+      week: [
+        day('2026-01-05', 'MISSED', monday),
+        day('2026-01-06', 'DONE'),
+        day(today, 'TODAY'),
+        day('2026-01-08', 'PLANNED'),
+        day('2026-01-09', 'REST', { ...rest, ...friday }),
+        day('2026-01-10', 'PLANNED'),
+        day('2026-01-11', 'PLANNED'),
+      ],
+      body: { recentMetrics: [] },
+    }) as unknown as Dashboard
+
+  it('moves a missed gym day to the free day, and undoes it', async () => {
+    const { user, dashboard } = setup({ url: '/?date=2026-01-05', monday: missed })
+    const move = vi.spyOn(api, 'moveWorkout').mockImplementation(async (fromDate, toDate) => {
+      dashboard.mockResolvedValue(weekWith(moved, { status: 'PLANNED', movedFrom: fromDate, workoutType: 'LOWER_A' }))
+      return { fromDate, toDate, workoutType: 'LOWER_A' }
+    })
+    const undo = vi.spyOn(api, 'undoMove').mockImplementation(async () => {
+      dashboard.mockResolvedValue(weekWith(missed))
+    })
+    expect(await screen.findByText('Gym day missed. Friday is free.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Move to Fri' }))
+    expect(await screen.findByText('Moved to Friday.')).toBeVisible()
+    expect(move).toHaveBeenCalledExactlyOnceWith('2026-01-05', '2026-01-09')
+    expect(await dayButton('Monday 5, Moved')).toBeVisible()
+    expect(await dayButton('Friday 9, Gym')).toBeVisible()
+    expect(await link('I did this')).toHaveAttribute('href', '/workout/2026-01-05?type=LOWER_A')
+
+    const button = screen.getByRole('button', { name: 'Undo' })
+    expect(button).toHaveFocus()
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'false'))
+    await user.click(button)
+    expect(await screen.findByText('Gym day missed. Friday is free.')).toBeVisible()
+    expect(undo).toHaveBeenCalledExactlyOnceWith('2026-01-05')
+    expect(await dayButton('Friday 9, Rest')).toBeVisible()
+  })
+
+  it('leaves the week as it was when a move cannot be saved, and says why', async () => {
+    const { user } = setup({ url: '/?date=2026-01-05', monday: missed })
+    vi.spyOn(api, 'moveWorkout').mockRejectedValue(new ApiError(400, 'Friday already holds another moved workout'))
+    await user.click(await screen.findByRole('button', { name: 'Move to Fri' }))
+    expect(await screen.findByText('Friday already holds another moved workout')).toBeVisible()
+    expect(await dayButton('Monday 5, Missed')).toBeVisible()
+    expect(await dayButton('Friday 9, Rest')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Move to Fri' })).toBeVisible()
+  })
+
+  it('offers no undo once the moved workout is done', async () => {
+    setup({ url: '/?date=2026-01-05', monday: { ...moved, movedTo: '2026-01-06' } })
+    expect(await screen.findByText('Moved to Tuesday.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it.each([today, '2026-01-08'])('shows a status it does not know as a day without a plan (%s)', async (date) => {
+    const odd = 'SOMETHING_NEW' as DashboardDay['status']
+    setup({ url: date === today ? '/' : `/?date=${date}`, now: day(today, odd), thursday: { status: odd } })
+    const button = await dayButton(date === today ? 'Wednesday 7, today, None' : 'Thursday 8, None')
+    expect(button.querySelector('.mark-no_plan')).toBeInTheDocument()
+    expect(button.querySelector('svg')).toBeNull()
+    expect(screen.getByText('No gym day planned.')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'No workout planned' })).toBeVisible()
+  })
+
+  it('says so when the gym days cannot load', async () => {
+    const { weekly } = setup()
+    weekly.mockRejectedValue(new ApiError(400, 'No'))
+    expect(await screen.findByText('Gym days could not load')).toBeVisible()
   })
 
   it('does not open an address that is not a date', async () => {
@@ -459,7 +586,7 @@ describe('the check-in', () => {
     const { user, router } = setup()
     const steps = await screen.findByLabelText('Steps')
     await user.type(steps, '1')
-    await user.click(await link(/^Monday, January 5/))
+    await user.click(await dayButton(/^Monday 5/))
     await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
     expect(at(router)).toBe('/')
     expect(steps).toHaveValue('1')
@@ -472,7 +599,7 @@ describe('the check-in', () => {
     const { user, router } = setup()
     await user.type(await screen.findByLabelText('Steps'), '1{Backspace}')
     expect(reload()).toBe(false)
-    await user.click(await link(/^Monday, January 5/))
+    await user.click(await dayButton(/^Monday 5/))
     expect(at(router)).toBe('/?date=2026-01-05')
   })
 

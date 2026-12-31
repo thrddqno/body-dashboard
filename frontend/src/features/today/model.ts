@@ -12,6 +12,34 @@ export function stillMissing(log: Sleep | null | undefined, weighed: boolean) {
   return `${weighed ? 'Weight saved. ' : ''}${left[0]?.toUpperCase() ?? ''}${left.slice(1)} left.`
 }
 
+const weekdayName = (date: string) => dateLabel(date, { weekday: 'long' })
+
+/** What the card under the week says about a day, and whether its workout can move or move back. */
+export function dayDetail(day: DashboardDay, days: DashboardDay[], today: string) {
+  const { status, movedTo, movedFrom, canMoveTo } = day
+  const detail = { text: 'No gym day planned.', moveTo: null as string | null, canUndo: false }
+  if (status === 'DONE') return { ...detail, text: 'Gym day done.' }
+  if (status === 'TODAY' || status === 'PLANNED') return { ...detail, text: 'Gym day planned.' }
+  if (status === 'REST') {
+    const next = days.find((item) => item.date > day.date && (item.status === 'TODAY' || item.status === 'PLANNED'))
+    return { ...detail, text: `Rest day.${next ? ` Next gym day is ${weekdayName(next.date)}.` : ''}` }
+  }
+  if (status === 'MOVED' && movedTo) {
+    const done = days.find((item) => item.date === movedTo)?.status === 'DONE'
+    return { ...detail, text: `Moved to ${weekdayName(movedTo)}.`, canUndo: !done }
+  }
+  if (status === 'MISSED') {
+    if (canMoveTo) return { ...detail, text: `Gym day missed. ${weekdayName(canMoveTo)} is free.`, moveTo: canMoveTo }
+    // A moved workout, or one of another week, could not move to a free day either.
+    const full =
+      !movedFrom &&
+      days.some((item) => item.date === today) &&
+      !days.some((item) => item.date > today && item.status === 'REST')
+    return { ...detail, text: `Gym day missed.${full ? ' No free day left this week.' : ''}` }
+  }
+  return detail
+}
+
 /** How to say a coming day: tomorrow, Friday or Jan 20. */
 export function dayName(date: string, today: string) {
   if (date === shiftDate(today, 1)) return 'tomorrow'

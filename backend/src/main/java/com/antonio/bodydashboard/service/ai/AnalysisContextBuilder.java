@@ -99,7 +99,7 @@ public class AnalysisContextBuilder {
 
     /** The schedule from today on, so the advice can name real days. */
     private List<AnalysisContext.UpcomingWorkout> upcomingWorkouts(LocalDate today) {
-        return trainingPlanService.scheduledWorkoutTypes(today, today.plusDays(UPCOMING_DAYS - 1)).entrySet().stream()
+        return trainingPlanService.schedule(today, today.plusDays(UPCOMING_DAYS - 1)).types().entrySet().stream()
                 .filter(day -> !WorkoutWeek.isRest(day.getValue()))
                 .sorted(Map.Entry.comparingByKey())
                 .map(day -> new AnalysisContext.UpcomingWorkout(

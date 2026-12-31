@@ -16,6 +16,7 @@ import type {
   WeeklyAnalytics,
   Workout,
   WorkoutInput,
+  WorkoutMove,
   WorkoutPage,
   WorkoutStatus,
 } from '../api/contracts'
@@ -39,9 +40,11 @@ import {
   type HealthDay,
   type Records,
   type ScheduleChange,
+  typeToMove,
+  weekOf,
 } from './rules'
 
-type SaveType = 'SAVE_WORKOUT' | 'SAVE_DAILY_LOG' | 'SAVE_BODY_METRIC' | 'SAVE_ROUTINE' | 'SAVE_SCHEDULE'
+type SaveType = 'SAVE_WORKOUT' | 'SAVE_DAILY_LOG' | 'SAVE_BODY_METRIC' | 'SAVE_ROUTINE' | 'SAVE_SCHEDULE' | 'SAVE_MOVE'
 export type OpType = SaveType | 'DELETE_WORKOUT' | 'DELETE_BODY_METRIC'
 export type Fields = Record<string, unknown>
 /** One change, in the shape POST /api/sync takes. */
@@ -68,6 +71,8 @@ export type Reply = {
   bodyMetrics: Measurement[]
   routines: Routine[]
   schedule: ScheduleChange[]
+  /** Missing from a server that cannot move workouts yet. */
+  workoutMoves?: WorkoutMove[]
   goal: Dashboard['body']['goal']
   weekly: WeeklyAnalytics
   analysis: Analysis | null
@@ -89,7 +94,17 @@ export type State = Records & {
   habitTargets: HabitTargets[]
 }
 type Kind =
-  'workout' | 'log' | 'metric' | 'routine' | 'schedule' | 'goal' | 'weekly' | 'analysis' | 'habits' | 'habitTargets'
+  | 'workout'
+  | 'log'
+  | 'metric'
+  | 'routine'
+  | 'schedule'
+  | 'move'
+  | 'goal'
+  | 'weekly'
+  | 'analysis'
+  | 'habits'
+  | 'habitTargets'
 
 const put = (kind: Kind, id: string, data: unknown): Statement => ({
   statement: 'INSERT OR REPLACE INTO records (kind, id, data) VALUES (?, ?, ?)',
@@ -167,7 +182,7 @@ export function changed(from: Fields | null, to: Fields): Fields {
   return Object.fromEntries(Object.entries(to).filter(([key, value]) => !same(from?.[key], value)))
 }
 
-/** The record a change belongs to: a workout or routine ID, or the day of a log or measurement. There is one schedule. */
+/** The record a change belongs to: a workout or routine ID, or the day of a log, a measurement or a workout that moves. There is one schedule. */
 export const targetOf = (op: Op) =>
   op.type === 'SAVE_SCHEDULE' ? 'week' : String(op.clientId ?? op.workoutId ?? op.date ?? op.body.date)
 export const isDeletion = (op: Op) => op.type.startsWith('DELETE_')
@@ -197,6 +212,10 @@ function fieldsOf(state: State, type: SaveType, target: string): Fields | null {
     return routine ? routineFields(routine) : null
   }
   if (type === 'SAVE_SCHEDULE') return scheduleFields(state.schedule)
+  if (type === 'SAVE_MOVE') {
+    const move = state.moves.find((item) => item.fromDate === target)
+    return move ? { to: move.toDate } : null
+  }
   const metric = state.bodyMetrics.find((item) => item.date === target)
   return metric ? metricFields(metric) : null
 }
@@ -239,6 +258,12 @@ function overlay(state: State, op: Op) {
   } else if (op.type === 'SAVE_SCHEDULE') {
     for (const [day, routine] of Object.entries(changes as Schedule))
       setDay(state.schedule, day as Weekday, routine, now.slice(0, 10))
+  } else if (op.type === 'SAVE_MOVE') {
+    // Moved and undone before it was sent, so there is nothing to change.
+    if (!('to' in changes)) return
+    state.moves = state.moves.filter((item) => item.fromDate !== target)
+    const workoutType = typeToMove(state, target)
+    if (changes.to && workoutType) state.moves.push({ fromDate: target, toDate: changes.to as string, workoutType })
   } else upsert(state.bodyMetrics, (item) => item.date === target, { id: target, ...stamps })
 }
 
@@ -246,7 +271,7 @@ const settled = (op: Op): Statement => ({ statement: 'DELETE FROM attention WHER
 
 function queue(type: OpType, target: string, body: Fields, base: Fields | null, occurredAt: string): Statement {
   const op: Op = { id: crypto.randomUUID(), type, occurredAt, body, base }
-  if (type === 'SAVE_DAILY_LOG' || type === 'DELETE_BODY_METRIC') op.date = target
+  if (type === 'SAVE_DAILY_LOG' || type === 'DELETE_BODY_METRIC' || type === 'SAVE_MOVE') op.date = target
   if (type === 'SAVE_ROUTINE') op.clientId = target
   if (type === 'SAVE_WORKOUT' || type === 'DELETE_WORKOUT') {
     if (isUuid(target)) op.clientId = target
@@ -284,6 +309,7 @@ export class Store {
       bodyMetrics: of('metric'),
       routines: of('routine'),
       schedule: of('schedule'),
+      moves: of('move'),
       goal: of<Dashboard['body']['goal']>('goal')[0],
       weekly: of<WeeklyAnalytics>('weekly')[0],
       analysis: of<Analysis>('analysis')[0],
@@ -346,8 +372,11 @@ export class Store {
   private async firstWaiting(): Promise<OutboxRow[]> {
     const first: OutboxRow[] = []
     for (const row of await this.outbox()) if (!first.some((earlier) => sameRecord(earlier.op, row.op))) first.push(row)
-    // The schedule goes last, because the server must know a new routine before a day can hold it.
-    const last = (row: OutboxRow) => Number(row.op.type === 'SAVE_SCHEDULE')
+    // The schedule goes last, because the server must know a new routine before a day can hold it. A move made after
+    // that change goes after it, because it may only be allowed in the new week.
+    const schedule = first.find((row) => row.op.type === 'SAVE_SCHEDULE')
+    const last = (row: OutboxRow) =>
+      Number(row === schedule || (row.op.type === 'SAVE_MOVE' && schedule != null && row.seq > schedule.seq))
     return first.sort((a, b) => last(a) - last(b))
   }
 
@@ -452,6 +481,7 @@ export class Store {
           ...reply.bodyMetrics.map((item) => put('metric', item.date, item)),
           ...reply.routines.map((item) => put('routine', item.id, item)),
           ...reply.schedule.map((item, index) => put('schedule', String(index), item)),
+          ...(reply.workoutMoves ?? []).map((item) => put('move', item.fromDate, item)),
           put('goal', '', reply.goal),
           put('weekly', '', reply.weekly),
           ...(reply.analysis ? [put('analysis', '', reply.analysis)] : []),
@@ -702,6 +732,19 @@ export class Store {
     if (root === 'schedule') {
       await this.save('SAVE_SCHEDULE', 'week', body as Fields, null)
       return scheduleFields((await this.state()).schedule)
+    }
+    if (root === 'workout-moves' && id) {
+      const { to } = method === 'DELETE' ? { to: null } : (body as { to: string })
+      const { start, end } = weekOf(id)
+      const week = days(await this.state(), start, end, localDate())
+      const from = week.find((item) => item.date === id)
+      if (to) {
+        if (from?.canMoveTo !== to) throw new ApiError(400, 'This workout can no longer move to that day.')
+      } else if (!from?.movedTo) return
+      else if (week.find((item) => item.date === from.movedTo)?.status === 'DONE')
+        throw new ApiError(400, 'The moved workout is already done, so the move stays.')
+      await this.save('SAVE_MOVE', id, { to }, null)
+      return (await this.state()).moves.find((item) => item.fromDate === id)
     }
     throw new ApiError(404, 'This is not available on the phone.')
   }

@@ -21,6 +21,7 @@ import type {
   Workout,
   WorkoutId,
   WorkoutInput,
+  WorkoutMove,
   WorkoutPage,
   WorkoutStatus,
 } from './contracts'
@@ -153,6 +154,9 @@ export const api = {
     apiRequest<Routine>(`/routines/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
   schedule: (signal?: AbortSignal) => apiRequest<Schedule>('/schedule', { signal }),
   saveSchedule: (body: Schedule) => apiRequest<Schedule>('/schedule', { method: 'PUT', body }),
+  moveWorkout: (from: string, to: string) =>
+    apiRequest<WorkoutMove>(`/workout-moves/${from}`, { method: 'PUT', body: { to } }),
+  undoMove: (from: string) => apiRequest<void>(`/workout-moves/${from}`, { method: 'DELETE' }),
   workouts: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
   workoutPage: (page: number, size: number, signal?: AbortSignal) =>

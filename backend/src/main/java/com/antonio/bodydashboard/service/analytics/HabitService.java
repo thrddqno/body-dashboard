@@ -82,7 +82,7 @@ public class HabitService {
                 today,
                 dailyLogRepository.findByDateBetweenOrderByDateAsc(first, date),
                 habitTargetsService.getAll(),
-                trainingPlanService.scheduledWorkoutTypes(firstMonday, date),
+                trainingPlanService.schedule(firstMonday, date),
                 workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(firstMonday, date));
     }
 
@@ -91,7 +91,7 @@ public class HabitService {
             LocalDate today,
             List<DailyLog> logs,
             List<HabitTargetsResponse> targets,
-            Map<LocalDate, String> schedule,
+            WorkoutSchedule schedule,
             List<Workout> workouts) {
         Map<LocalDate, DailyLog> byDate = logs.stream().collect(Collectors.toMap(DailyLog::getDate, log -> log));
         List<Judged> bedtimes = new ArrayList<>();
@@ -189,7 +189,7 @@ public class HabitService {
 
     /** Scheduled days that are over, by the same make-up rule as the weekly numbers, with what is known by {@code date}. */
     private static List<Judged> training(
-            LocalDate date, LocalDate today, Map<LocalDate, String> schedule, List<Workout> workouts) {
+            LocalDate date, LocalDate today, WorkoutSchedule schedule, List<Workout> workouts) {
         List<Judged> days = new ArrayList<>();
         LocalDate monday =
                 WeekRange.containing(date.minusDays(2 * WINDOW_DAYS - 1)).start();

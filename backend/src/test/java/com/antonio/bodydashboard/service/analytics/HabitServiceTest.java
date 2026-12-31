@@ -202,7 +202,8 @@ class HabitServiceTest {
         schedule.put(lastMonday.plusDays(1), "LOWER_A");
         workout(lastMonday.plusDays(4), "UPPER_A", WorkoutStatus.COMPLETED);
         workout(lastMonday.plusDays(7), "LOWER_A", WorkoutStatus.COMPLETED);
-        Habit habit = HabitService.find(wednesday, TOMORROW, List.of(), targets, schedule, workouts)
+        Habit habit = HabitService.find(
+                        wednesday, TOMORROW, List.of(), targets, new WorkoutSchedule(schedule, Map.of()), workouts)
                 .habits()
                 .getLast();
         assertThat(habit.previous().days()).containsExactly(Day.workout(lastMonday.plusDays(1), "LOWER_A"));
@@ -249,7 +250,9 @@ class HabitServiceTest {
         List<DailyLog> sorted = logs.values().stream()
                 .sorted((a, b) -> a.getDate().compareTo(b.getDate()))
                 .toList();
-        return HabitService.find(DATE, today, sorted, targets, schedule, workouts).habits().stream()
+        return HabitService.find(DATE, today, sorted, targets, new WorkoutSchedule(schedule, Map.of()), workouts)
+                .habits()
+                .stream()
                 .filter(habit -> habit.type() == type)
                 .findFirst()
                 .orElseThrow();
