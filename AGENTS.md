@@ -381,7 +381,7 @@ status, workouts done, missed and extra (`WorkoutWeek`), where a missed gym day 
 latest weight and distance to target, the last time an exercise was done,
 which routine applies to a date, a workout's sets, volume and new records, each exercise's heaviest set, sets and
 volume per training day,
-a week's averages (not the readiness verdict), sleep timing, whether a bedtime was late (`utils/sleep.ts`), and which
+a week's averages (not the readiness verdict), the usual day, a day's trends (`DayTrendsService`), sleep timing, whether a bedtime was late (`utils/sleep.ts`), and which
 health readings to keep. Habits and targets are shown as last synced.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.

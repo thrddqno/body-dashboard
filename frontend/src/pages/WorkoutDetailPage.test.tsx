@@ -17,10 +17,10 @@ const workout = {
 } as unknown as Workout
 const plan = { workoutType: 'UPPER_B', exercises: [{ name: 'Cable Curl', sets: 2 }] } as TrainingPlan
 afterEach(() => vi.restoreAllMocks())
-function setup(record = workout) {
+function setup(record = workout, all: Workout[] = []) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   cache.setQueryData(queries.workout('1').queryKey, record)
-  cache.setQueryData(queries.workouts().queryKey, [])
+  cache.setQueryData(queries.workouts().queryKey, all)
   const routines = ['LOWER_A', 'LOWER_B'].map((name) => ({ id: name, name, exercises: [], archived: false }))
   cache.setQueryData(queries.routines().queryKey, routines as unknown as Routine[])
   const router = createMemoryRouter(
@@ -183,4 +183,67 @@ it('deletes a workout only after asking, also with unsaved edits, and goes to th
   await user.click(within(dialog).getByRole('button', { name: 'Delete workout' }))
   expect(await screen.findByText('History')).toBeVisible()
   expect(remove).toHaveBeenCalledExactlyOnceWith(workout)
+})
+
+const exercise = (id: number, exerciseName: string, sets: [number, number, number | null, boolean?][]) => ({
+  id,
+  exerciseName,
+  orderIndex: id,
+  sets: sets.map(([weightKg, reps, rir, warmup = false], index) => ({
+    id: id * 10 + index,
+    setNumber: index + 1,
+    weightKg,
+    reps,
+    rir,
+    warmup,
+  })),
+})
+
+it.each([true, false])('shows every set, and the totals of the last workouts up to it (phone: %s)', async (narrow) => {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    matches: narrow && media.includes('max-width'),
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  const finished = {
+    ...workout,
+    status: 'COMPLETED',
+    createdAt: '',
+    sets: 3,
+    volumeKg: 2960,
+    newRecords: 1,
+    durationMinutes: null,
+    exercises: [
+      exercise(1, 'Leg Press', [
+        [20, 10, null, true],
+        [175, 12, 2],
+      ]),
+      exercise(2, 'Plank', [[0, 1, null]]),
+    ],
+  } as unknown as Workout
+  const other = (id: number, date: string) => ({ ...finished, id, date, workoutType: `Day ${id}` }) as Workout
+  setup(finished, [
+    finished,
+    ...[2, 3, 4, 5, 6].map((id) => other(id, `2026-12-0${id}`)),
+    // Later, so it is not part of what this day shows.
+    other(7, '2026-12-20'),
+  ])
+  expect(document.querySelector('.workout-totals')).toHaveTextContent(/2,960.*3.*2.*1/)
+  expect(screen.getByText('Warm-up')).toBeVisible()
+  expect(screen.getByText('2 RIR')).toBeVisible()
+  expect(screen.getByText(narrow ? '175 × 12' : '175 kg × 12')).toBeVisible()
+  expect(screen.getByText(narrow ? '2,300 kg' : '2,300')).toBeVisible()
+  expect(screen.queryAllByRole('table')).toHaveLength(narrow ? 0 : 1)
+  const bars = within(screen.getByRole('region', { name: 'Kg lifted' })).getAllByRole('listitem')
+  expect(bars.map((bar) => bar.querySelector('strong')!.textContent)).toEqual([
+    'Day 3',
+    'Day 4',
+    'Day 5',
+    'Day 6',
+    'Upper B',
+  ])
+  expect(bars.at(-1)).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByRole('button', { name: 'Add time' })).toBeVisible()
+  expect(screen.queryByText(/Up next/)).toBeNull()
+  vi.unstubAllGlobals()
 })

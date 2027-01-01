@@ -2056,5 +2056,213 @@
       "missedWorkouts": 2,
       "extraWorkouts": 0
     }
+  ],
+  "dayTrends": [
+    {
+      "name": "a night over midnight, a day without steps, and nothing from later days",
+      "date": "2026-01-22",
+      "logs": [
+        {
+          "date": "2026-01-12",
+          "steps": 1000
+        },
+        {
+          "date": "2026-01-15",
+          "steps": 2001
+        },
+        {
+          "date": "2026-01-19",
+          "steps": 4000,
+          "sleepMinutes": 400
+        },
+        {
+          "date": "2026-01-20",
+          "sleepMinutes": 420,
+          "sleepStart": "2026-01-19T23:30:00",
+          "wakeTime": "2026-01-20T07:00:00"
+        },
+        {
+          "date": "2026-01-22",
+          "steps": 0,
+          "sleepMinutes": 401,
+          "sleepStart": "2026-01-22T02:10:00",
+          "wakeTime": "2026-01-22T09:00:00"
+        },
+        {
+          "date": "2026-01-23",
+          "steps": 9999,
+          "sleepMinutes": 600
+        }
+      ],
+      "metrics": [
+        {
+          "date": "2025-12-30",
+          "weightKg": 90
+        },
+        {
+          "date": "2026-01-01",
+          "weightKg": 88
+        },
+        {
+          "date": "2026-01-02",
+          "weightKg": 86
+        },
+        {
+          "date": "2026-01-15",
+          "weightKg": 84.25
+        },
+        {
+          "date": "2026-01-16",
+          "weightKg": 84
+        },
+        {
+          "date": "2026-01-22",
+          "weightKg": 83.5
+        },
+        {
+          "date": "2026-01-23",
+          "weightKg": 70
+        }
+      ],
+      "expected": {
+        "weight": {
+          "averageKg": 83.8,
+          "weekBeforeKg": 84.3,
+          "points": [
+            {
+              "date": "2026-01-02",
+              "weightKg": 86,
+              "averageKg": 88
+            },
+            {
+              "date": "2026-01-15",
+              "weightKg": 84.25,
+              "averageKg": 84.3
+            },
+            {
+              "date": "2026-01-16",
+              "weightKg": 84,
+              "averageKg": 84.1
+            },
+            {
+              "date": "2026-01-22",
+              "weightKg": 83.5,
+              "averageKg": 83.8
+            }
+          ]
+        },
+        "nights": [
+          {
+            "date": "2026-01-20",
+            "sleepStart": "2026-01-19T23:30:00",
+            "wakeTime": "2026-01-20T07:00:00",
+            "sleepMinutes": 420
+          },
+          {
+            "date": "2026-01-21",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": null
+          },
+          {
+            "date": "2026-01-22",
+            "sleepStart": "2026-01-22T02:10:00",
+            "wakeTime": "2026-01-22T09:00:00",
+            "sleepMinutes": 401
+          }
+        ],
+        "averageSleepMinutes": 407,
+        "steps": {
+          "average": 2000,
+          "weekBefore": 1501,
+          "days": [
+            {
+              "date": "2026-01-19",
+              "steps": 4000
+            },
+            {
+              "date": "2026-01-20",
+              "steps": null
+            },
+            {
+              "date": "2026-01-21",
+              "steps": null
+            },
+            {
+              "date": "2026-01-22",
+              "steps": 0
+            }
+          ]
+        }
+      },
+      "usual": {
+        "sleepMinutes": null,
+        "steps": null
+      }
+    },
+    {
+      "name": "a Monday with nothing recorded yet",
+      "date": "2026-01-19",
+      "logs": [
+        {
+          "date": "2026-01-16",
+          "steps": 10,
+          "sleepMinutes": 400
+        },
+        {
+          "date": "2026-01-17",
+          "steps": 20,
+          "sleepMinutes": 401
+        },
+        {
+          "date": "2026-01-18",
+          "steps": 31,
+          "sleepMinutes": 401
+        }
+      ],
+      "metrics": [],
+      "expected": {
+        "weight": {
+          "averageKg": null,
+          "weekBeforeKg": null,
+          "points": []
+        },
+        "nights": [
+          {
+            "date": "2026-01-17",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": 401
+          },
+          {
+            "date": "2026-01-18",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": 401
+          },
+          {
+            "date": "2026-01-19",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": null
+          }
+        ],
+        "averageSleepMinutes": null,
+        "steps": {
+          "average": null,
+          "weekBefore": 20,
+          "days": [
+            {
+              "date": "2026-01-19",
+              "steps": null
+            }
+          ]
+        }
+      },
+      "usual": {
+        "sleepMinutes": 401,
+        "steps": 20
+      }
+    }
   ]
 }

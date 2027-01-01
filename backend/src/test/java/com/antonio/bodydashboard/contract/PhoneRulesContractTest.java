@@ -20,6 +20,7 @@ import com.antonio.bodydashboard.service.TrainingPlanService;
 import com.antonio.bodydashboard.service.WeeklyAnalyticsService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import com.antonio.bodydashboard.service.analytics.BodyAnalyticsService;
+import com.antonio.bodydashboard.service.analytics.DayTrendsService;
 import com.antonio.bodydashboard.service.analytics.FitnessGoals;
 import com.antonio.bodydashboard.service.analytics.HabitService;
 import com.antonio.bodydashboard.service.analytics.ReadinessDecisionService;
@@ -86,6 +87,9 @@ class PhoneRulesContractTest {
 
     @Autowired
     RecoveryAnalyticsService recoveryAnalytics;
+
+    @Autowired
+    DayTrendsService dayTrends;
 
     @Autowired
     ReadinessDecisionService readiness;
@@ -283,6 +287,39 @@ class PhoneRulesContractTest {
             actual.nights().forEach(night -> nights.add(night.date().toString()));
             result.set("nights", nights);
             assertThat(result).as(text(expected.get("name"))).isEqualTo(expected.get("expected"));
+        }
+    }
+
+    @Test
+    void sharedDayTrendsHold() throws Exception {
+        JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
+        for (JsonNode expected : contract.get("dayTrends")) {
+            dailyLogRepository.deleteAll();
+            dailyLogRepository.flush();
+            metricRepository.deleteAll();
+            metricRepository.flush();
+            expected.get("logs").forEach(log -> dailyLogRepository.save(mapper.convertValue(log, DailyLog.class)));
+            expected.get("metrics")
+                    .forEach(metric -> metrics.create(mapper.convertValue(metric, BodyMetricRequest.class)));
+            LocalDate date = LocalDate.parse(text(expected.get("date")));
+            String name = text(expected.get("name"));
+
+            var actual = dayTrends.trends(date);
+            ObjectNode result = mapper.valueToTree(actual);
+            assertThat(text(result.remove("date"))).isEqualTo(date.toString());
+            ObjectNode weight = (ObjectNode) result.get("weight");
+            weight.set("averageKg", plain(actual.weight().averageKg()));
+            weight.set("weekBeforeKg", plain(actual.weight().weekBeforeKg()));
+            ArrayNode points = weight.putArray("points");
+            actual.weight().points().forEach(point -> points.addObject()
+                    .put("date", point.date().toString())
+                    .<ObjectNode>set("weightKg", plain(point.weightKg()))
+                    .set("averageKg", plain(point.averageKg())));
+            assertThat(result).as(name).isEqualTo(expected.get("expected"));
+
+            ObjectNode usual = mapper.valueToTree(recoveryAnalytics.usual(date));
+            usual.remove(List.of("from", "to"));
+            assertThat(usual).as(name).isEqualTo(expected.get("usual"));
         }
     }
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../backend/src/test/resources/contract/phone-rules.json'
-import type { DailyLog, Dashboard, HabitTargets, Workout, WorkoutSummary } from '../api/contracts'
+import type { DailyLog, Dashboard, HabitTargets, Measurement, Workout, WorkoutSummary } from '../api/contracts'
 import { lateBedtime } from '../utils/sleep'
 import {
   dashboard,
+  dayTrends,
   fillHealth,
   heaviestSet,
   lastExercise,
@@ -12,6 +13,7 @@ import {
   planFor,
   sleepTiming,
   trainingDays,
+  usual,
   weekly,
   withTotals,
   workoutVolume,
@@ -101,6 +103,14 @@ describe('rules shared with the backend', () => {
   it.each(contract.sleepTimings)('sleep timing of $name', ({ today, from, to, logs, expected }) => {
     const { nights, ...rest } = sleepTiming(logs as unknown as DailyLog[], from, to, today)
     expect({ ...rest, nights: nights.map((night) => night.date) }).toEqual({ from, to, ...expected })
+  })
+  it.each(contract.dayTrends)('trends: $name', ({ date, logs, metrics, expected, usual: before }) => {
+    const dailyLogs = logs as unknown as DailyLog[]
+    expect(dayTrends({ dailyLogs, bodyMetrics: metrics as unknown as Measurement[] }, date)).toEqual({
+      date,
+      ...expected,
+    })
+    expect(usual(dailyLogs, date)).toMatchObject(before)
   })
   it.each(contract.lateBedtimes)('late bedtime: $name', ({ date, targets, sleepStart, late }) => {
     expect(lateBedtime(targets as HabitTargets[], date, sleepStart)).toBe(late)

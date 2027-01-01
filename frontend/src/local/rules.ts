@@ -6,12 +6,14 @@ import type {
   DailyLog,
   Dashboard,
   DashboardDay,
+  DayTrends,
   LastExercise,
   Measurement,
   Routine,
   SleepTiming,
   TrainingDays,
   TrainingPlan,
+  UsualDay,
   Weekday,
   WeeklyAnalytics,
   Workout,
@@ -327,6 +329,78 @@ export function sleepTiming(logs: DailyLog[], from: string, to: string, today: s
     latestWakeTime: wakes.at(-1) ?? null,
     nightsMissingTimes:
       days - nights.filter((night) => night.sleepStart && night.wakeTime && night.date <= last).length,
+  }
+}
+
+const roundedAverage = (values: (number | null | undefined)[], fewest = 1) => {
+  const recorded = values.filter((value) => value != null)
+  return recorded.length < fewest
+    ? null
+    : // Rounded in two steps, as on the server.
+      Math.round(Math.round((recorded.reduce((sum, value) => sum + value, 0) * 100) / recorded.length) / 100)
+}
+const between = <T extends { date: string }>(items: T[], from: string, to: string) =>
+  items.filter((item) => item.date >= from && item.date <= to)
+
+/** RecoveryAnalyticsService.usual: the seven days before a day, when at least three of them have a value. */
+export function usual(logs: DailyLog[], date: string): UsualDay {
+  const [from, to] = [shiftDate(date, -7), shiftDate(date, -1)]
+  const before = between(logs, from, to)
+  return {
+    from,
+    to,
+    sleepMinutes: roundedAverage(
+      before.map((log) => log.sleepMinutes),
+      3,
+    ),
+    steps: roundedAverage(
+      before.map((log) => log.steps),
+      3,
+    ),
+  }
+}
+
+/** DayTrendsService.trends */
+export function dayTrends(
+  { dailyLogs, bodyMetrics }: Pick<Records, 'dailyLogs' | 'bodyMetrics'>,
+  date: string,
+): DayTrends {
+  const { start } = weekOf(date)
+  const logOn = (day: string) => dailyLogs.find((log) => log.date === day)
+  const daysTo = (from: string) =>
+    Array.from({ length: (Date.parse(date) - Date.parse(from)) / 86_400_000 + 1 }, (_, index) => shiftDate(from, index))
+  const averageOn = (day: string) => {
+    const weights = between(bodyMetrics, shiftDate(day, -6), day).map((metric) => Math.round(metric.weightKg * 100))
+    return weights.length
+      ? Math.round(weights.reduce((sum, weight) => sum + weight, 0) / (weights.length * 10)) / 10
+      : null
+  }
+  return {
+    date,
+    weight: {
+      averageKg: averageOn(date),
+      weekBeforeKg: averageOn(shiftDate(date, -7)),
+      points: between(bodyMetrics, shiftDate(date, -20), date)
+        .sort(byDate)
+        .map((metric) => ({ date: metric.date, weightKg: metric.weightKg, averageKg: averageOn(metric.date) })),
+    },
+    nights: daysTo(shiftDate(date, -2)).map((day) => {
+      const log = logOn(day)
+      return {
+        date: day,
+        sleepStart: log?.sleepStart ?? null,
+        wakeTime: log?.wakeTime ?? null,
+        sleepMinutes: log?.sleepMinutes ?? null,
+      }
+    }),
+    averageSleepMinutes: roundedAverage(between(dailyLogs, start, date).map((log) => log.sleepMinutes)),
+    steps: {
+      average: roundedAverage(between(dailyLogs, start, date).map((log) => log.steps)),
+      weekBefore: roundedAverage(
+        between(dailyLogs, shiftDate(start, -7), shiftDate(start, -1)).map((log) => log.steps),
+      ),
+      days: daysTo(start).map((day) => ({ date: day, steps: logOn(day)?.steps ?? null })),
+    },
   }
 }
 

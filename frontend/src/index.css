@@ -64,8 +64,6 @@
   --day-moved-line: #a07d66;
   --shadow-day-selected:
     0 10px 20px rgb(120 78 50 / 0.22), inset 0 -6px 10px rgb(176 128 96 / 0.2), inset 0 4px 6px #ffffff;
-  --shadow-day-detail:
-    0 10px 22px rgb(120 78 50 / 0.18), inset 0 -6px 10px rgb(176 128 96 / 0.18), inset 0 4px 6px #ffffff;
   --shadow-day-raised:
     0 6px 11px rgb(120 78 50 / 0.24), inset 0 -5px 7px rgb(150 88 48 / 0.26), inset 0 3px 5px rgb(255 255 255 / 0.7);
   --shadow-day-done:
@@ -155,8 +153,6 @@
   --on-day-rest: #bda898;
   --shadow-day-selected:
     0 10px 20px rgb(8 4 2 / 0.6), inset 0 -6px 10px rgb(8 4 2 / 0.38), inset 0 3px 5px rgb(255 214 186 / 0.1);
-  --shadow-day-detail:
-    0 10px 22px rgb(8 4 2 / 0.55), inset 0 -6px 10px rgb(8 4 2 / 0.36), inset 0 3px 5px rgb(255 214 186 / 0.1);
   --shadow-day-raised:
     0 6px 11px rgb(8 4 2 / 0.55), inset 0 -5px 7px rgb(20 10 5 / 0.42), inset 0 3px 5px rgb(255 214 186 / 0.18);
   --shadow-day-done:
@@ -2076,10 +2072,6 @@ textarea.control {
     width: 100%;
     margin-top: var(--space-3);
   }
-  .only-working th:last-child,
-  .only-working td:last-child {
-    display: none;
-  }
 
   .measure-rows li {
     display: flex;
@@ -2309,20 +2301,6 @@ textarea.control {
   }
   .check-in-form > .hero-action {
     margin-top: var(--space-3);
-  }
-  /* The main button and the menu share a row, and the other buttons fill theirs. */
-  .card-actions > .button {
-    flex: 1 1 auto;
-  }
-  .card-actions > .hero-action {
-    flex-basis: calc(100% - 64px);
-    width: auto;
-  }
-  .card-actions > .card-menu {
-    flex: none;
-    width: 56px;
-    height: 56px;
-    border-radius: var(--radius-lg);
   }
 }
 
@@ -3869,10 +3847,6 @@ textarea.control {
 .hero-missed {
   background: var(--amber-soft);
 }
-.hero-rest,
-.hero-no_plan {
-  background: var(--surface-raised);
-}
 .hero-label {
   color: var(--accent);
   font-size: var(--fs-small);
@@ -3884,30 +3858,12 @@ textarea.control {
 .hero-missed .hero-label {
   color: var(--amber);
 }
-.hero-rest .hero-label,
-.hero-no_plan .hero-label {
-  color: var(--muted);
-}
 .hero h2 {
   font-family: var(--display-font);
   font-weight: var(--fw-display);
   font-size: var(--fs-display-sm);
   line-height: 1.1;
   letter-spacing: -0.03em;
-}
-.hero:has(.exercise-figure) {
-  position: relative;
-}
-.hero:has(.exercise-figure) > :not(.exercise-figure, .card-actions, .disclosure, .plan-exercises) {
-  margin-right: 118px;
-}
-.hero .exercise-figure {
-  position: absolute;
-  top: -14px;
-  right: 14px;
-  width: 128px;
-  height: 128px;
-  margin: 0;
 }
 .mark {
   display: grid;
@@ -4068,98 +4024,197 @@ textarea.control {
 .week-strip button:active .mark-done {
   box-shadow: var(--shadow-day-done-pressed);
 }
+/* Two lines at most places, and a long name breaks instead of reaching the next day. */
+.week-strip .day-text {
+  max-width: 100%;
+  min-height: 2.6em;
+  padding-inline: 1px;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
 .week-strip :is(.status-done, .status-planned, .status-today) {
   color: var(--ink);
   font-weight: var(--fw-bold);
 }
-/* High enough for two lines of text, so the page does not move when the day changes. */
-.day-detail {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 88px;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-day-detail);
-}
-.day-detail strong {
-  font-size: var(--fs-heading);
-}
-.day-detail p {
-  color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: 1.4;
-}
-.day-detail .button {
-  flex: none;
-  min-height: 44px;
-  background: var(--day-done);
-  box-shadow: var(--shadow-day-done);
-  color: var(--on-day-done);
-  transition:
-    transform 180ms ease-out,
-    box-shadow 180ms ease-out;
-}
-.day-detail .button:hover {
-  background: var(--day-done);
-}
-.day-detail .button:active {
-  box-shadow: var(--shadow-day-done-pressed);
-  transform: scale(0.97);
-}
-.today-cards,
-.today-cards > div {
+/* The main card. Every kind of day fills the same places, and only its color and words differ. */
+.day-card {
+  --card-line: color-mix(in srgb, var(--accent) 20%, transparent);
+  --card-blob: color-mix(in srgb, var(--accent) 24%, var(--accent-soft));
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
-.card-actions {
+.day-card.hero-done {
+  --card-line: color-mix(in srgb, var(--success) 24%, transparent);
+  --card-blob: color-mix(in srgb, var(--success) 20%, var(--success-soft));
+}
+.day-card.hero-missed {
+  --card-line: color-mix(in srgb, var(--amber) 24%, transparent);
+  --card-blob: color-mix(in srgb, var(--amber) 20%, var(--amber-soft));
+}
+.day-card .exercise-figure {
+  float: none;
+  margin: 0;
+}
+.day-card .exercise-figure::before {
+  inset: 0;
+  background: var(--card-blob);
+}
+.figure-none svg {
+  position: absolute;
+  inset: 28%;
+  width: 44%;
+  height: 44%;
+}
+.day-card > .exercise-figure {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 112px;
+  height: 112px;
+}
+.day-card-head {
+  display: grid;
+  gap: var(--space-3);
+}
+.day-card h2 {
+  max-width: calc(100% - 108px);
+  min-height: 86px;
+  font-size: 26px;
+}
+.day-card h2 span {
+  display: block;
+}
+.day-card-body {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--card-line);
+}
+.day-card-body:empty {
+  display: none;
+}
+.day-card-body h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
 }
-/* A card with only buttons, such as on a rest day. */
-.today-cards > .hero > .card-actions:first-child {
-  margin-top: 0;
-  padding-top: 0;
+.day-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
-@media (min-width: 768px) {
-  .card-menu {
-    order: 1;
-    margin-left: auto;
-  }
+.day-card .button {
+  min-height: 44px;
 }
-.day-line {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+.day-card .icon-button {
+  width: 44px;
+  min-width: 44px;
 }
-.day-line > a,
-.day-line > div:first-child {
+.day-card .card-note {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.day-card .card-menu {
+  margin-left: auto;
+}
+.day-card-foot {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  min-height: 48px;
+  font-size: var(--fs-label-sm);
 }
-.day-line span {
-  flex: 1;
+.day-card-foot .text-link {
+  flex: none;
+  min-height: 44px;
+}
+.exercise-rows {
+  display: grid;
+  gap: var(--space-2) var(--space-6);
+}
+.exercise-rows li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  line-height: 1.4;
+}
+.exercise-rows .exercise-figure {
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 48px;
+}
+.exercise-rows strong:last-child {
+  grid-row: 1 / span 2;
+}
+.exercise-rows li > span:last-child {
+  grid-column: 2;
+  font-size: var(--fs-control);
+}
+.exercise-preview {
+  display: grid;
+  gap: var(--space-3);
+}
+.exercise-preview ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: var(--space-3) var(--space-2);
+}
+.exercise-preview li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-label-sm);
+  line-height: 1.3;
+  text-align: center;
+}
+.exercise-preview .exercise-figure {
+  width: 56px;
+  height: 56px;
+}
+.going-well {
+  display: grid;
+  gap: var(--space-2);
+}
+.going-well ul {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  list-style: disc;
+}
+/* One under another on a phone, in the order of the page. */
+.day-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.day-cards > * {
+  flex: 1 1 100%;
   min-width: 0;
 }
-.day-line .card-actions {
-  margin: 0 0 var(--space-1);
+.check-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
-.day-line .card-actions:empty {
-  display: none;
+.check-card .panel-heading {
+  align-items: center;
+  margin: 0;
 }
-.done-mark {
-  flex: none;
-  color: var(--success);
+.check-card .button {
+  min-height: 44px;
 }
 .check-in-form {
   display: grid;
@@ -4179,23 +4234,17 @@ textarea.control {
 .check-in-fields .field:has(textarea) {
   grid-column: 1 / -1;
 }
-section.panel > .small + form {
-  margin-top: var(--space-3);
-}
-.today-card[aria-label='Check-in'] > .panel-heading {
-  align-items: center;
-}
-/* A saved check-in: a row for each number, with a bar when there is a usual value to compare it with. */
+/* A check-in: a number each, with a bar that ends at the same place every day. Two columns on a phone. */
 .check-rows {
   display: grid;
-  gap: var(--space-4) var(--space-6);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
   margin: 0;
 }
 .check-row {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-3);
-  align-items: center;
+  align-content: start;
+  gap: var(--space-2);
 }
 .check-row dd {
   margin: 0;
@@ -4205,15 +4254,17 @@ section.panel > .small + form {
   font-size: var(--fs-small);
 }
 .check-row .check-value {
-  grid-row: 1;
-  grid-column: 3;
-  min-width: 72px;
+  margin-top: calc(-1 * var(--space-2));
+  font-size: var(--fs-title-sm);
   font-weight: var(--fw-bold);
-  text-align: right;
+  line-height: 1.3;
+}
+.check-row .check-empty {
+  color: var(--muted);
+  font-weight: inherit;
 }
 .check-note {
   display: grid;
-  grid-column: 2 / -1;
   font-size: var(--fs-small);
 }
 .check-note .compared {
@@ -4237,6 +4288,7 @@ section.panel > .small + form {
 }
 .check-bar b,
 .check-key b {
+  flex: none;
   width: 3px;
   height: 20px;
   border-radius: 2px;
@@ -4252,7 +4304,8 @@ section.panel > .small + form {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-4);
+  margin-top: auto;
+  font-size: var(--fs-label-sm);
 }
 .check-key b {
   height: 14px;
@@ -4287,9 +4340,392 @@ section.panel > .small + form {
   border-color: var(--accent);
   background: var(--accent);
 }
-.all-done {
+/* Weight, bedtime and steps under the day. */
+.trends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.trends-loading {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 260px;
+}
+.trend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.trend h2 {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+}
+.trend p {
+  font-size: var(--fs-small);
+}
+.trend .trend-value {
+  font-family: var(--display-font);
+  font-size: 28px;
+  font-weight: var(--fw-display);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.trend-value small {
+  font-size: 0.55em;
+  letter-spacing: 0;
+}
+.trend-bedtime {
+  grid-column: 1 / -1;
+}
+.weight-chart {
+  width: 100%;
+  margin-block: auto 0;
+  fill: var(--control-line);
+}
+.weight-chart polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trend .trend-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
   max-width: none;
+  font-size: var(--fs-label-sm);
+}
+.night-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+.night-rows li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-label-sm);
+}
+.night-bar {
+  position: relative;
+  min-height: 20px;
+  border-radius: 10px;
+  background: var(--canvas);
+  box-shadow: var(--shadow-well);
+}
+.night-bar i {
+  position: absolute;
+  inset-block: 0;
+  min-width: 6px;
+  border-radius: 10px;
+  background: var(--accent);
+}
+.night-bar span {
+  display: block;
+  padding-inline: var(--space-3);
+  color: var(--muted);
+  line-height: 20px;
+}
+.night-bar em {
+  position: absolute;
+  inset-block: 0;
+  left: var(--space-3);
+  color: var(--on-accent);
+  font-style: normal;
+  font-weight: var(--fw-bold);
+  line-height: 20px;
+}
+.night-axis {
+  padding-left: 40px;
+}
+.step-bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  height: 120px;
+  margin-top: auto;
+  font-size: var(--fs-label-sm);
   text-align: center;
+}
+.step-bars li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* What is left beside the two lines of text is the longest bar. */
+.step-bars i {
+  flex: none;
+  height: calc(var(--part) * (100% - 48px));
+  min-height: 4px;
+  border-radius: 8px;
+  background: var(--accent);
+}
+.step-bars li > span:last-child,
+.step-bars li:has(:not(i)) > b:not(:has(+ i)) {
+  color: var(--muted);
+  font-weight: inherit;
+}
+@media (min-width: 768px) {
+  .day-card {
+    gap: 18px;
+    min-height: 560px;
+    padding: var(--space-6);
+  }
+  .day-cards > .day-card {
+    flex: 999 1 520px;
+  }
+  .day-cards > .check-card {
+    flex: 1 1 340px;
+    gap: var(--space-5);
+    padding: var(--space-6);
+  }
+  .day-card > .exercise-figure {
+    top: 14px;
+    right: 22px;
+    width: 160px;
+    height: 160px;
+  }
+  .day-card-head {
+    min-height: 112px;
+  }
+  .day-card h2 {
+    min-height: 0;
+    font-size: clamp(28px, 2.8vw, 36px);
+  }
+  .day-card h2,
+  .day-card-head > p {
+    max-width: calc(100% - 180px);
+  }
+  .day-card-actions {
+    margin-top: auto;
+  }
+  .day-card .card-note {
+    margin-left: auto;
+  }
+  .day-card .card-note + .card-menu {
+    margin-left: 0;
+  }
+  .day-card-foot .text-link {
+    min-height: 44px;
+  }
+  .exercise-rows {
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  }
+  .hero-done .exercise-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exercise-rows li {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+  .exercise-rows li > span:last-child {
+    grid-column: 3;
+    font-size: var(--fs-small);
+    text-align: right;
+  }
+  .exercise-rows strong {
+    grid-row: 1 / span 2;
+  }
+  .exercise-rows li > span:last-child {
+    grid-row: 1 / span 2;
+  }
+  .hero-done .exercise-rows li + li {
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--card-line);
+  }
+  .check-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .check-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .check-row > dd:not(.check-value) {
+    grid-column: 1 / -1;
+  }
+  .check-row .check-value {
+    margin: 0;
+    font-size: var(--fs-body);
+    text-align: right;
+  }
+  .trends {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  }
+  .trends-loading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trend {
+    padding: var(--space-6);
+  }
+  .trend .trend-value {
+    font-size: 36px;
+  }
+  .trend-bedtime {
+    grid-column: auto;
+  }
+  .step-bars {
+    gap: var(--space-2);
+    height: 150px;
+  }
+}
+
+/* Every set of a workout. */
+.workout-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.workout-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--success-soft);
+  box-shadow: var(--shadow-card);
+}
+.workout-totals div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.workout-totals dt {
+  font-size: var(--fs-small);
+}
+.workout-totals dd {
+  margin: 0;
+  font-family: var(--display-font);
+  font-size: var(--fs-title-md);
+  font-weight: var(--fw-display);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.set-card header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.set-card h2 {
+  flex: 1;
+  min-width: 0;
+}
+.set-card .exercise-figure,
+.every-set .exercise-figure {
+  float: none;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+}
+.set-card .exercise-figure::before,
+.every-set .exercise-figure::before {
+  inset: 0;
+}
+.set-card ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.set-card li {
+  display: grid;
+  align-content: start;
+  padding: var(--space-2);
+  border-radius: var(--control-radius);
+  background: var(--canvas);
+  box-shadow: var(--shadow-well);
+  text-align: center;
+}
+.set-card li span,
+.every-set td span {
+  color: var(--muted);
+  font-size: var(--fs-label-sm);
+}
+.every-set td span {
+  display: block;
+}
+.every-set th > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 200px;
+  white-space: normal;
+}
+.every-set th:last-child:not(:first-child),
+.every-set td:last-child {
+  text-align: right;
+}
+.set-card h2,
+.last-workouts h2 {
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-bold);
+}
+.workout-value .button {
+  min-height: 44px;
+  margin-top: var(--space-3);
+}
+.set-note {
+  font-size: var(--fs-label-sm);
+}
+.every-set .set-note {
+  margin-top: var(--space-3);
+}
+.last-workouts ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--space-3);
+  height: 220px;
+  margin-top: var(--space-3);
+  text-align: center;
+}
+.last-workouts li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--fs-label-sm);
+}
+.last-workouts li > b {
+  font-size: var(--fs-control);
+}
+.last-workouts i {
+  flex: none;
+  height: calc(var(--part) * (100% - 76px));
+  min-height: 4px;
+  border-radius: 8px;
+  background: var(--control-line);
+}
+.last-workouts [aria-current] i {
+  background: var(--accent);
+}
+.last-workouts li > span {
+  min-height: 3.6em;
+  color: var(--muted);
+}
+.last-workouts strong {
+  display: block;
+  color: var(--ink);
+}
+@media (max-width: 767px) {
+  /* Each exercise has its own card below. */
+  .workout-totals .total-exercises {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .workout-totals {
+    padding: var(--space-6);
+  }
+  .workout-totals dd {
+    font-size: 32px;
+  }
 }
 /* Advice: a numbered chip, the cue in bold, then the action. */
 .advice {
@@ -4371,13 +4807,9 @@ section.panel > .small + form {
 }
 
 /* Bento: tiles of different sizes in one block. Grid places the tiles, and flexbox lines up what is inside them. */
-.today-bento,
 .analysis-bento {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-.analysis-bento {
   gap: var(--gap);
 }
 .analysis-focus {
@@ -4435,23 +4867,12 @@ section.panel > .small + form {
   background: var(--surface);
 }
 /* These tiles stretch to fill the block, so the number sits at the bottom. */
-.today-bento .tile,
 .analysis-facts .tile {
   grid-template-rows: auto 1fr;
   align-content: stretch;
 }
-.today-bento .tile > :nth-child(2),
 .analysis-facts .tile > :nth-child(2) {
   align-self: end;
-}
-@media (max-width: 767px) {
-  .today-bento {
-    gap: var(--space-3);
-  }
-  /* The phone shows sleep and steps, and has no room for the rest. */
-  .today-bento .tile:nth-child(n + 3) {
-    display: none;
-  }
 }
 @media (min-width: 1000px) {
   .analysis-bento {
@@ -4467,135 +4888,11 @@ section.panel > .small + form {
   }
 }
 @media (min-width: 768px) {
-  .today-card .button,
-  .today-card .text-link,
   .day-steps .button {
     min-height: 44px;
   }
-  .day-steps .icon-button,
-  .today-card .icon-button {
+  .day-steps .icon-button {
     width: 44px;
     min-width: 44px;
-  }
-}
-@media (min-width: 768px) and (max-width: 1199.98px) {
-  .today-bento .tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1000px) {
-  .today-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-  }
-  /* The check-in is beside the workout, but one line would leave a hole beside an open form. */
-  .today-cards > .plan-tile,
-  .today-cards > .all-done,
-  .today-cards > .day-line:has(+ section:not(.day-line, .plan-tile)),
-  .today-cards > .day-line + section:not(.day-line) {
-    grid-column: 1 / -1;
-  }
-  .today-cards > .day-line {
-    display: grid;
-    align-content: center;
-  }
-  .today-cards > .day-line + section .check-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .today-cards > .hero {
-    display: flex;
-    flex-direction: column;
-  }
-  .today-cards > .hero > .card-actions {
-    margin-top: auto;
-    padding-top: var(--space-3);
-  }
-  .today-cards > .plan-tile .advice {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
-  .today-cards > .plan-tile .advice > li {
-    padding-top: 0;
-    border-top: 0;
-  }
-}
-@media (min-width: 1400px) {
-  /* The card about the selected day sits between the date and the arrows. */
-  .today {
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
-    align-items: center;
-  }
-  .today > *,
-  .week > * {
-    grid-column: 1 / -1;
-  }
-  .day-header,
-  .week {
-    display: contents;
-  }
-  .day-header > .page-heading {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .day-header > .day-steps {
-    grid-row: 1;
-    grid-column: 3;
-  }
-  .week > .day-detail {
-    grid-row: 1;
-    grid-column: 2;
-    margin-left: var(--space-4);
-  }
-}
-@media (min-width: 1200px) {
-  .today-bento {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
-  }
-  .today-bento .today-cards {
-    /* The plan takes what is left beside the tiles. */
-    grid-template-rows: auto 1fr;
-  }
-  .today-bento .today-cards:has(> .day-line + section:not(.day-line, .plan-tile)) {
-    grid-template-rows: auto auto 1fr;
-  }
-  .today-bento .tiles {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-  .today-bento .tile-value {
-    font-size: var(--fs-display-sm);
-  }
-}
-@media (min-width: 1000px) {
-  /* Under a finished workout the whole check-in is one row: three numbers, then energy. */
-  .today-bento .day-line + section .check-in-form {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
-    column-gap: var(--space-5);
-  }
-  .today-bento .day-line + section .check-in-form > .check-in-fields {
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  }
-  .today-bento .day-line + section .check-in-form > .check-in-fields > .field:first-child {
-    grid-column: auto;
-  }
-  .today-bento .day-line + section .check-in-form > .field {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-  .today-bento .day-line + section .check-in-form > .error-state {
-    grid-column: 1 / -1;
-  }
-  .today-bento .day-line + section .check-in-groups {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: var(--space-5);
-  }
-  .today-bento .day-line + section .check-in-groups > [data-state='open'] {
-    flex-basis: 100%;
-  }
-  .today-bento .day-line + section .check-in-form > .hero-action {
-    align-self: end;
-    justify-self: end;
   }
 }

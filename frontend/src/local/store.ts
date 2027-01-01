@@ -28,12 +28,14 @@ import {
   currentChange,
   dashboard,
   days,
+  dayTrends,
   fillHealth,
   lastExercise,
   planFor,
   setDay,
   sleepTiming,
   trainingDays,
+  usual,
   weekly,
   withTotals,
   type HealthDay,
@@ -772,6 +774,8 @@ export class Store {
     if (root === 'days') return days(state, from!, to!, localDate())
     if (root === 'analytics' && id === 'training-days') return trainingDays(state.workouts, from!, to!)
     if (root === 'analytics' && id === 'sleep-timing') return sleepTiming(state.dailyLogs, from!, to!, localDate())
+    if (root === 'analytics' && id === 'usual') return usual(state.dailyLogs, query.get('date')!)
+    if (root === 'analytics' && id === 'trends') return dayTrends(state, query.get('date')!)
     if (root === 'analytics') {
       if (!state.weekly) throw notFound('Weekly summary')
       // Only the verdict is the server's, and it is about the current week.

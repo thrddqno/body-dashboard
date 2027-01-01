@@ -5,6 +5,7 @@ import type {
   Dashboard,
   DashboardDay,
   DateRange,
+  DayTrends,
   Habits,
   HabitTargets,
   HabitTargetsInput,
@@ -148,6 +149,7 @@ export const api = {
   saveHabitTargets: (startsOn: string, body: HabitTargetsInput) =>
     apiRequest<HabitTargets>(`/habits/targets/${startsOn}`, { method: 'PUT', body }),
   usual: (date: string, signal?: AbortSignal) => apiRequest<UsualDay>(`/analytics/usual?date=${date}`, { signal }),
+  trends: (date: string, signal?: AbortSignal) => apiRequest<DayTrends>(`/analytics/trends?date=${date}`, { signal }),
   sleepTiming: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<SleepTiming>(`/analytics/sleep-timing${dateQuery(range)}`, { signal }),
   routines: (signal?: AbortSignal) => apiRequest<Routine[]>('/routines', { signal }),

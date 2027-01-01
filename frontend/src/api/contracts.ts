@@ -153,6 +153,24 @@ export interface UsualDay extends DateRange {
   steps: number | null
 }
 
+/** As they stood on a day. Nothing recorded for a later day is in it. */
+export interface DayTrends {
+  date: string
+  weight: {
+    /** Of the weigh-ins in the seven days up to the date. */
+    averageKg: number | null
+    weekBeforeKg: number | null
+    /** The weigh-ins of the last three weeks, oldest first. */
+    points: { date: string; weightKg: number; averageKg: number | null }[]
+  }
+  /** The last three days, oldest first, also those without times. */
+  nights: { date: string; sleepStart: string | null; wakeTime: string | null; sleepMinutes: number | null }[]
+  /** Of the week so far, like the steps. */
+  averageSleepMinutes: number | null
+  /** Monday to the date. Null was not recorded, which is not zero. */
+  steps: { average: number | null; weekBefore: number | null; days: { date: string; steps: number | null }[] }
+}
+
 export interface SleepTiming extends DateRange {
   /** Days with at least one of the two times, oldest first. */
   nights: (Pick<DailyLog, 'date' | 'sleepMinutes'> & { sleepStart: string | null; wakeTime: string | null })[]

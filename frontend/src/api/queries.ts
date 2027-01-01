@@ -38,6 +38,8 @@ export const queryKeys = {
   /** Within the ranges, so it refreshes with them. */
   sleepTiming: (range: DateRange) => ['daily-logs', 'range', 'sleep-timing', range] as const,
   usual: (date: string) => ['daily-logs', 'range', 'usual', date] as const,
+  /** Under the weekly numbers, because weigh-ins, sleep and steps all change it. */
+  trends: (date: string) => ['weekly', 'trends', date] as const,
   dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
   generateAnalysis: ['analysis', 'generate'] as const,
   trainingDays: (range: DateRange) => ['workouts', 'training-days', range] as const,
@@ -113,6 +115,8 @@ export const queries = {
     }),
   usual: (date: string) =>
     queryOptions({ queryKey: queryKeys.usual(date), queryFn: ({ signal }) => api.usual(date, signal) }),
+  trends: (date: string) =>
+    queryOptions({ queryKey: queryKeys.trends(date), queryFn: ({ signal }) => api.trends(date, signal) }),
   dailyLog: (date: string) =>
     queryOptions({
       queryKey: queryKeys.dailyLog(date),

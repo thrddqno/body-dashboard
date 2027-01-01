@@ -7,11 +7,11 @@ import type { Dashboard, DashboardDay } from '../api/contracts'
 import { queries } from '../api/queries'
 import { ErrorState, Loading, NotFound, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
-import { WeekTiles } from '../features/progress/WeekTiles'
 import { CheckIn } from '../features/today/CheckIn'
+import { CheckInCard } from '../features/today/CheckInCard'
 import { dayUrl, shareDayUrl } from '../features/today/links'
-import { checkedIn, dayName, nextWorkout } from '../features/today/model'
 import { NextUp } from '../features/today/NextUp'
+import { Trends } from '../features/today/Trends'
 import { WeekStrip } from '../features/today/WeekStrip'
 import { WorkoutCard } from '../features/today/WorkoutCard'
 import { weekday } from '../features/training-year/squares'
@@ -40,14 +40,7 @@ function DayHeader({ date, today, mobile }: { date: string; today: string; mobil
         <div className="day-title">
           <h1>
             {date === today && <span className="sr-only">Today, </span>}
-            {dateLabel(
-              date,
-              !mobile
-                ? { weekday: 'long', month: 'long', day: 'numeric' }
-                : date === today
-                  ? { weekday: 'long' }
-                  : { weekday: 'short', month: 'short', day: 'numeric' },
-            )}
+            {dateLabel(date, mobile ? { weekday: 'long' } : { weekday: 'long', month: 'long', day: 'numeric' })}
           </h1>
           <CalendarDays size={18} aria-hidden="true" />
           <input
@@ -108,7 +101,7 @@ function Today({ data, date }: { data: Dashboard; date: string }) {
         </section>
       )}
       {week ? (
-        <WeekStrip days={week} today={today} selected={date} />
+        <WeekStrip days={week} today={today} selected={date} mobile={mobile} />
       ) : other.isError ? (
         <ErrorState error={other.error} retry={() => void other.refetch()} />
       ) : (
@@ -119,7 +112,7 @@ function Today({ data, date }: { data: Dashboard; date: string }) {
   )
 }
 
-/** Everything of one day. Another day starts it again, so nothing typed moves along. */
+/** Everything of one day, in the same places whatever the day holds. Another day starts it again, so nothing typed moves along. */
 function Day({
   data,
   date,
@@ -135,71 +128,58 @@ function Day({
 }) {
   const today = data.today.date
   const day = week?.find((item) => item.date === date)
-  const isToday = date === today
-  const coming =
-    useQuery({ ...queries.days({ from: shiftDate(today, 1), to: shiftDate(today, 7) }), enabled: isToday }).data ?? []
-  const log = useQuery({ ...queries.dailyLog(date), enabled: date <= today }).data
-
   const [dirty, setDirty] = useState({ checkIn: false, note: false })
   const checkInDirty = useCallback((checkIn: boolean) => setDirty((current) => ({ ...current, checkIn })), [])
   const noteDirty = useCallback((note: boolean) => setDirty((current) => ({ ...current, note })), [])
   const unsaved = useUnsavedChanges(dirty.checkIn || dirty.note, 'What you entered for this day will be lost.')
 
   const trained = week?.some((item) => item.status === 'DONE')
-  const next = nextWorkout(coming)
-  const running = draft?.date === date
-  const workoutFirst = running || day?.status === 'TODAY' || day?.status === 'MISSED' || date > today
-  const workout = day && (
+  const workout = week && day && (
     <WorkoutCard
       key="workout"
       day={day}
       today={today}
-      week={data.week}
+      week={week}
       draft={draft}
       mobile={mobile}
       onDirty={noteDirty}
       ask={unsaved.ask}
     />
   )
-  const checkIn = date <= today && (
-    <CheckIn
-      key="check-in"
-      date={date}
-      today={today}
-      recent={data.body.recentMetrics}
-      primary={!workoutFirst}
-      mobile={mobile}
-      onDirty={checkInDirty}
-      unsaved={unsaved}
-    />
-  )
-  const checkInFirst = mobile && !workoutFirst
-  const first = checkInFirst ? checkIn : workout
-  const second = checkInFirst ? workout : checkIn
-  const allDone = isToday && day?.status === 'DONE' && !running && checkedIn(log)
-  const plan = isToday && <NextUp key="plan" />
+  const checkIn =
+    date <= today ? (
+      <CheckIn
+        key="check-in"
+        date={date}
+        today={today}
+        recent={data.body.recentMetrics}
+        mobile={mobile}
+        onDirty={checkInDirty}
+        unsaved={unsaved}
+      />
+    ) : (
+      <CheckInCard
+        key="check-in"
+        date={date}
+        today={today}
+        log={null}
+        metric={null}
+        previous={data.body.recentMetrics[0]}
+      />
+    )
+  const plan = <NextUp key="plan" />
   return (
     <>
-      <div className={isToday ? 'today-bento' : undefined}>
-        <div className="today-cards">
-          {/* Keyed, so what is typed stays when the two change places. */}
-          {[first, second, !mobile && plan]}
-          {allDone && (
-            <p className="muted all-done">
-              {`All done.${next?.workoutType ? ` Next: ${workoutType(next.workoutType)}, ${dayName(next.date, today)}.` : ''}`}
-            </p>
-          )}
-        </div>
-        {isToday && <WeekTiles today={today} recent={data.body.recentMetrics} />}
-        {mobile && plan}
-      </div>
+      {/* Keyed, so what is typed stays when a phone is turned. */}
+      <div className="day-cards">{mobile ? [workout, plan, checkIn] : [workout, checkIn, plan]}</div>
+      <Trends date={date > today ? today : date} goalKg={data.body.activeTargetKg} mobile={mobile} />
       {isApp && (date <= today || trained) && (
         <nav className="share-links" aria-label="Share">
           {date <= today && (
             <Button asChild>
               <Link to={shareDayUrl(date)}>
                 <Share2 size={18} aria-hidden="true" />
-                {isToday ? 'Share today' : 'Share day'}
+                {date === today ? 'Share today' : 'Share day'}
               </Link>
             </Button>
           )}
