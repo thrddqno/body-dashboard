@@ -1,5 +1,7 @@
 import { ApiError } from '../api/client'
 import type {
+  Activity,
+  ActivityInput,
   Analysis,
   DailyLog,
   DailyLogInput,
@@ -55,6 +57,7 @@ type SaveType =
   | 'SAVE_SCHEDULE'
   | 'SAVE_MOVE'
   | 'SAVE_MISSED_REASON'
+  | 'SAVE_ACTIVITY'
 export type OpType = SaveType | 'DELETE_WORKOUT' | 'DELETE_BODY_METRIC'
 export type Fields = Record<string, unknown>
 /** One change, in the shape POST /api/sync takes. */
@@ -85,6 +88,8 @@ export type Reply = {
   workoutMoves?: WorkoutMove[]
   /** Missing from a server that does not keep reasons yet. */
   missedReasons?: DayReason[]
+  /** Missing from a server that does not keep activities yet. */
+  activities?: Activity[]
   goal: Dashboard['body']['goal']
   weekly: WeeklyAnalytics
   analysis: Analysis | null
@@ -113,6 +118,7 @@ type Kind =
   | 'schedule'
   | 'move'
   | 'missedReason'
+  | 'activity'
   | 'goal'
   | 'weekly'
   | 'analysis'
@@ -173,6 +179,14 @@ const metricFields = (metric: MeasurementInput): Fields => ({
   bodyFatPercentage: metric.bodyFatPercentage ?? null,
 })
 
+const activityFields = (activity: ActivityInput & { deleted?: boolean }): Fields => ({
+  date: activity.date,
+  name: activity.name.trim(),
+  minutes: activity.minutes ?? null,
+  note: blankToNull(activity.note),
+  deleted: !!activity.deleted,
+})
+
 const routineFields = (routine: RoutineInput): Fields => ({
   name: routine.name.trim(),
   exercises: routine.exercises.map(({ name, sets, setPrescription, reps, rir, rest, notes }): PlanExercise => ({
@@ -195,7 +209,7 @@ export function changed(from: Fields | null, to: Fields): Fields {
   return Object.fromEntries(Object.entries(to).filter(([key, value]) => !same(from?.[key], value)))
 }
 
-/** The record a change belongs to: a workout or routine ID, or the day of a log, a measurement, a missed workout or one that moves. There is one schedule. */
+/** The record a change belongs to: the ID of a workout, routine or activity, or the day of a log, a measurement, a missed workout or one that moves. There is one schedule. */
 export const targetOf = (op: Op) =>
   op.type === 'SAVE_SCHEDULE' ? 'week' : String(op.clientId ?? op.workoutId ?? op.date ?? op.body.date)
 export const isDeletion = (op: Op) => op.type.startsWith('DELETE_')
@@ -228,6 +242,10 @@ function fieldsOf(state: State, type: SaveType, target: string): Fields | null {
   if (type === 'SAVE_MOVE') {
     const move = state.moves.find((item) => item.fromDate === target)
     return move ? { to: move.toDate } : null
+  }
+  if (type === 'SAVE_ACTIVITY') {
+    const activity = state.activities.find((item) => item.id === target)
+    return activity ? activityFields(activity) : null
   }
   if (type === 'SAVE_MISSED_REASON') {
     const missed = state.missedReasons.find((item) => item.date === target)
@@ -283,6 +301,7 @@ function overlay(state: State, op: Op) {
     if (changes.to && workoutType) state.moves.push({ fromDate: target, toDate: changes.to as string, workoutType })
   } else if (op.type === 'SAVE_MISSED_REASON')
     upsert(state.missedReasons, (item) => item.date === target, { date: target })
+  else if (op.type === 'SAVE_ACTIVITY') upsert(state.activities, (item) => item.id === target, { id: target })
   else upsert(state.bodyMetrics, (item) => item.date === target, { id: target, ...stamps })
 }
 
@@ -291,7 +310,7 @@ const settled = (op: Op): Statement => ({ statement: 'DELETE FROM attention WHER
 function queue(type: OpType, target: string, body: Fields, base: Fields | null, occurredAt: string): Statement {
   const op: Op = { id: crypto.randomUUID(), type, occurredAt, body, base }
   if (['SAVE_DAILY_LOG', 'DELETE_BODY_METRIC', 'SAVE_MOVE', 'SAVE_MISSED_REASON'].includes(type)) op.date = target
-  if (type === 'SAVE_ROUTINE') op.clientId = target
+  if (type === 'SAVE_ROUTINE' || type === 'SAVE_ACTIVITY') op.clientId = target
   if (type === 'SAVE_WORKOUT' || type === 'DELETE_WORKOUT') {
     if (isUuid(target)) op.clientId = target
     else op.workoutId = Number(target)
@@ -330,6 +349,7 @@ export class Store {
       schedule: of('schedule'),
       moves: of('move'),
       missedReasons: of('missedReason'),
+      activities: of('activity'),
       goal: of<Dashboard['body']['goal']>('goal')[0],
       weekly: of<WeeklyAnalytics>('weekly')[0],
       analysis: of<Analysis>('analysis')[0],
@@ -503,6 +523,7 @@ export class Store {
           ...reply.schedule.map((item, index) => put('schedule', String(index), item)),
           ...(reply.workoutMoves ?? []).map((item) => put('move', item.fromDate, item)),
           ...(reply.missedReasons ?? []).map((item) => put('missedReason', item.date, item)),
+          ...(reply.activities ?? []).map((item) => put('activity', item.id, item)),
           put('goal', '', reply.goal),
           put('weekly', '', reply.weekly),
           ...(reply.analysis ? [put('analysis', '', reply.analysis)] : []),
@@ -766,6 +787,15 @@ export class Store {
         throw new ApiError(400, 'The moved workout is already done, so the move stays.')
       await this.save('SAVE_MOVE', id, { to }, null)
       return (await this.state()).moves.find((item) => item.fromDate === id)
+    }
+    if (root === 'activities' && id) {
+      if (method === 'DELETE') {
+        if ((await this.state()).activities.some((item) => item.id === id))
+          await this.save('SAVE_ACTIVITY', id, { deleted: true }, null)
+        return
+      }
+      await this.save('SAVE_ACTIVITY', id, activityFields(body as ActivityInput), null)
+      return (await this.state()).activities.find((item) => item.id === id)
     }
     if (root === 'missed-reasons' && id) {
       const { reason } = body as { reason: MissedReason | null }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../backend/src/test/resources/contract/phone-rules.json'
 import type {
+  Activity,
   DailyLog,
   Dashboard,
   DayReason,
@@ -42,6 +43,7 @@ const records = {
   schedule: contract.schedule,
   moves: [],
   missedReasons: [],
+  activities: [],
 } as unknown as Records
 const goal = { stage1TargetKg: contract.activeTargetKg } as Dashboard['body']['goal']
 const key = (workout: WorkoutSummary | null) => workout?.id ?? null
@@ -71,22 +73,24 @@ describe('rules shared with the backend', () => {
   })
   it.each(contract.weekMoves)(
     'moves: $name',
-    ({ name, today, moves, workouts, days: expected, missedReasons, ...counts }) => {
+    ({ name, today, moves, workouts, days: expected, missedReasons, activities, ...counts }) => {
       const moved = {
         ...records,
         moves,
         missedReasons: (missedReasons ?? []) as DayReason[],
+        activities: (activities ?? []) as Activity[],
         workouts: workouts as unknown as Workout[],
       }
       const { week } = dashboard(moved, goal, today)
       expect(
-        week.map(({ status, workoutType, movedTo, movedFrom, canMoveTo, missedReason }) =>
+        week.map(({ status, workoutType, movedTo, movedFrom, canMoveTo, missedReason, activities: done }) =>
           [
             `${status} ${workoutType}`,
             movedTo && `to ${movedTo}`,
             movedFrom && `from ${movedFrom}`,
             canMoveTo && `can ${canMoveTo}`,
             missedReason && `because ${missedReason}`,
+            ...done.map((activity) => `and ${activity.name}`),
           ]
             .filter(Boolean)
             .join(' '),

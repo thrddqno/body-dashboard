@@ -245,6 +245,17 @@ export interface WorkoutMove {
   workoutType: string
 }
 
+/** Something active outside the gym. It never counts as a gym day. */
+export interface ActivityInput {
+  date: string
+  name: string
+  minutes: number | null
+  note: string | null
+}
+export interface Activity extends ActivityInput {
+  id: string
+}
+
 export interface DayReason {
   date: string
   reason: MissedReason | null
@@ -266,6 +277,7 @@ export interface DashboardDay {
   canMoveTo: string | null
   /** Only on a missed day. */
   missedReason: MissedReason | null
+  activities: Activity[]
 }
 
 export interface Dashboard {

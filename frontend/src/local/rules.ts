@@ -3,6 +3,7 @@
  * cases in backend/src/test/resources/contract/phone-rules.json. Everything else is shown as last synced.
  */
 import type {
+  Activity,
   DailyLog,
   Dashboard,
   DashboardDay,
@@ -35,6 +36,8 @@ export type Records = Plans & {
   dailyLogs: DailyLog[]
   bodyMetrics: Measurement[]
   missedReasons: DayReason[]
+  /** One deleted here waits with its mark until the server has heard of it. */
+  activities: (Activity & { deleted?: boolean })[]
 }
 
 const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
@@ -138,6 +141,9 @@ function statuses(records: Records, start: string, end: string, today: string): 
       canMoveTo: null,
       missedReason:
         status === 'MISSED' ? (records.missedReasons.find((item) => item.date === date)?.reason ?? null) : null,
+      activities: records.activities
+        .filter((item) => item.date === date && !item.deleted)
+        .sort((a, b) => compare(a.name, b.name) || compare(a.id, b.id)),
     })
   }
   return result

@@ -8,9 +8,15 @@ import { shownStatus, statusLabels } from './status'
 
 type Props = { days: DashboardDay[]; today: string; selected: string; mobile: boolean }
 
-/** What a day of the strip is called: its workout when one is planned or done. */
+/** The activity of a day without a workout. On a gym day the workout matters more. */
+const restActivity = (day: DashboardDay) =>
+  ['REST', 'NO_PLAN'].includes(shownStatus(day.status)) ? day.activities[0]?.name : undefined
+
+/** What a day of the strip is called: its workout when one is planned or done, or its activity. */
 function dayText(day: DashboardDay) {
   const status = shownStatus(day.status)
+  const activity = restActivity(day)
+  if (activity) return activity
   const type = status === 'DONE' ? (day.session?.workoutType ?? day.workoutType) : day.workoutType
   return type && ['DONE', 'TODAY', 'PLANNED'].includes(status) ? workoutType(type) : statusLabels[status]
 }
@@ -48,6 +54,7 @@ export function WeekStrip({ days, today, selected, mobile }: Props) {
                 date === today && 'today',
                 text,
                 text !== statusLabels[status] && statusLabels[status],
+                ...day.activities.map((activity) => activity.name).filter((name) => name !== text),
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -55,8 +62,8 @@ export function WeekStrip({ days, today, selected, mobile }: Props) {
             >
               {dateLabel(date, { weekday: 'short' })}
               <b>{dateLabel(date, { day: 'numeric' })}</b>
-              <DayMark status={status} />
-              <span className={`day-text status-${status.toLowerCase()}`}>{text}</span>
+              <DayMark status={status} active={restActivity(day) != null} />
+              <span className={`day-text status-${restActivity(day) ? 'active' : status.toLowerCase()}`}>{text}</span>
             </button>
           )
         })}

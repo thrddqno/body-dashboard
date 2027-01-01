@@ -1,4 +1,6 @@
 import type {
+  Activity,
+  ActivityInput,
   Analysis,
   DailyLog,
   DailyLogInput,
@@ -163,6 +165,9 @@ export const api = {
     apiRequest<WorkoutMove>(`/workout-moves/${from}`, { method: 'PUT', body: { to } }),
   saveMissedReason: (date: string, reason: MissedReason | null) =>
     apiRequest<DayReason>(`/missed-reasons/${date}`, { method: 'PUT', body: { reason } }),
+  /** The ID is made here, so saving again after a lost answer does not add a second one. */
+  saveActivity: (id: string, body: ActivityInput) => apiRequest<Activity>(`/activities/${id}`, { method: 'PUT', body }),
+  deleteActivity: (id: string) => apiRequest<void>(`/activities/${id}`, { method: 'DELETE' }),
   undoMove: (from: string) => apiRequest<void>(`/workout-moves/${from}`, { method: 'DELETE' }),
   workouts: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),

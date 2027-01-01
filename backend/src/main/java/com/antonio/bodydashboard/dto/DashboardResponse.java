@@ -55,6 +55,7 @@ public record DashboardResponse(Today today, Body body, Training training, List<
      * @param movedFrom the day this day's workout came from
      * @param canMoveTo where a missed workout of this week can go, or null when it cannot move
      * @param missedReason what got in the way, as reported. Only on a missed day
+     * @param activities what was done outside the gym. They never change the status
      */
     public record Day(
             LocalDate date,
@@ -69,7 +70,8 @@ public record DashboardResponse(Today today, Body body, Training training, List<
             LocalDate movedTo,
             LocalDate movedFrom,
             LocalDate canMoveTo,
-            MissedReason missedReason) {}
+            MissedReason missedReason,
+            List<ActivityResponse> activities) {}
 
     public record Training(WorkoutSummaryResponse latestWorkout, long completedThisWeek, long missedThisWeek) {}
 }

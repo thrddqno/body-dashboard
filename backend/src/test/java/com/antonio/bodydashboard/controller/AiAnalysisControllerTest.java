@@ -157,6 +157,14 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
         jdbcTemplate.update("delete from missed_reasons");
 
+        // And an activity.
+        jdbcTemplate.update("insert into activities (id, date, name, edited_at, updated_at)"
+                + " values (random_uuid(), date '2026-08-29', 'Badminton', timestamp '2026-08-29 08:00:00',"
+                + " timestamp '2026-08-31 08:00:00')");
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+                .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
+        jdbcTemplate.update("delete from activities");
+
         // Deleting a record changes what the analysis was about too.
         jdbcTemplate.update("insert into deleted_records (kind, record_id, record_date, contents_json, deleted_at)"
                 + " values ('WORKOUT', 1, date '2026-08-26', '{}', timestamp '2026-08-29 08:00:00')");

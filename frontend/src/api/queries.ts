@@ -144,8 +144,8 @@ export function invalidateMoves(cache: QueryClient) {
   )
 }
 
-/** Refresh what shows why a workout was missed. Settles once the screen has it. */
-export function invalidateMissedReason(cache: QueryClient) {
+/** Refresh what the days themselves say, such as a reason or an activity. Settles once the screen has it. */
+export function invalidateDays(cache: QueryClient) {
   void cache.invalidateQueries({ queryKey: queryKeys.analysis })
   return Promise.all([queryKeys.days, queryKeys.dashboard].map((queryKey) => cache.invalidateQueries({ queryKey })))
 }

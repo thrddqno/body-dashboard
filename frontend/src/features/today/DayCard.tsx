@@ -11,7 +11,7 @@ function Menu({ items }: { items: MenuItem[] }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button className="icon-button card-menu" aria-label="More for this workout">
+        <Button className="icon-button card-menu" aria-label="More for this day">
           <Ellipsis size={20} aria-hidden="true" />
         </Button>
       </DropdownMenu.Trigger>

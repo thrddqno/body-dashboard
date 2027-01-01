@@ -4,6 +4,7 @@ import com.antonio.bodydashboard.dto.DashboardResponse;
 import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.Workout;
+import com.antonio.bodydashboard.repository.ActivityRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.MissedReasonService;
@@ -38,6 +39,7 @@ public class AnalysisContextBuilder {
     private static final int RECENT_DAILY_LOG_LIMIT = 7;
     private static final int RECENT_WORKOUT_LIMIT = 5;
     private static final int UPCOMING_DAYS = 7;
+    private static final int RECENT_ACTIVITY_DAYS = 14;
     /** Four weeks, so the same weekday comes back often enough to show a pattern. */
     private static final int MISSED_REASON_DAYS = 28;
 
@@ -50,6 +52,7 @@ public class AnalysisContextBuilder {
     private final WorkoutRepository workoutRepository;
     private final TrainingPlanService trainingPlanService;
     private final MissedReasonService missedReasonService;
+    private final ActivityRepository activityRepository;
 
     public AnalysisContextBuilder(
             Clock clock,
@@ -60,7 +63,8 @@ public class AnalysisContextBuilder {
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
             TrainingPlanService trainingPlanService,
-            MissedReasonService missedReasonService) {
+            MissedReasonService missedReasonService,
+            ActivityRepository activityRepository) {
         this.clock = clock;
         this.bodyAnalyticsService = bodyAnalyticsService;
         this.recoveryAnalyticsService = recoveryAnalyticsService;
@@ -70,6 +74,7 @@ public class AnalysisContextBuilder {
         this.workoutRepository = workoutRepository;
         this.trainingPlanService = trainingPlanService;
         this.missedReasonService = missedReasonService;
+        this.activityRepository = activityRepository;
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +108,7 @@ public class AnalysisContextBuilder {
                 recentDailyLogs,
                 recentWorkouts,
                 reportedMissedReasons(today),
+                recentActivities(today),
                 upcomingWorkouts(today),
                 dataGaps(body, recovery, training, recentDailyLogs, recentWorkouts));
     }
@@ -137,6 +143,20 @@ public class AnalysisContextBuilder {
                             log.getSleepStart(),
                             log.getWakeTime());
                 })
+                .toList();
+    }
+
+    private List<AnalysisContext.RecentActivity> recentActivities(LocalDate today) {
+        return activityRepository
+                .findByDateBetweenAndDeletedFalseOrderByDateAscNameAscIdAsc(
+                        today.minusDays(RECENT_ACTIVITY_DAYS - 1), today)
+                .stream()
+                .map(activity -> new AnalysisContext.RecentActivity(
+                        activity.getDate(),
+                        activity.getDate().getDayOfWeek(),
+                        activity.getName(),
+                        activity.getMinutes(),
+                        activity.getNote()))
                 .toList();
     }
 

@@ -3999,10 +3999,15 @@ textarea.control {
   box-shadow: var(--shadow-day-done);
   color: var(--on-day-done);
 }
-.week-strip :is(.mark-planned, .mark-today) {
+.week-strip :is(.mark-planned, .mark-today, .mark-active) {
   background: var(--day-gym);
   box-shadow: var(--shadow-day-raised);
   color: var(--on-day-gym);
+}
+/* As strong as a workout, but never the color alone: the icon and the name say it. */
+.week-strip .status-active {
+  color: var(--ink);
+  font-weight: var(--fw-bold);
 }
 .week-strip .mark-missed {
   background: var(--day-missed);
@@ -4204,6 +4209,30 @@ textarea.control {
 .missed-reason .choices [aria-pressed='true'] {
   background: var(--amber);
   color: var(--surface);
+}
+.activities {
+  display: grid;
+  gap: var(--space-1);
+}
+.activities li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.activities li > svg {
+  flex: none;
+}
+.activities li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activities .button {
+  min-height: 44px;
+}
+.activity-note {
+  display: block;
+  font-size: var(--fs-small);
 }
 .going-well {
   display: grid;
@@ -5005,5 +5034,22 @@ textarea.control {
   .day-steps .icon-button {
     width: 44px;
     min-width: 44px;
+  }
+}
+@media (max-width: 767px) {
+  /* The longest names, such as Wednesday and Badminton, fit on one line. */
+  .day-title {
+    gap: var(--space-1);
+  }
+  .day-title h1 {
+    font-size: clamp(24px, 12vw - 19px, 28px);
+  }
+  .week-strip .day-text {
+    padding: 0;
+    font-size: min(11px, 2.9vw);
+    letter-spacing: -0.035em;
+  }
+  .week-strip .status-active {
+    font-weight: var(--fw-regular);
   }
 }

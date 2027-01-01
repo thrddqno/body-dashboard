@@ -2094,6 +2094,42 @@
       "completedWorkouts": 1,
       "missedWorkouts": 1,
       "extraWorkouts": 0
+    },
+    {
+      "name": "an activity shows on its day and is never a gym day",
+      "today": "2026-01-28",
+      "moves": [],
+      "workouts": [],
+      "activities": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "date": "2026-01-28",
+          "name": "Swimming"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-01-28",
+          "name": "Badminton"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "date": "2026-01-27",
+          "name": "Badminton"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A can 2026-01-29",
+        "MISSED LOWER_A can 2026-01-29 and Badminton",
+        "REST REST and Badminton and Swimming",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
     }
   ],
   "dayTrends": [

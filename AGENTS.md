@@ -116,6 +116,10 @@ What got in the way of a missed workout (`missed_reasons`) belongs to the day, n
 days have no record. It shows only while the day counts as missed, and is cleared once the day is done. It is not
 `lateReason`, which explains a late bedtime.
 
+An activity outside the gym, such as badminton (`activities`), stands beside the schedule and the workouts and changes
+neither: it never counts as a gym day. Its ID is made where it is entered. Deleting one keeps the row with `deleted`
+set, so an older offline edit cannot bring it back. Old notes are never read to make activities.
+
 #### Exercise List
 
 `scripts/fetch-exercises.py` writes the exercise list and drawings to `frontend/public/exercises/repdb/`. Their license
@@ -330,6 +334,9 @@ PATCH /api/daily-logs/{date}
 
 PUT /api/missed-reasons/{date}
 
+PUT /api/activities/{id}
+DELETE /api/activities/{id}
+
 GET /api/dashboard
 ```
 
@@ -388,7 +395,7 @@ latest weight and distance to target, the last time an exercise was done,
 which routine applies to a date, a workout's sets, volume and new records, each exercise's heaviest set, sets and
 volume per training day,
 a week's averages (not the readiness verdict), the usual day, a day's trends (`DayTrendsService`), sleep timing, whether a bedtime was late (`utils/sleep.ts`), when a missed
-day shows its reason, and which health readings to keep. Habits and targets are shown as last synced.
+day shows its reason, a day's activities and their order, and which health readings to keep. Habits and targets are shown as last synced.
 Both versions run the cases in `backend/src/test/resources/contract/phone-rules.json`.
 Change a rule in both places and add a case. Do not mirror anything else; show it as last synced.
 

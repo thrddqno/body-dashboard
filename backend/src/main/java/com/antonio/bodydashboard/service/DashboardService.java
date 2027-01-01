@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.service;
 
+import com.antonio.bodydashboard.dto.ActivityResponse;
 import com.antonio.bodydashboard.dto.BodyMetricResponse;
 import com.antonio.bodydashboard.dto.DashboardResponse;
 import com.antonio.bodydashboard.dto.WorkoutMoveResponse;
@@ -13,6 +14,7 @@ import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.mapper.DailyLogMapper;
+import com.antonio.bodydashboard.repository.ActivityRepository;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.MissedReasonRepository;
@@ -47,6 +49,7 @@ public class DashboardService {
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
     private final MissedReasonRepository missedReasonRepository;
+    private final ActivityRepository activityRepository;
     private final WorkoutAnalyticsService workoutAnalyticsService;
     private final TrainingPlanService trainingPlanService;
 
@@ -57,6 +60,7 @@ public class DashboardService {
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
             MissedReasonRepository missedReasonRepository,
+            ActivityRepository activityRepository,
             WorkoutAnalyticsService workoutAnalyticsService,
             TrainingPlanService trainingPlanService) {
         this.clock = clock;
@@ -65,6 +69,7 @@ public class DashboardService {
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
         this.missedReasonRepository = missedReasonRepository;
+        this.activityRepository = activityRepository;
         this.workoutAnalyticsService = workoutAnalyticsService;
         this.trainingPlanService = trainingPlanService;
     }
@@ -132,6 +137,10 @@ public class DashboardService {
         Map<LocalDate, MissedReason> reasons =
                 missedReasonRepository.findByDateBetweenAndReasonNotNull(start, end).stream()
                         .collect(Collectors.toMap(MissedWorkoutReason::getDate, MissedWorkoutReason::getReason));
+        Map<LocalDate, List<ActivityResponse>> activities =
+                activityRepository.findByDateBetweenAndDeletedFalseOrderByDateAscNameAscIdAsc(start, end).stream()
+                        .map(ActivityResponse::of)
+                        .collect(Collectors.groupingBy(ActivityResponse::date));
         WorkoutSchedule schedule = trainingPlanService.schedule(start, end);
         WeekRange thisWeek = WeekRange.containing(today);
         Set<LocalDate> movable = Set.of();
@@ -172,7 +181,8 @@ public class DashboardService {
                     move == null ? null : move.toDate(),
                     schedule.movedFrom(date),
                     movable.contains(date) ? freeDay : null,
-                    status == DashboardResponse.DayStatus.MISSED ? reasons.get(date) : null));
+                    status == DashboardResponse.DayStatus.MISSED ? reasons.get(date) : null,
+                    activities.getOrDefault(date, List.of())));
         }
         return days;
     }

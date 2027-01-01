@@ -268,6 +268,7 @@ class OpenAiCompatibleHttpContractTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of(DataGap.fromLegacyMessage("No body fat data.")));
     }
 

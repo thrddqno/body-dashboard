@@ -3,6 +3,7 @@ package com.antonio.bodydashboard.service.ai;
 import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.dto.WeeklyAiAnalysisResponse;
 import com.antonio.bodydashboard.entity.WeeklyAiAnalysis;
+import com.antonio.bodydashboard.repository.ActivityRepository;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.MissedReasonRepository;
@@ -44,6 +45,7 @@ public class WeeklyAiAnalysisService {
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
     private final MissedReasonRepository missedReasonRepository;
+    private final ActivityRepository activityRepository;
     private final DeletedRecords deletedRecords;
 
     public WeeklyAiAnalysisService(
@@ -56,6 +58,7 @@ public class WeeklyAiAnalysisService {
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
             MissedReasonRepository missedReasonRepository,
+            ActivityRepository activityRepository,
             DeletedRecords deletedRecords) {
         this.analysisContextBuilder = analysisContextBuilder;
         this.aiProvider = aiProvider;
@@ -66,6 +69,7 @@ public class WeeklyAiAnalysisService {
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
         this.missedReasonRepository = missedReasonRepository;
+        this.activityRepository = activityRepository;
         this.deletedRecords = deletedRecords;
     }
 
@@ -97,6 +101,7 @@ public class WeeklyAiAnalysisService {
                 || dailyLogRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
                 || workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
                 || missedReasonRepository.existsByUpdatedAtAfter(entity.getGeneratedAt())
+                || activityRepository.existsByUpdatedAtAfter(entity.getGeneratedAt())
                 || deletedRecords.anySince(entity.getGeneratedAt());
         return new WeeklyAiAnalysisResponse.Freshness(previousWeek, updated);
     }
@@ -193,7 +198,8 @@ public class WeeklyAiAnalysisService {
                 && context.recovery().averageSleepHours() == null
                 && context.recovery().averageSteps() == null
                 && context.recentDailyLogs().isEmpty()
-                && context.recentWorkouts().isEmpty();
+                && context.recentWorkouts().isEmpty()
+                && context.recentActivities().isEmpty();
     }
 
     private List<String> knownFactStrings(AnalysisContext context) {

@@ -25,6 +25,7 @@ import { DayCard, ExercisePreview, ExerciseRows, LinkButton } from './DayCard'
 import { CheckInLink } from './CheckInLink'
 import { dayFacts, dayPhrase, missedToDo, moveOf, nextWorkout, previewTitle, sameWeek } from './model'
 import { PlanDetails } from './PlanDetails'
+import { useActivities } from './useActivities'
 import { useDayRecord } from './useDayRecord'
 import { WhatGotInTheWay } from './WhatGotInTheWay'
 
@@ -39,6 +40,9 @@ export type CardProps = {
   onDirty: (dirty: boolean) => void
   ask: (close: () => void) => void
 }
+
+/** What the card itself adds to every kind of day. */
+type Shared = { activities: Pick<ReturnType<typeof useActivities>, 'menu' | 'list'> }
 
 const weekdayName = (date: string) => dateLabel(date, { weekday: 'long' })
 /** A rest day's figure. Nobody plans it, so it is never mistaken for an exercise. */
@@ -87,7 +91,7 @@ function PlanState({ plan, children }: { plan: ReturnType<typeof usePlan>; child
 
 const planNames = (plan: TrainingPlan | null) => plan?.exercises.map((exercise) => exercise.name) ?? []
 
-function InProgress({ draft, mobile }: { draft: WorkoutDraft; mobile: boolean }) {
+function InProgress({ draft, mobile, activities }: { draft: WorkoutDraft; mobile: boolean } & Shared) {
   const [discarding, setDiscarding] = useState(false)
   const { startedAt, exercises, current } = draft
   const total = exercises.reduce((sum, item) => sum + Math.max(targetSets(item), item.sets.length), 0)
@@ -139,6 +143,7 @@ function InProgress({ draft, mobile }: { draft: WorkoutDraft; mobile: boolean })
           </Button>
         </>
       }
+      menu={activities.menu}
       footer="Your sets are kept until you finish or discard."
     >
       {exercises.length > 0 && (
@@ -150,12 +155,13 @@ function InProgress({ draft, mobile }: { draft: WorkoutDraft; mobile: boolean })
           }))}
         />
       )}
+      {activities.list}
       <DiscardWorkout draft={draft} open={discarding} close={() => setDiscarding(false)} />
     </DayCard>
   )
 }
 
-function Finished({ day, today, mobile, onDirty, ask }: CardProps) {
+function Finished({ day, today, mobile, onDirty, ask, activities }: CardProps & Shared) {
   const navigate = useNavigate()
   const [open, setOpen] = useState<'note' | 'time' | null>(null)
   const id = String(day.session?.id)
@@ -198,14 +204,15 @@ function Finished({ day, today, mobile, onDirty, ask }: CardProps) {
           </Button>
         )
       }
-      menu={
-        isApp && day.date === today
+      menu={[
+        ...activities.menu,
+        ...(isApp && day.date === today
           ? [
               { label: 'Add photo', onSelect: () => void navigate(`${url}?camera`) },
               { label: 'Share', onSelect: () => void navigate(`${url}?share`) },
             ]
-          : []
-      }
+          : []),
+      ]}
       footer={workout && (minutes ? `It took ${durationText(minutes)}.` : 'Workout length not recorded.')}
       footerAction={
         workout && (
@@ -231,6 +238,7 @@ function Finished({ day, today, mobile, onDirty, ask }: CardProps) {
       ) : (
         day.session && <Loading compact label="Loading workout" />
       )}
+      {activities.list}
       <WorkoutValues
         workout={workout}
         open={open}
@@ -244,7 +252,7 @@ function Finished({ day, today, mobile, onDirty, ask }: CardProps) {
 }
 
 /** Today's workout, or that of a coming day, which cannot start yet. */
-function Planned({ day, today, mobile }: CardProps) {
+function Planned({ day, today, mobile, activities }: CardProps & Shared) {
   const { date } = day
   const isToday = date === today
   const type = day.workoutType ?? 'Workout'
@@ -288,6 +296,7 @@ function Planned({ day, today, mobile }: CardProps) {
       }
       note={isToday && <DayNote date={date} today={today} />}
       menu={[
+        ...activities.menu,
         ...(isToday
           ? [
               { label: 'Rest today instead', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) },
@@ -314,6 +323,7 @@ function Planned({ day, today, mobile }: CardProps) {
           <p>No exercises are planned.</p>
         )}
       </PlanState>
+      {activities.list}
     </DayCard>
   )
 }
@@ -331,7 +341,7 @@ function DayNote({ date, today }: { date: string; today: string }) {
 }
 
 /** A missed workout, also after it was moved. One component, so the button keeps the focus when it changes. */
-function Missed({ day, week, today, mobile, onDirty, ask }: CardProps) {
+function Missed({ day, week, today, mobile, onDirty, ask, activities }: CardProps & Shared) {
   const cache = useQueryClient()
   const { date, session, movedTo } = day
   const type = day.workoutType ?? 'Workout'
@@ -398,16 +408,18 @@ function Missed({ day, week, today, mobile, onDirty, ask }: CardProps) {
           </Button>
         )
       }
-      menu={
-        missed
+      menu={[
+        ...activities.menu,
+        ...(missed
           ? [{ label: 'It was a rest day', onSelect: () => rest.submit({ type: 'REST', status: 'COMPLETED' }) }]
-          : []
-      }
+          : []),
+      ]}
       footer={
         back && `${name} is planned for ${dateLabel(back.date, { weekday: 'long', month: 'long', day: 'numeric' })}.`
       }
       footerAction={<OpenPlan plan={plan.own} mobile={mobile} />}
     >
+      {activities.list}
       {missed && <WhatGotInTheWay key={date} date={date} saved={day.missedReason ?? null} />}
       {session?.notes && <p className="record-notes">{session.notes}</p>}
       <PlanState plan={plan}>
@@ -453,7 +465,7 @@ function GoingWell({ date }: { date: string }) {
 }
 
 /** A rest day, and a day without a plan. */
-function Rest({ day, today, week, mobile }: CardProps) {
+function Rest({ day, today, week, mobile, activities }: CardProps & Shared) {
   const { date, session } = day
   const isToday = date === today
   const planned = day.status === 'REST'
@@ -470,19 +482,22 @@ function Rest({ day, today, week, mobile }: CardProps) {
   const addTimes = planned && noTimes
   const train = isToday ? (planned ? 'Do a workout anyway' : 'Start a workout') : 'Log a workout'
   const names = planNames(plan.own)
+  const active = new Intl.ListFormat('en').format(day.activities.map((activity) => activity.name))
   return (
     <DayCard
       mobile={mobile}
       tone="plan"
       label={planned ? 'Rest day' : 'No plan'}
       title={[
-        planned
-          ? isToday
-            ? 'Rest today.'
-            : date > today
-              ? `Rest ${dayPhrase(date, today)}.`
-              : 'Rest day.'
-          : 'No workout planned.',
+        active
+          ? `${planned ? 'Rest day' : 'A day'} with ${active}.`
+          : planned
+            ? isToday
+              ? 'Rest today.'
+              : date > today
+                ? `Rest ${dayPhrase(date, today)}.`
+                : 'Rest day.'
+            : 'No workout planned.',
         next && `${workoutType(next.workoutType!)} is ${dayPhrase(next.date, today)}.`,
       ]}
       text={
@@ -516,11 +531,13 @@ function Rest({ day, today, week, mobile }: CardProps) {
         </>
       }
       note={date <= today && <DayNote date={date} today={today} />}
+      menu={activities.menu}
       footer={planned && 'Rest days never count against your week.'}
       footerAction={
         planned ? <OpenPlan plan={plan.own} mobile={mobile} /> : <TextLink to="/training">Plan my week</TextLink>
       }
     >
+      {activities.list}
       <GoingWell date={date} />
       {session?.notes && <p className="record-notes">{session.notes}</p>}
       {log.data?.recoveryNotes && <p className="record-notes">{log.data.recoveryNotes}</p>}
@@ -533,11 +550,21 @@ function Rest({ day, today, week, mobile }: CardProps) {
   )
 }
 
-export function WorkoutCard(props: CardProps) {
-  const { day, draft, mobile } = props
-  if (draft?.date === day.date) return <InProgress draft={draft} mobile={mobile} />
+function State(props: CardProps & Shared) {
+  const { day, draft, mobile, activities } = props
+  if (draft?.date === day.date) return <InProgress draft={draft} mobile={mobile} activities={activities} />
   if (day.status === 'DONE') return <Finished {...props} />
   if (day.status === 'MISSED' || (day.status === 'MOVED' && day.movedTo)) return <Missed {...props} />
   if (day.status === 'PLANNED' || day.status === 'TODAY') return <Planned {...props} />
   return <Rest {...props} />
+}
+
+export function WorkoutCard(props: CardProps) {
+  const activities = useActivities(props)
+  return (
+    <>
+      <State {...props} activities={activities} />
+      {activities.dialog}
+    </>
+  )
 }

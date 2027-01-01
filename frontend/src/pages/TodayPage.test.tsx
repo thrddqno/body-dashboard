@@ -68,6 +68,7 @@ const day = (date: string, status: DashboardDay['status'], over: Partial<Dashboa
   movedFrom: null,
   canMoveTo: null,
   missedReason: null,
+  activities: [],
   ...over,
 })
 const rest = { plannedWorkoutType: 'REST', workoutType: 'REST' }
@@ -253,7 +254,7 @@ describe('the main card', () => {
     ['Mark as missed', { workoutType: 'LOWER_A', status: 'MISSED' }],
   ])('%s', async (name, record) => {
     const { user, addWorkout } = setup()
-    await user.click(await screen.findByRole('button', { name: 'More for this workout' }))
+    await user.click(await screen.findByRole('button', { name: 'More for this day' }))
     await user.click(await screen.findByRole('menuitem', { name }))
     await waitFor(() => expect(addWorkout).toHaveBeenCalledWith(expect.objectContaining({ date: today, ...record })))
   })
@@ -413,6 +414,53 @@ describe('the main card', () => {
     expect(await screen.findByText('Not saved. No connection.')).toBeVisible()
     expect(group.getByRole('button', { name: 'Low energy' })).toHaveAttribute('aria-pressed', 'true')
     expect(group.getByRole('button', { name: 'Sick or sore' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('adds an activity to a rest day, which then shows it, and changes it', async () => {
+    const { user, dashboard } = setup({ now: day(today, 'REST', rest) })
+    const save = vi.spyOn(api, 'saveActivity').mockImplementation((id, body) => Promise.resolve({ id, ...body }))
+    await user.click(await screen.findByRole('button', { name: 'More for this day' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Add an activity' }))
+    await user.click(await screen.findByRole('button', { name: 'Save activity' }))
+    expect(screen.getByText('Enter a name.')).toBeVisible()
+    await user.type(screen.getByLabelText('Activity'), ' Badminton ')
+    expect(reload()).toBe(true)
+    const before = (await dashboard.mock.results[0]!.value) as Dashboard
+    const activity = { id: 'a1', date: today, name: 'Badminton', minutes: 90, note: 'Doubles' }
+    dashboard.mockResolvedValue({
+      ...before,
+      week: before.week.map((item) => (item.date === today ? { ...item, activities: [activity] } : item)),
+    })
+    await user.click(screen.getByRole('button', { name: 'Save activity' }))
+    const [id, body] = save.mock.calls[0]!
+    expect(id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(body).toEqual({ date: today, name: 'Badminton', minutes: null, note: null })
+
+    expect(await dayButton('Wednesday 7, today, Badminton, Rest')).toBeVisible()
+    expect(screen.getByRole('heading', { name: /Rest day with Badminton\./ })).toBeVisible()
+    expect(screen.getByText('Doubles')).toBeVisible()
+    // It is not a workout.
+    expect(screen.getByText('2 gym days').parentElement).toHaveTextContent('2 gym days left')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Edit Badminton' }))
+    expect(await screen.findByLabelText('Minutes')).toHaveValue('90')
+    const remove = vi.spyOn(api, 'deleteActivity').mockResolvedValue()
+    await user.click(screen.getByRole('button', { name: 'Delete activity' }))
+    expect(remove).not.toHaveBeenCalled()
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Delete this activity?' })).getByRole('button', {
+        name: 'Delete activity',
+      }),
+    )
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('a1'))
+  })
+
+  it('keeps a missed day missed, with its activity beside it', async () => {
+    const activity = { id: 'a1', date: '2026-01-05', name: 'Badminton', minutes: null, note: null }
+    setup({ url: '/?date=2026-01-05', monday: { activities: [activity] } })
+    expect(await dayButton('Monday 5, Missed, Badminton')).toBeVisible()
+    expect(await screen.findByText('Missed gym day')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Edit Badminton' })).toBeVisible()
   })
 
   it('does not promise a missed workout that is not planned again', async () => {

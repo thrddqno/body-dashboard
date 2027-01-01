@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.service;
 
 import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
+import com.antonio.bodydashboard.dto.ActivityRequest;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.MissedReasonRequest;
@@ -13,6 +14,7 @@ import com.antonio.bodydashboard.dto.SyncResponse.Result;
 import com.antonio.bodydashboard.dto.SyncResponse.Status;
 import com.antonio.bodydashboard.dto.WorkoutMoveRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.entity.Activity;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.MissedReason;
@@ -72,6 +74,7 @@ public class SyncService {
     private final RoutineService routineService;
     private final WorkoutMoveService workoutMoveService;
     private final MissedReasonService missedReasonService;
+    private final ActivityService activityService;
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
@@ -97,6 +100,7 @@ public class SyncService {
             RoutineService routineService,
             WorkoutMoveService workoutMoveService,
             MissedReasonService missedReasonService,
+            ActivityService activityService,
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
@@ -119,6 +123,7 @@ public class SyncService {
         this.routineService = routineService;
         this.workoutMoveService = workoutMoveService;
         this.missedReasonService = missedReasonService;
+        this.activityService = activityService;
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
@@ -155,6 +160,7 @@ public class SyncService {
                     routineService.getScheduleChanges(),
                     workoutMoveService.getAll(),
                     missedReasonService.getAll(),
+                    activityService.getAll(),
                     dashboardService.getGoal(),
                     dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
                     weeklyAnalyticsService.getCurrentWeekSummary(),
@@ -204,6 +210,7 @@ public class SyncService {
                         case SAVE_SCHEDULE -> saveSchedule(op);
                         case SAVE_MOVE -> saveMove(op);
                         case SAVE_MISSED_REASON -> saveMissedReason(op);
+                        case SAVE_ACTIVITY -> saveActivity(op);
                         case DELETE_WORKOUT -> deleteWorkout(op);
                         case DELETE_BODY_METRIC -> deleteBodyMetric(op);
                     };
@@ -505,6 +512,30 @@ public class SyncService {
                 objectMapper.convertValue(op.body(), MissedReasonRequest.class).reason());
         if (isNew || merged != server) {
             missedReasonService.store(row, merged, latest(op, row.getEditedAt()));
+        }
+        return Outcome.of(merge, server);
+    }
+
+    /** Deleting is a field like the others, so an edit made elsewhere since then is not lost without a word. */
+    private Outcome saveActivity(SyncRequest.Op op) {
+        if (op.clientId() == null) {
+            throw new IllegalArgumentException("An activity ID is required");
+        }
+        ActivityRequest phone = ActivityService.canonical(body(op, ActivityRequest.class));
+        ActivityRequest base = ActivityService.canonical(base(op, ActivityRequest.class));
+        Activity activity = activityService.find(op.clientId());
+        boolean isNew = activity.getEditedAt() == null;
+        ActivityRequest server = isNew ? base : ActivityService.toRequest(activity);
+
+        FieldMerge merge = new FieldMerge(isNewer(op, activity.getEditedAt(), null));
+        ActivityRequest merged = new ActivityRequest(
+                merge.pick("date", base.date(), server.date(), phone.date()),
+                merge.pick("name", base.name(), server.name(), phone.name()),
+                merge.pick("minutes", base.minutes(), server.minutes(), phone.minutes()),
+                merge.pick("note", base.note(), server.note(), phone.note()),
+                merge.pick("deleted", base.deleted(), server.deleted(), phone.deleted()));
+        if (isNew || !merged.equals(server)) {
+            activityService.store(activity, isNew ? phone : merged, latest(op, activity.getEditedAt()));
         }
         return Outcome.of(merge, server);
     }

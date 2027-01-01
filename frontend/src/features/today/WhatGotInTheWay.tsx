@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId } from 'react'
 import { api } from '../../api/client'
 import type { MissedReason } from '../../api/contracts'
-import { invalidateMissedReason } from '../../api/queries'
+import { invalidateDays } from '../../api/queries'
 import { Choices } from '../../components/ui'
 import { missedReasonOptions } from './missedReasons'
 
@@ -12,7 +12,7 @@ export function WhatGotInTheWay({ date, saved }: { date: string; saved: MissedRe
   const hint = useId()
   const save = useMutation({
     mutationFn: (reason: MissedReason | null) => api.saveMissedReason(date, reason),
-    onSuccess: () => invalidateMissedReason(cache),
+    onSuccess: () => invalidateDays(cache),
     // One after the other, so the last tap is also the last one saved.
     scope: { id: `missed-reason ${date}` },
   })

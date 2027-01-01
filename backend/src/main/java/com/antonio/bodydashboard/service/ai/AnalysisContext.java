@@ -22,6 +22,7 @@ public record AnalysisContext(
         List<RecentDailyLog> recentDailyLogs,
         List<RecentWorkout> recentWorkouts,
         List<MissedWorkout> reportedMissedReasons,
+        List<RecentActivity> recentActivities,
         List<UpcomingWorkout> upcomingWorkouts,
         List<DataGap> dataGaps) {
 
@@ -30,6 +31,7 @@ public record AnalysisContext(
         recentDailyLogs = recentDailyLogs == null ? List.of() : List.copyOf(recentDailyLogs);
         recentWorkouts = recentWorkouts == null ? List.of() : List.copyOf(recentWorkouts);
         reportedMissedReasons = reportedMissedReasons == null ? List.of() : List.copyOf(reportedMissedReasons);
+        recentActivities = recentActivities == null ? List.of() : List.copyOf(recentActivities);
         upcomingWorkouts = upcomingWorkouts == null ? List.of() : List.copyOf(upcomingWorkouts);
         dataGaps = dataGaps == null ? List.of() : List.copyOf(dataGaps);
     }
@@ -109,6 +111,9 @@ public record AnalysisContext(
             BigDecimal sleepHours,
             LocalDateTime sleepStart,
             LocalDateTime wakeTime) {}
+
+    /** Done outside the gym, so it is in none of the workout numbers. */
+    public record RecentActivity(LocalDate date, DayOfWeek weekday, String name, Integer minutes, String note) {}
 
     public record UpcomingWorkout(LocalDate date, DayOfWeek weekday, String workoutType) {}
 }

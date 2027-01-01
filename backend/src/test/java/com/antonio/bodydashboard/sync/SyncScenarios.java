@@ -101,6 +101,7 @@ abstract class SyncScenarios {
         jdbc.update("delete from deleted_records");
         jdbc.update("delete from workout_moves");
         jdbc.update("delete from missed_reasons");
+        jdbc.update("delete from activities");
         jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         jdbc.update("delete from routines where id not in"
                 + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
@@ -676,6 +677,50 @@ abstract class SyncScenarios {
         JsonNode late = sync(reason(null, "OTHER", at));
         assertThat(status(late)).isEqualTo("APPLIED");
         assertThat(late.path("missedReasons")).isEmpty();
+    }
+
+    private static Map<String, Object> activity(
+            UUID id, Map<String, Object> base, Map<String, Object> body, Instant at) {
+        var op = op("SAVE_ACTIVITY", body, base, at);
+        op.put("clientId", id);
+        return op;
+    }
+
+    private static Map<String, Object> badminton(Integer minutes, boolean deleted) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("date", DAY);
+        body.put("name", "Badminton");
+        body.put("minutes", minutes);
+        body.put("note", null);
+        body.put("deleted", deleted);
+        return body;
+    }
+
+    @Test
+    void anOfflineActivityIsSavedOnceEditedAndDeleted() throws Exception {
+        UUID id = UUID.randomUUID();
+        Instant at = Instant.now().minusSeconds(600);
+        var create = activity(id, null, badminton(null, false), at);
+        for (JsonNode reply : List.of(sync(create), sync(create))) {
+            assertThat(status(reply)).isEqualTo("APPLIED");
+            assertThat(reply.path("activities")).hasSize(1);
+            assertThat(reply.path("activities").get(0).path("name").asString()).isEqualTo("Badminton");
+            assertThat(reply.path("workouts")).isEmpty();
+        }
+        JsonNode edited = sync(activity(id, badminton(null, false), badminton(90, false), at.plusSeconds(60)));
+        assertThat(edited.path("activities").get(0).path("minutes").asInt()).isEqualTo(90);
+
+        JsonNode older = sync(activity(id, badminton(null, false), badminton(30, false), at.plusSeconds(30)));
+        assertThat(status(older)).isEqualTo("SUPERSEDED");
+        assertThat(older.path("activities").get(0).path("minutes").asInt()).isEqualTo(90);
+
+        assertThat(sync(activity(id, badminton(90, false), badminton(90, true), at.plusSeconds(90)))
+                        .path("activities"))
+                .isEmpty();
+        // An edit of the deleted one is kept out of sight, not brought back.
+        assertThat(sync(activity(id, badminton(90, false), badminton(45, false), at.plusSeconds(120)))
+                        .path("activities"))
+                .isEmpty();
     }
 
     @Test

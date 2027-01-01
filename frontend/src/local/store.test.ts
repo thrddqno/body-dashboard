@@ -257,6 +257,23 @@ describe('moved workouts on the phone', () => {
     expect(await shown()).toBeNull()
   })
 
+  it('keeps an activity offline, edits it in place, and deletes it', async () => {
+    const id = crypto.randomUUID()
+    const activity = { date: wednesday, name: 'Badminton', minutes: null, note: null }
+    const shown = async () => (await get<DashboardDay[]>(`/days?from=${wednesday}&to=${wednesday}`))[0]!.activities
+    await store.handle(`/activities/${id}`, 'PUT', activity)
+    await store.handle(`/activities/${id}`, 'PUT', { ...activity, minutes: 90 })
+    expect(await shown()).toMatchObject([{ id, name: 'Badminton', minutes: 90 }])
+    const op = await take()
+    expect(op).toMatchObject({ type: 'SAVE_ACTIVITY', clientId: id, body: { minutes: 90, deleted: false }, base: null })
+    await store.acknowledge(from({ results: [answer(op)], activities: [{ id, ...activity, minutes: 90 }] }))
+
+    await store.handle(`/activities/${id}`, 'DELETE')
+    expect(await shown()).toEqual([])
+    expect(await ops()).toMatchObject([{ body: { minutes: 90, deleted: true }, base: { minutes: 90, deleted: false } }])
+    expect(await get('/workouts')).toEqual([])
+  })
+
   it('sends a move after the change of the week it needs, and one from before it first', async () => {
     await put(wednesday)
     await store.handle('/schedule', 'PUT', { FRIDAY: 'r2' })

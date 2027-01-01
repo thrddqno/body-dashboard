@@ -24,6 +24,9 @@ const fieldLabels: Record<string, string> = {
   lateReason: 'Why so late',
   to: 'Moved to',
   reason: 'What got in the way',
+  minutes: 'Minutes',
+  note: 'Note',
+  deleted: 'Deleted',
   steps: 'Steps',
   energy: 'Energy',
   painNotes: 'Pain or soreness',
@@ -69,6 +72,7 @@ function fieldText({ op }: Attention, field: string, value: unknown, routines: R
   if (field === 'sleepStart' || field === 'wakeTime') return clockText(clockOf(value as string))
   if (field === 'reason') return missedReasonText[value as MissedReason]
   if (field === 'lateReason') return lateReasonText(value as LateReason)
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'number') return formatValue(value, units[field])
   if (field === 'date') return recordDate(value as string)
   return ['workoutType', 'status', 'energy'].includes(field) ? workoutType(value as string) : (value as string)
@@ -78,6 +82,7 @@ function attentionTitle({ op }: Attention) {
   if (op.type === 'SAVE_SCHEDULE') return 'Your week'
   if (op.type === 'SAVE_MOVE') return `Gym day, ${recordDate(op.date!)}`
   if (op.type === 'SAVE_MISSED_REASON') return `Missed workout, ${recordDate(op.date!)}`
+  if (op.type === 'SAVE_ACTIVITY') return `${op.body.name as string}, ${recordDate(op.body.date as string)}`
   if (op.type === 'SAVE_ROUTINE') return `${workoutType(op.body.name as string)} routine`
   if (op.type === 'SAVE_WORKOUT')
     return `${workoutType(op.body.workoutType as string)}, ${recordDate(op.body.date as string)}`

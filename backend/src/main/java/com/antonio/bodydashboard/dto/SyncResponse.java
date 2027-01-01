@@ -27,6 +27,7 @@ public record SyncResponse(
         List<ScheduleChangeResponse> schedule,
         List<WorkoutMoveResponse> workoutMoves,
         List<MissedReasonResponse> missedReasons,
+        List<ActivityResponse> activities,
         DashboardResponse.Goal goal,
         List<DashboardResponse.Day> days,
         WeeklyAnalyticsResponse weekly,
