@@ -5,8 +5,18 @@ import { Tooltip } from 'radix-ui'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { api, ApiError } from '../api/client'
-import type { Analysis, DailyLog, Dashboard, DashboardDay, Measurement, TrainingPlan, Workout } from '../api/contracts'
+import type {
+  Analysis,
+  DailyLog,
+  Dashboard,
+  DashboardDay,
+  Measurement,
+  TrainingPlan,
+  Workout,
+  Settings,
+} from '../api/contracts'
 import { makeQueryClient } from '../api/queries'
+import { settingsApi } from '../api/settings'
 import type { WorkoutDraft } from '../features/workout-logger/draft'
 import { shiftDate } from '../utils/format'
 import { TodayPage } from './TodayPage'
@@ -109,6 +119,7 @@ function setup({
     day('2026-01-11', 'PLANNED'),
   ]
   vi.spyOn(api, 'latestAnalysis').mockResolvedValue(analysis && ({ ...plain, ...analysis } as Analysis))
+  vi.spyOn(settingsApi, 'get').mockResolvedValue({ config: { provider: 'CLAUDE_CODE' } } as Settings)
   vi.spyOn(api, 'trends').mockImplementation((date) =>
     Promise.resolve({
       date,
@@ -393,8 +404,8 @@ describe('the main card', () => {
   })
 
   it.each([
-    [false, ['Workout', 'Check-in', 'Weight']],
-    [true, ['Workout', 'Check-in', 'Weight']],
+    [false, ['Workout', 'Check-in', 'Up next', 'Weight']],
+    [true, ['Workout', 'Up next', 'Check-in', 'Weight']],
   ])('keeps the blocks in one order for every kind of day (phone: %s)', async (narrow, order) => {
     for (const now of [
       day(today, 'TODAY'),

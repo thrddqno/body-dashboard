@@ -167,7 +167,7 @@ function Day({
         previous={data.body.recentMetrics[0]}
       />
     )
-  const plan = <NextUp key="plan" />
+  const plan = <NextUp key="plan" today={today} />
   return (
     <>
       {/* Keyed, so what is typed stays when a phone is turned. */}
