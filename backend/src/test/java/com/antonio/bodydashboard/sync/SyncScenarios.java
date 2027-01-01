@@ -100,6 +100,7 @@ abstract class SyncScenarios {
         jdbc.update("delete from applied_sync_ops");
         jdbc.update("delete from deleted_records");
         jdbc.update("delete from workout_moves");
+        jdbc.update("delete from missed_reasons");
         jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         jdbc.update("delete from routines where id not in"
                 + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
@@ -635,6 +636,46 @@ abstract class SyncScenarios {
 
     private void logTraining(LocalDate date, String type) {
         workouts.create(new WorkoutRequest(date, type, WorkoutStatus.COMPLETED, null, List.of(), null));
+    }
+
+    private static Map<String, Object> reason(String base, String reason, Instant at) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("reason", reason);
+        Map<String, Object> started = new HashMap<>();
+        started.put("reason", base);
+        var op = op("SAVE_MISSED_REASON", body, base == null ? null : started, at);
+        op.put("date", MONDAY);
+        return op;
+    }
+
+    @Test
+    void anOfflineReasonForAMissedDayIsSavedOnceAndCanBeCleared() throws Exception {
+        Instant at = Instant.now().minusSeconds(600);
+        var op = reason(null, "SLEPT_LATE", at);
+        for (JsonNode reply : List.of(sync(op), sync(op))) {
+            assertThat(status(reply)).isEqualTo("APPLIED");
+            assertThat(reply.path("missedReasons")).hasSize(1);
+            assertThat(reply.path("missedReasons").get(0).path("date").asString())
+                    .isEqualTo(MONDAY.toString());
+            assertThat(reply.path("missedReasons").get(0).path("reason").asString())
+                    .isEqualTo("SLEPT_LATE");
+        }
+        assertThat(sync(reason("SLEPT_LATE", null, at.plusSeconds(60))).path("missedReasons"))
+                .isEmpty();
+    }
+
+    @Test
+    void theNewerOfTwoReasonsWinsAndADoneDayKeepsNone() throws Exception {
+        Instant at = Instant.now().minusSeconds(600);
+        sync(reason(null, "NO_TIME", at));
+        JsonNode older = sync(reason(null, "OTHER", at.minusSeconds(60)));
+        assertThat(status(older)).isEqualTo("SUPERSEDED");
+        assertThat(older.path("missedReasons").get(0).path("reason").asString()).isEqualTo("NO_TIME");
+
+        logTraining(MONDAY, "UPPER_A");
+        JsonNode late = sync(reason(null, "OTHER", at));
+        assertThat(status(late)).isEqualTo("APPLIED");
+        assertThat(late.path("missedReasons")).isEmpty();
     }
 
     @Test

@@ -67,6 +67,7 @@ const day = (date: string, status: DashboardDay['status'], over: Partial<Dashboa
   movedTo: null,
   movedFrom: null,
   canMoveTo: null,
+  missedReason: null,
   ...over,
 })
 const rest = { plannedWorkoutType: 'REST', workoutType: 'REST' }
@@ -379,6 +380,39 @@ describe('the main card', () => {
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(reload()).toBe(false)
+  })
+
+  it('saves what got in the way with one tap, changes it, and clears it with another tap', async () => {
+    const { user, days } = setup({ url: '/?date=2025-12-29' })
+    const save = vi.spyOn(api, 'saveMissedReason').mockImplementation((date, reason) => {
+      days.mockResolvedValue([day('2025-12-29', 'MISSED', { missedReason: reason })])
+      return Promise.resolve({ date, reason })
+    })
+    const group = within(await screen.findByRole('group', { name: 'What got in the way?' }))
+    expect(screen.getByText('Optional. It helps your weekly plan spot patterns.')).toBeVisible()
+    for (const [name, reason, pressed] of [
+      ['Slept too late', 'SLEPT_LATE', 1],
+      ['No time', 'NO_TIME', 1],
+      ['No time', null, 0],
+    ] as const) {
+      await user.click(group.getByRole('button', { name }))
+      await waitFor(() => expect(save).toHaveBeenLastCalledWith('2025-12-29', reason))
+      await screen.findByText(reason ? 'Saved. Your weekly plan can use this.' : /^Optional/)
+      expect(group.queryAllByRole('button', { pressed: true })).toHaveLength(pressed)
+    }
+  })
+
+  it('brings the saved reason back when a change fails', async () => {
+    const { user } = setup({ url: '/?date=2026-01-05', monday: { missedReason: 'LOW_ENERGY' } })
+    vi.spyOn(api, 'saveMissedReason').mockRejectedValue(new ApiError(0, 'No connection.'))
+    const group = within(await screen.findByRole('group', { name: 'What got in the way?' }))
+    await waitFor(() =>
+      expect(group.getByRole('button', { name: 'Low energy' })).toHaveAttribute('aria-pressed', 'true'),
+    )
+    await user.click(group.getByRole('button', { name: 'Sick or sore' }))
+    expect(await screen.findByText('Not saved. No connection.')).toBeVisible()
+    expect(group.getByRole('button', { name: 'Low energy' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group.getByRole('button', { name: 'Sick or sore' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('does not promise a missed workout that is not planned again', async () => {

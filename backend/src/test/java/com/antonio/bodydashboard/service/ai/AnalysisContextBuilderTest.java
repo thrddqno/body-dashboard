@@ -1,24 +1,29 @@
 package com.antonio.bodydashboard.service.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.EnergyLevel;
 import com.antonio.bodydashboard.entity.ExerciseSet;
+import com.antonio.bodydashboard.entity.MissedReason;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.MissedReasonService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,8 +49,15 @@ class AnalysisContextBuilderTest {
     @Autowired
     private WorkoutRepository workoutRepository;
 
+    @Autowired
+    private MissedReasonRepository missedReasonRepository;
+
+    @Autowired
+    private MissedReasonService missedReasonService;
+
     @BeforeEach
     void setUp() {
+        missedReasonRepository.deleteAll();
         workoutRepository.deleteAll();
         dailyLogRepository.deleteAll();
         bodyMetricRepository.deleteAll();
@@ -106,6 +118,34 @@ class AnalysisContextBuilderTest {
                 .extracting(AnalysisContext.UpcomingWorkout::weekday)
                 .containsExactly(DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
         assertThat(context.dataGaps()).isEmpty();
+    }
+
+    @Test
+    void sendsReportedReasonsWithTheNightBeforeAndHowOftenEachCameUp() {
+        LocalDate saturday = LocalDate.of(2026, 8, 29);
+        LocalDate tuesday = LocalDate.of(2026, 8, 25);
+        saveDailyLog(saturday, 300, null, null, null, null);
+        missedReasonService.save(saturday, MissedReason.SLEPT_LATE);
+        missedReasonService.save(tuesday, MissedReason.SLEPT_LATE);
+        missedReasonService.save(LocalDate.of(2026, 8, 24), MissedReason.NO_TIME);
+        // More than four weeks ago.
+        missedReasonService.save(LocalDate.of(2026, 7, 27), MissedReason.NO_TIME);
+
+        List<AnalysisContext.MissedWorkout> reasons =
+                analysisContextBuilder.buildCurrentDashboardContext().reportedMissedReasons();
+
+        assertThat(reasons)
+                .extracting(
+                        AnalysisContext.MissedWorkout::date,
+                        AnalysisContext.MissedWorkout::workoutType,
+                        AnalysisContext.MissedWorkout::reason,
+                        AnalysisContext.MissedWorkout::timesReported)
+                .containsExactly(
+                        tuple(LocalDate.of(2026, 8, 24), "UPPER_A", MissedReason.NO_TIME, 1L),
+                        tuple(tuesday, "LOWER_A", MissedReason.SLEPT_LATE, 2L),
+                        tuple(saturday, "UPPER_B", MissedReason.SLEPT_LATE, 2L));
+        assertThat(reasons.getLast().sleepHours()).isEqualByComparingTo("5.0");
+        assertThat(reasons.getFirst().sleepHours()).isNull();
     }
 
     @Test

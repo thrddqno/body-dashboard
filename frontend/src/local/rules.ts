@@ -6,6 +6,7 @@ import type {
   DailyLog,
   Dashboard,
   DashboardDay,
+  DayReason,
   DayTrends,
   LastExercise,
   Measurement,
@@ -33,6 +34,7 @@ export type Plans = { routines: Routine[]; schedule: ScheduleChange[]; moves: Wo
 export type Records = Plans & {
   dailyLogs: DailyLog[]
   bodyMetrics: Measurement[]
+  missedReasons: DayReason[]
 }
 
 const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
@@ -120,9 +122,10 @@ function statuses(records: Records, start: string, end: string, today: string): 
     const session =
       training('COMPLETED') ?? training('MISSED') ?? planned ?? onDay.find((item) => isRest(item.workoutType))
     const log = records.dailyLogs.find((item) => item.date === date)
+    const status = move ? 'MOVED' : dayStatus(date, today, scheduled, onDay)
     result.push({
       date,
-      status: move ? 'MOVED' : dayStatus(date, today, scheduled, onDay),
+      status,
       plannedWorkoutType: planned?.workoutType ?? scheduled,
       workoutType: move ? move.workoutType : typeOn(onDay, scheduled),
       session: session ? summary(session) : null,
@@ -133,6 +136,8 @@ function statuses(records: Records, start: string, end: string, today: string): 
       movedTo: move?.toDate ?? null,
       movedFrom: arrived?.fromDate ?? null,
       canMoveTo: null,
+      missedReason:
+        status === 'MISSED' ? (records.missedReasons.find((item) => item.date === date)?.reason ?? null) : null,
     })
   }
   return result

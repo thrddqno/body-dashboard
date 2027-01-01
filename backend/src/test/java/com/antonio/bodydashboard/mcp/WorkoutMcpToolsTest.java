@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.antonio.bodydashboard.dto.WorkoutResponse;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
+import com.antonio.bodydashboard.service.MissedReasonService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class WorkoutMcpToolsTest {
 
     private final WorkoutService workoutService = mock(WorkoutService.class);
-    private final WorkoutMcpTools tools = new WorkoutMcpTools(workoutService);
+    private final WorkoutMcpTools tools = new WorkoutMcpTools(workoutService, mock(MissedReasonService.class));
 
     @Test
     void delegatesInclusiveDateRangeToWorkoutService() {

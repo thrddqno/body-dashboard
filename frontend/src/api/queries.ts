@@ -144,6 +144,12 @@ export function invalidateMoves(cache: QueryClient) {
   )
 }
 
+/** Refresh what shows why a workout was missed. Settles once the screen has it. */
+export function invalidateMissedReason(cache: QueryClient) {
+  void cache.invalidateQueries({ queryKey: queryKeys.analysis })
+  return Promise.all([queryKeys.days, queryKeys.dashboard].map((queryKey) => cache.invalidateQueries({ queryKey })))
+}
+
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */
 export function invalidateRecordViews(cache: QueryClient, records: readonly unknown[]) {
   for (const queryKey of [records, queryKeys.dashboard, queryKeys.days, queryKeys.weekly, queryKeys.analysis])

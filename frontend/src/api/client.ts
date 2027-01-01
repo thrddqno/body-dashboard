@@ -3,6 +3,8 @@ import type {
   DailyLog,
   DailyLogInput,
   Dashboard,
+  DayReason,
+  MissedReason,
   DashboardDay,
   DateRange,
   DayTrends,
@@ -159,6 +161,8 @@ export const api = {
   saveSchedule: (body: Schedule) => apiRequest<Schedule>('/schedule', { method: 'PUT', body }),
   moveWorkout: (from: string, to: string) =>
     apiRequest<WorkoutMove>(`/workout-moves/${from}`, { method: 'PUT', body: { to } }),
+  saveMissedReason: (date: string, reason: MissedReason | null) =>
+    apiRequest<DayReason>(`/missed-reasons/${date}`, { method: 'PUT', body: { reason } }),
   undoMove: (from: string) => apiRequest<void>(`/workout-moves/${from}`, { method: 'DELETE' }),
   workouts: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),

@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.mcp;
 
 import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
+import com.antonio.bodydashboard.service.MissedReasonService;
 import com.antonio.bodydashboard.service.TrainingPlanService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
@@ -54,8 +55,8 @@ public class McpConfiguration {
     }
 
     @Bean
-    WorkoutMcpTools workoutMcpTools(WorkoutService workoutService) {
-        return new WorkoutMcpTools(workoutService);
+    WorkoutMcpTools workoutMcpTools(WorkoutService workoutService, MissedReasonService missedReasonService) {
+        return new WorkoutMcpTools(workoutService, missedReasonService);
     }
 
     @Bean

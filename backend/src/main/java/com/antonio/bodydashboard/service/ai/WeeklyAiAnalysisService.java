@@ -5,6 +5,7 @@ import com.antonio.bodydashboard.dto.WeeklyAiAnalysisResponse;
 import com.antonio.bodydashboard.entity.WeeklyAiAnalysis;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WeeklyAiAnalysisRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.DeletedRecords;
@@ -42,6 +43,7 @@ public class WeeklyAiAnalysisService {
     private final BodyMetricRepository bodyMetricRepository;
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
+    private final MissedReasonRepository missedReasonRepository;
     private final DeletedRecords deletedRecords;
 
     public WeeklyAiAnalysisService(
@@ -53,6 +55,7 @@ public class WeeklyAiAnalysisService {
             BodyMetricRepository bodyMetricRepository,
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
+            MissedReasonRepository missedReasonRepository,
             DeletedRecords deletedRecords) {
         this.analysisContextBuilder = analysisContextBuilder;
         this.aiProvider = aiProvider;
@@ -62,6 +65,7 @@ public class WeeklyAiAnalysisService {
         this.bodyMetricRepository = bodyMetricRepository;
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
+        this.missedReasonRepository = missedReasonRepository;
         this.deletedRecords = deletedRecords;
     }
 
@@ -92,6 +96,7 @@ public class WeeklyAiAnalysisService {
         boolean updated = bodyMetricRepository.existsByCreatedAtAfter(generated)
                 || dailyLogRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
                 || workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
+                || missedReasonRepository.existsByUpdatedAtAfter(entity.getGeneratedAt())
                 || deletedRecords.anySince(entity.getGeneratedAt());
         return new WeeklyAiAnalysisResponse.Freshness(previousWeek, updated);
     }

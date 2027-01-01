@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.dto;
 
+import com.antonio.bodydashboard.entity.MissedReason;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -53,6 +54,7 @@ public record DashboardResponse(Today today, Body body, Training training, List<
      * @param movedTo where this day's workout moved to
      * @param movedFrom the day this day's workout came from
      * @param canMoveTo where a missed workout of this week can go, or null when it cannot move
+     * @param missedReason what got in the way, as reported. Only on a missed day
      */
     public record Day(
             LocalDate date,
@@ -66,7 +68,8 @@ public record DashboardResponse(Today today, Body body, Training training, List<
             BigDecimal weightKg,
             LocalDate movedTo,
             LocalDate movedFrom,
-            LocalDate canMoveTo) {}
+            LocalDate canMoveTo,
+            MissedReason missedReason) {}
 
     public record Training(WorkoutSummaryResponse latestWorkout, long completedThisWeek, long missedThisWeek) {}
 }

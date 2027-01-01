@@ -6,6 +6,8 @@ import com.antonio.bodydashboard.dto.WorkoutMoveResponse;
 import com.antonio.bodydashboard.dto.WorkoutSummaryResponse;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
+import com.antonio.bodydashboard.entity.MissedReason;
+import com.antonio.bodydashboard.entity.MissedWorkoutReason;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
@@ -13,6 +15,7 @@ import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.mapper.DailyLogMapper;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.analytics.FitnessGoals;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
@@ -43,6 +46,7 @@ public class DashboardService {
     private final BodyMetricRepository bodyMetricRepository;
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
+    private final MissedReasonRepository missedReasonRepository;
     private final WorkoutAnalyticsService workoutAnalyticsService;
     private final TrainingPlanService trainingPlanService;
 
@@ -52,6 +56,7 @@ public class DashboardService {
             BodyMetricRepository bodyMetricRepository,
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
+            MissedReasonRepository missedReasonRepository,
             WorkoutAnalyticsService workoutAnalyticsService,
             TrainingPlanService trainingPlanService) {
         this.clock = clock;
@@ -59,6 +64,7 @@ public class DashboardService {
         this.bodyMetricRepository = bodyMetricRepository;
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
+        this.missedReasonRepository = missedReasonRepository;
         this.workoutAnalyticsService = workoutAnalyticsService;
         this.trainingPlanService = trainingPlanService;
     }
@@ -123,6 +129,9 @@ public class DashboardService {
                 bodyMetricRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
                         .filter(metric -> metric.getWeightKg() != null)
                         .collect(Collectors.toMap(BodyMetric::getDate, BodyMetric::getWeightKg));
+        Map<LocalDate, MissedReason> reasons =
+                missedReasonRepository.findByDateBetweenAndReasonNotNull(start, end).stream()
+                        .collect(Collectors.toMap(MissedWorkoutReason::getDate, MissedWorkoutReason::getReason));
         WorkoutSchedule schedule = trainingPlanService.schedule(start, end);
         WeekRange thisWeek = WeekRange.containing(today);
         Set<LocalDate> movable = Set.of();
@@ -149,9 +158,10 @@ public class DashboardService {
                             .findFirst())
                     .orElse(null);
             DailyLog log = logsByDate.get(date);
+            DashboardResponse.DayStatus status = WorkoutWeek.status(date, today, schedule, records);
             days.add(new DashboardResponse.Day(
                     date,
-                    WorkoutWeek.status(date, today, schedule, records),
+                    status,
                     WorkoutWeek.plannedType(scheduledType, records),
                     move != null ? move.workoutType() : WorkoutWeek.workoutType(scheduledType, records),
                     session == null ? null : toWorkoutSummaryResponse(session),
@@ -161,7 +171,8 @@ public class DashboardService {
                     weightByDate.get(date),
                     move == null ? null : move.toDate(),
                     schedule.movedFrom(date),
-                    movable.contains(date) ? freeDay : null));
+                    movable.contains(date) ? freeDay : null,
+                    status == DashboardResponse.DayStatus.MISSED ? reasons.get(date) : null));
         }
         return days;
     }

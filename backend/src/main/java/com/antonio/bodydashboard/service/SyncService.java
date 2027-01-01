@@ -4,6 +4,7 @@ import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
+import com.antonio.bodydashboard.dto.MissedReasonRequest;
 import com.antonio.bodydashboard.dto.PlanExercise;
 import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.SyncRequest;
@@ -14,6 +15,8 @@ import com.antonio.bodydashboard.dto.WorkoutMoveRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
+import com.antonio.bodydashboard.entity.MissedReason;
+import com.antonio.bodydashboard.entity.MissedWorkoutReason;
 import com.antonio.bodydashboard.entity.Routine;
 import com.antonio.bodydashboard.entity.ScheduleChange;
 import com.antonio.bodydashboard.entity.Workout;
@@ -68,6 +71,7 @@ public class SyncService {
     private final ScheduleChangeRepository scheduleRepository;
     private final RoutineService routineService;
     private final WorkoutMoveService workoutMoveService;
+    private final MissedReasonService missedReasonService;
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
@@ -92,6 +96,7 @@ public class SyncService {
             ScheduleChangeRepository scheduleRepository,
             RoutineService routineService,
             WorkoutMoveService workoutMoveService,
+            MissedReasonService missedReasonService,
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
@@ -113,6 +118,7 @@ public class SyncService {
         this.scheduleRepository = scheduleRepository;
         this.routineService = routineService;
         this.workoutMoveService = workoutMoveService;
+        this.missedReasonService = missedReasonService;
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
@@ -148,6 +154,7 @@ public class SyncService {
                     routineService.getAll(),
                     routineService.getScheduleChanges(),
                     workoutMoveService.getAll(),
+                    missedReasonService.getAll(),
                     dashboardService.getGoal(),
                     dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
                     weeklyAnalyticsService.getCurrentWeekSummary(),
@@ -196,6 +203,7 @@ public class SyncService {
                         case SAVE_ROUTINE -> saveRoutine(op);
                         case SAVE_SCHEDULE -> saveSchedule(op);
                         case SAVE_MOVE -> saveMove(op);
+                        case SAVE_MISSED_REASON -> saveMissedReason(op);
                         case DELETE_WORKOUT -> deleteWorkout(op);
                         case DELETE_BODY_METRIC -> deleteBodyMetric(op);
                     };
@@ -277,7 +285,7 @@ public class SyncService {
             if (isNew) {
                 workout.setClientId(op.clientId());
             }
-            workoutRepository.saveAndFlush(workout);
+            workoutService.store(workout);
         }
         return Outcome.of(merge, server);
     }
@@ -478,6 +486,27 @@ public class SyncService {
                 objectMapper.convertValue(op.body(), WorkoutMoveRequest.class).to(),
                 occurredAt(op));
         return new Outcome(List.of(), null);
+    }
+
+    private Outcome saveMissedReason(SyncRequest.Op op) {
+        if (op.date() == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        MissedReason base = base(op, MissedReasonRequest.class).reason();
+        MissedWorkoutReason row = missedReasonService.find(op.date());
+        boolean isNew = row.getEditedAt() == null;
+        MissedReason server = isNew ? base : row.getReason();
+
+        FieldMerge merge = new FieldMerge(isNewer(op, row.getEditedAt(), null));
+        MissedReason merged = merge.pick(
+                "reason",
+                base,
+                server,
+                objectMapper.convertValue(op.body(), MissedReasonRequest.class).reason());
+        if (isNew || merged != server) {
+            missedReasonService.store(row, merged, latest(op, row.getEditedAt()));
+        }
+        return Outcome.of(merge, server);
     }
 
     private Map<DayOfWeek, UUID> week(Map<String, Object> days) {

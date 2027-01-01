@@ -4184,6 +4184,27 @@ textarea.control {
   width: 56px;
   height: 56px;
 }
+.missed-reason {
+  display: grid;
+  gap: var(--space-2);
+}
+.missed-reason h3 {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+}
+.missed-reason > p {
+  font-size: var(--fs-small);
+}
+.missed-reason .choices button {
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border-radius: 22px;
+  font-weight: var(--fw-semibold);
+}
+.missed-reason .choices [aria-pressed='true'] {
+  background: var(--amber);
+  color: var(--surface);
+}
 .going-well {
   display: grid;
   gap: var(--space-2);

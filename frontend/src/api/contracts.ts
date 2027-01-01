@@ -3,6 +3,9 @@ export const energyLevels = ['VERY_LOW', 'LOW', 'AVERAGE', 'HIGH', 'VERY_HIGH'] 
 export type Energy = (typeof energyLevels)[number]
 export const lateReasons = ['CODING', 'PHONE', 'GAMING', 'WORK', 'SOCIAL', 'CANT_SLEEP', 'OTHER'] as const
 export type LateReason = (typeof lateReasons)[number]
+/** What got in the way of a workout. Not the same as a late reason, which is about a bedtime. */
+export const missedReasons = ['SLEPT_LATE', 'LOW_ENERGY', 'NO_TIME', 'SICK_OR_SORE', 'OTHER'] as const
+export type MissedReason = (typeof missedReasons)[number]
 
 export interface SetInput {
   setNumber: number
@@ -242,6 +245,11 @@ export interface WorkoutMove {
   workoutType: string
 }
 
+export interface DayReason {
+  date: string
+  reason: MissedReason | null
+}
+
 export interface DashboardDay {
   date: string
   status: DayStatus
@@ -256,6 +264,8 @@ export interface DashboardDay {
   movedFrom: string | null
   /** The day to offer for a missed workout, or null when it cannot move. */
   canMoveTo: string | null
+  /** Only on a missed day. */
+  missedReason: MissedReason | null
 }
 
 export interface Dashboard {

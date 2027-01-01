@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../backend/src/test/resources/contract/phone-rules.json'
-import type { DailyLog, Dashboard, HabitTargets, Measurement, Workout, WorkoutSummary } from '../api/contracts'
+import type {
+  DailyLog,
+  Dashboard,
+  DayReason,
+  HabitTargets,
+  Measurement,
+  Workout,
+  WorkoutSummary,
+} from '../api/contracts'
 import { lateBedtime } from '../utils/sleep'
 import {
   dashboard,
@@ -33,6 +41,7 @@ const records = {
   routines: contract.routines,
   schedule: contract.schedule,
   moves: [],
+  missedReasons: [],
 } as unknown as Records
 const goal = { stage1TargetKg: contract.activeTargetKg } as Dashboard['body']['goal']
 const key = (workout: WorkoutSummary | null) => workout?.id ?? null
@@ -60,28 +69,37 @@ describe('rules shared with the backend', () => {
     const training = weekly({ ...records, workouts: workouts as unknown as Workout[] }, today, today).training
     expect(training, name).toEqual(expected)
   })
-  it.each(contract.weekMoves)('moves: $name', ({ name, today, moves, workouts, days: expected, ...counts }) => {
-    const moved = { ...records, moves, workouts: workouts as unknown as Workout[] }
-    const { week } = dashboard(moved, goal, today)
-    expect(
-      week.map(({ status, workoutType, movedTo, movedFrom, canMoveTo }) =>
-        [
-          `${status} ${workoutType}`,
-          movedTo && `to ${movedTo}`,
-          movedFrom && `from ${movedFrom}`,
-          canMoveTo && `can ${canMoveTo}`,
-        ]
-          .filter(Boolean)
-          .join(' '),
-      ),
-      name,
-    ).toEqual(expected)
-    for (const day of week) {
-      if (day.movedFrom) expect(planFor(moved, day.date)?.workoutType).toBe(day.workoutType)
-      if (day.movedTo) expect(planFor(moved, day.date)?.type).toBe('rest')
-    }
-    expect(weekly(moved, today, today).training).toMatchObject(counts)
-  })
+  it.each(contract.weekMoves)(
+    'moves: $name',
+    ({ name, today, moves, workouts, days: expected, missedReasons, ...counts }) => {
+      const moved = {
+        ...records,
+        moves,
+        missedReasons: (missedReasons ?? []) as DayReason[],
+        workouts: workouts as unknown as Workout[],
+      }
+      const { week } = dashboard(moved, goal, today)
+      expect(
+        week.map(({ status, workoutType, movedTo, movedFrom, canMoveTo, missedReason }) =>
+          [
+            `${status} ${workoutType}`,
+            movedTo && `to ${movedTo}`,
+            movedFrom && `from ${movedFrom}`,
+            canMoveTo && `can ${canMoveTo}`,
+            missedReason && `because ${missedReason}`,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        ),
+        name,
+      ).toEqual(expected)
+      for (const day of week) {
+        if (day.movedFrom) expect(planFor(moved, day.date)?.workoutType).toBe(day.workoutType)
+        if (day.movedTo) expect(planFor(moved, day.date)?.type).toBe('rest')
+      }
+      expect(weekly(moved, today, today).training).toMatchObject(counts)
+    },
+  )
   it.each(contract.healthImports)('health $name', (item) => {
     const { imported, typed, reading, expected } = item as unknown as Record<string, Partial<DailyLog> | null>
     const date = '2026-01-20'

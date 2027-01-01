@@ -1,10 +1,12 @@
 package com.antonio.bodydashboard.service.ai;
 
+import com.antonio.bodydashboard.dto.DashboardResponse;
 import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.MissedReasonService;
 import com.antonio.bodydashboard.service.TrainingPlanService;
 import com.antonio.bodydashboard.service.analytics.BodyAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.BodyAnalyticsSummary;
@@ -24,6 +26,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +38,8 @@ public class AnalysisContextBuilder {
     private static final int RECENT_DAILY_LOG_LIMIT = 7;
     private static final int RECENT_WORKOUT_LIMIT = 5;
     private static final int UPCOMING_DAYS = 7;
+    /** Four weeks, so the same weekday comes back often enough to show a pattern. */
+    private static final int MISSED_REASON_DAYS = 28;
 
     private final Clock clock;
     private final BodyAnalyticsService bodyAnalyticsService;
@@ -43,6 +49,7 @@ public class AnalysisContextBuilder {
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
     private final TrainingPlanService trainingPlanService;
+    private final MissedReasonService missedReasonService;
 
     public AnalysisContextBuilder(
             Clock clock,
@@ -52,7 +59,8 @@ public class AnalysisContextBuilder {
             ReadinessDecisionService readinessDecisionService,
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
-            TrainingPlanService trainingPlanService) {
+            TrainingPlanService trainingPlanService,
+            MissedReasonService missedReasonService) {
         this.clock = clock;
         this.bodyAnalyticsService = bodyAnalyticsService;
         this.recoveryAnalyticsService = recoveryAnalyticsService;
@@ -61,6 +69,7 @@ public class AnalysisContextBuilder {
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
         this.trainingPlanService = trainingPlanService;
+        this.missedReasonService = missedReasonService;
     }
 
     @Transactional(readOnly = true)
@@ -93,6 +102,7 @@ public class AnalysisContextBuilder {
                 toReadinessFacts(weekStart, weekEnd, training),
                 recentDailyLogs,
                 recentWorkouts,
+                reportedMissedReasons(today),
                 upcomingWorkouts(today),
                 dataGaps(body, recovery, training, recentDailyLogs, recentWorkouts));
     }
@@ -104,6 +114,29 @@ public class AnalysisContextBuilder {
                 .sorted(Map.Entry.comparingByKey())
                 .map(day -> new AnalysisContext.UpcomingWorkout(
                         day.getKey(), day.getKey().getDayOfWeek(), day.getValue()))
+                .toList();
+    }
+
+    private List<AnalysisContext.MissedWorkout> reportedMissedReasons(LocalDate today) {
+        LocalDate from = today.minusDays(MISSED_REASON_DAYS - 1);
+        List<DashboardResponse.Day> days = missedReasonService.explainedDays(from, today);
+        Map<LocalDate, DailyLog> logs = dailyLogRepository.findByDateBetweenOrderByDateAsc(from, today).stream()
+                .collect(Collectors.toMap(DailyLog::getDate, Function.identity()));
+        return days.stream()
+                .map(day -> {
+                    DailyLog log = logs.getOrDefault(day.date(), new DailyLog());
+                    return new AnalysisContext.MissedWorkout(
+                            day.date(),
+                            day.date().getDayOfWeek(),
+                            day.workoutType(),
+                            day.missedReason(),
+                            days.stream()
+                                    .filter(other -> other.missedReason() == day.missedReason())
+                                    .count(),
+                            log.getSleepMinutes() == null ? null : Units.minutesToHours(log.getSleepMinutes()),
+                            log.getSleepStart(),
+                            log.getWakeTime());
+                })
                 .toList();
     }
 

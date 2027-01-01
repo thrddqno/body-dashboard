@@ -2055,6 +2055,45 @@
       "completedWorkouts": 0,
       "missedWorkouts": 2,
       "extraWorkouts": 0
+    },
+    {
+      "name": "a reason shows only while its day still counts as missed",
+      "today": "2026-01-28",
+      "moves": [],
+      "workouts": [
+        {
+          "date": "2026-01-27",
+          "workoutType": "LOWER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "missedReasons": [
+        {
+          "date": "2026-01-26",
+          "reason": "SLEPT_LATE"
+        },
+        {
+          "date": "2026-01-27",
+          "reason": "NO_TIME"
+        },
+        {
+          "date": "2026-01-28",
+          "reason": "OTHER"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A can 2026-01-29 because SLEPT_LATE",
+        "DONE LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
     }
   ],
   "dayTrends": [

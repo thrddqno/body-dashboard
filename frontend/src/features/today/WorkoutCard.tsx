@@ -26,6 +26,7 @@ import { CheckInLink } from './CheckInLink'
 import { dayFacts, dayPhrase, missedToDo, moveOf, nextWorkout, previewTitle, sameWeek } from './model'
 import { PlanDetails } from './PlanDetails'
 import { useDayRecord } from './useDayRecord'
+import { WhatGotInTheWay } from './WhatGotInTheWay'
 
 export type CardProps = {
   day: DashboardDay
@@ -407,6 +408,7 @@ function Missed({ day, week, today, mobile, onDirty, ask }: CardProps) {
       }
       footerAction={<OpenPlan plan={plan.own} mobile={mobile} />}
     >
+      {missed && <WhatGotInTheWay key={date} date={date} saved={day.missedReason ?? null} />}
       {session?.notes && <p className="record-notes">{session.notes}</p>}
       <PlanState plan={plan}>
         {plan.own && plan.own.exercises.length > 0 && (

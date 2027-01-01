@@ -3,11 +3,14 @@ package com.antonio.bodydashboard.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.antonio.bodydashboard.entity.ExerciseSet;
+import com.antonio.bodydashboard.entity.MissedReason;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutExercise;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WeeklyAiAnalysisRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
+import com.antonio.bodydashboard.service.MissedReasonService;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
@@ -39,8 +42,15 @@ class McpNullFieldsTest {
     @Autowired
     private WeeklyAiAnalysisRepository analysisRepository;
 
+    @Autowired
+    private MissedReasonRepository missedReasonRepository;
+
+    @Autowired
+    private MissedReasonService missedReasonService;
+
     @BeforeEach
     void setUp() {
+        missedReasonRepository.deleteAll();
         workoutRepository.deleteAll();
         analysisRepository.deleteAll();
     }
@@ -69,6 +79,19 @@ class McpNullFieldsTest {
         Map<String, Object> read = first(range, "workouts");
         assertThat(read).containsEntry("durationMinutes", null).containsEntry("notes", null);
         assertThat(first(first(read, "exercises"), "sets")).containsEntry("rir", null);
+    }
+
+    @Test
+    void missedDaysGiveTheirReasonWithOrWithoutARecord() {
+        // A Monday, a gym day in the schedule the database starts with.
+        missedReasonService.save(LocalDate.of(2026, 8, 31), MissedReason.NO_TIME);
+
+        Map<String, Object> range = call("get_workouts", Map.of("from", "2026-08-31", "to", "2026-09-01"));
+        assertThat(range.get("workouts")).isEqualTo(List.of());
+        assertThat(range.get("missedReasons"))
+                .isEqualTo(List.of(Map.of("date", "2026-08-31", "workoutType", "UPPER_A", "reason", "NO_TIME")));
+        assertThat(call("get_workout_by_date", Map.of("date", "2026-08-31"))).containsEntry("missedReason", "NO_TIME");
+        assertThat(call("get_workout_by_date", Map.of("date", "2026-09-01"))).containsEntry("missedReason", null);
     }
 
     @Test

@@ -30,6 +30,7 @@ public record SyncRequest(
         SAVE_ROUTINE,
         SAVE_SCHEDULE,
         SAVE_MOVE,
+        SAVE_MISSED_REASON,
         DELETE_WORKOUT,
         DELETE_BODY_METRIC
     }
@@ -41,7 +42,7 @@ public record SyncRequest(
      * @param occurredAt when it was made on the phone
      * @param workoutId server ID of the workout, when the phone knows it
      * @param clientId ID the phone gave a workout it created, or the ID of a routine
-     * @param date day of the daily log, of the weigh-in to delete, or that a workout moves from
+     * @param date day of the daily log, of the weigh-in to delete, of the missed workout, or that a workout moves from
      * @param body the same body the matching REST endpoint takes; empty for a deletion
      * @param base the version the phone started from, or null for a new record; for a deletion, the version it showed
      */

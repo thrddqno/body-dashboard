@@ -234,6 +234,29 @@ describe('moved workouts on the phone', () => {
     expect(await store.attention()).toMatchObject([{ op: { type: 'SAVE_MOVE' }, status: 'REJECTED' }])
   })
 
+  it('keeps why a day was missed, changes it in place, and hides it once the workout is done', async () => {
+    const why = (reason: string | null) => store.handle(`/missed-reasons/${monday}`, 'PUT', { reason })
+    const shown = async () => (await get<DashboardDay[]>(`/days?from=${monday}&to=${monday}`))[0]!.missedReason
+    await expect(store.handle(`/missed-reasons/${friday}`, 'PUT', { reason: 'OTHER' })).rejects.toMatchObject({
+      status: 400,
+    })
+    await why('NO_TIME')
+    await why('SLEPT_LATE')
+    expect(await shown()).toBe('SLEPT_LATE')
+    expect(await get('/workouts')).toEqual([])
+    const op = await take()
+    expect(op).toMatchObject({ type: 'SAVE_MISSED_REASON', date: monday, body: { reason: 'SLEPT_LATE' }, base: null })
+    await store.acknowledge(from({ results: [answer(op)], missedReasons: [{ date: monday, reason: 'SLEPT_LATE' }] }))
+    expect(await shown()).toBe('SLEPT_LATE')
+
+    await why(null)
+    expect(await shown()).toBeNull()
+    expect(await ops()).toMatchObject([{ body: { reason: null }, base: { reason: 'SLEPT_LATE' } }])
+    await why('OTHER')
+    await store.handle('/workouts', 'POST', { ...session, date: monday, status: 'COMPLETED' })
+    expect(await shown()).toBeNull()
+  })
+
   it('sends a move after the change of the week it needs, and one from before it first', async () => {
     await put(wednesday)
     await store.handle('/schedule', 'PUT', { FRIDAY: 'r2' })

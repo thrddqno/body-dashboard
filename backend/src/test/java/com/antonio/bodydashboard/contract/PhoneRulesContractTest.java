@@ -12,6 +12,7 @@ import com.antonio.bodydashboard.dto.WorkoutSummaryResponse;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
@@ -102,6 +103,9 @@ class PhoneRulesContractTest {
 
     @Autowired
     BodyMetricRepository metricRepository;
+
+    @Autowired
+    MissedReasonRepository missedReasonRepository;
 
     @Test
     void sharedCasesHold() throws Exception {
@@ -235,6 +239,14 @@ class PhoneRulesContractTest {
                         LocalDate.parse(text(move.get("toDate"))),
                         text(move.get("workoutType")));
             }
+            jdbc.update("delete from missed_reasons");
+            for (JsonNode reason : expected.path("missedReasons")) {
+                jdbc.update(
+                        "insert into missed_reasons (date, reason, edited_at, updated_at)"
+                                + " values (?, ?, current_timestamp, current_timestamp)",
+                        LocalDate.parse(text(reason.get("date"))),
+                        text(reason.get("reason")));
+            }
             // The moves went around JPA, which would answer with the ones of the case before.
             entityManager.flush();
             entityManager.clear();
@@ -245,7 +257,8 @@ class PhoneRulesContractTest {
                 actual.add(day.status() + " " + day.workoutType()
                         + (day.movedTo() == null ? "" : " to " + day.movedTo())
                         + (day.movedFrom() == null ? "" : " from " + day.movedFrom())
-                        + (day.canMoveTo() == null ? "" : " can " + day.canMoveTo()));
+                        + (day.canMoveTo() == null ? "" : " can " + day.canMoveTo())
+                        + (day.missedReason() == null ? "" : " because " + day.missedReason()));
                 // The plan of the day follows the move, also without a type to look it up by.
                 if (day.movedFrom() != null) {
                     assertThat(plans.getForDate(day.date()).orElseThrow().workoutType())
@@ -341,6 +354,7 @@ class PhoneRulesContractTest {
         dailyLogRepository.deleteAll();
         metricRepository.deleteAll();
         jdbc.update("delete from workout_moves");
+        jdbc.update("delete from missed_reasons");
         jdbc.update("delete from schedule_changes");
         jdbc.update("delete from routines");
         for (JsonNode routine : contract.get("routines")) {
@@ -412,6 +426,7 @@ class PhoneRulesContractTest {
                         metricRepository,
                         dailyLogRepository,
                         workoutRepository,
+                        missedReasonRepository,
                         workoutAnalytics(clock),
                         plans)
                 .getDashboard();
