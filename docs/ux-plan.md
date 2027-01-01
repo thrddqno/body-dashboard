@@ -225,7 +225,7 @@ Every current feature and its **one** home. A summary elsewhere links there.
 | PDF guide | Today's workout, ⋯ (web) |
 | Unfinished workout from another day | Top of Today |
 | Weight, waist, body fat entry | Today, check-in |
-| Sleep (hours or bed and wake times), steps, energy, calories, protein, pain, recovery notes | Today, check-in |
+| Sleep (hours, sleep time and wake time), why a bedtime was late, steps, energy, calories, protein, pain, recovery notes | Today, check-in |
 | "From Mi Fitness" labels | Today, check-in |
 | Week statuses | Today, week strip |
 | Weekly schedule; routine list, create, edit, duplicate, delete, reorder; muscle map | Training › Plan |
@@ -235,7 +235,7 @@ Every current feature and its **one** home. A summary elsewhere links there.
 | Year squares, totals, month by month, month picture (phone) | Training › Year |
 | Weight, waist, body fat charts, ranges and history | Progress › Body |
 | Distance to target, weekly weight change | Progress › Body |
-| Sleep, step and calorie charts; weekly averages; days logged | Progress › Daily log |
+| Sleep, step and calorie charts; when the last 14 nights were; repeated habits; weekly averages; days logged | Progress › Daily log |
 | "Workouts done" this week | Training › Plan |
 | AI summary, facts, advice, strengths, concerns, gaps, generate (web) | Progress › AI analysis |
 | Weight stages, weekly pace, calorie target, maintenance, starting point | You › Goals |
@@ -304,7 +304,9 @@ Wednesday, 30 December              [Today]      Wednesday
                                                  └──────────────────────┘
 ```
 
-- `✓` done, `✕` missed, `•` planned, `☾` rest, `–` nothing. The word always shows under the mark.
+- `✓` done, `✕` missed, `•` gym, `☾` rest, `→` moved, blank for nothing. The word always shows under the mark.
+- Above the days: the dates of the week, and how many gym days are done. Today keeps a dark badge on its date; the selected day sits on a raised pill.
+- Under the days, a card says what the selected day holds. A missed gym day can move to the first free day from there, and move back until it is done.
 - `‹ ›` changes the week. Tapping the title opens a calendar. **Today** appears only on another day.
 - Order on the phone: running workout, planned workout, check-in, finished items. Web keeps both cards in place and gives the next action the primary button.
 - A finished card shrinks to one line with a check mark.
@@ -341,12 +343,14 @@ After 6 hours the timer is replaced by "Started yesterday. Still going?" with `[
 
 **Rest day**
 ```text
-┌ Rest day ──────────────────────────────────┐
-│ Next: Lower A, tomorrow                    │
+┌ Thursday, today ───────────────────────────┐
+│ Rest day. Next gym day is Friday.          │   the card under the week
+└────────────────────────────────────────────┘
+┌────────────────────────────────────────────┐
 │ [Do a workout anyway]                      │
 └────────────────────────────────────────────┘
 ```
-The check-in is the main card. If a workout was missed this week, a second line offers "Do Upper A today (missed Monday)".
+Only the card under the week says it is a rest day; the workout card has just the buttons, and is left out on a coming day. The check-in is the main card. If a workout was missed this week, a second line offers "Do Upper A today (missed Monday)".
 
 **Missed workout (a past day)**
 ```text
@@ -383,15 +387,17 @@ OPEN (web: on the page)                     PHONE: the card is a button; it open
 │ ▸ Food   ▸ Notes   ▸ Waist, body fat │
 │ [[ Save check-in ]]                  │
 └──────────────────────────────────────┘
-DONE  ✓ Check-in · 00.0 kg · 7.5 h · 0,000 steps · Energy high      Edit
+DONE  ✓ Check-in · 00.0 kg · 7.5 h · 0,000 steps · Energy high      Edit   (phone)
 ```
+
+- On a wide screen the saved check-in is a card with a row for sleep, steps, energy and weight. Sleep and steps have a bar with a mark at the usual value: the average of the 7 days before, when at least 3 of them have one. The words are neutral, and today's steps are never called too few, because the day is not over.
 
 - **Done** means sleep and energy are recorded. Weight is the first field but optional, and it never makes a day incomplete. Steps come from the band. Food and notes are optional too.
 - Reminders, widgets and the Today card must all use this same rule.
 - The first Save with only a weight is fine. The card then says "Weight saved. Sleep and energy left."
 - Clearing a field that had a value shows "Will be cleared" beside it. Fields you did not touch are never sent.
 - Weight and the daily log stay two records. If one save fails, the message says which, and that part stays in the form.
-- "Use bed and wake times" sits under Sleep. Waist and body fat need a weight, as today.
+- Sleep time and wake time sit beside Sleep. They need no date, and fill the hours only when those are empty. After a bedtime more than an hour past its target, the form asks why. Answering is optional. Waist and body fat need a weight, as today.
 
 ### 6.5 Workout view
 
@@ -535,7 +541,9 @@ A week runs from Monday to Sunday.
 - The missed day keeps its mark. If you do Monday's workout on Wednesday, the strip shows Monday Missed and Wednesday Done, and the week counts it once.
 - Percent done compares weekly done with the scheduled days that are already Done or Missed. Days still to come are left out.
 - A workout done *before* its day is an extra, because nothing was missed yet.
-- This needs no new data: the date, routine and status decide it.
+- A **moved** gym day counts only on its new day, so the number scheduled stays the same. If the new day is missed too, that is one missed day, and it cannot move again.
+- A missed day that was made up cannot move, because it would count twice.
+- Only moves need data of their own. For the rest, the date, routine and status decide it.
 
 Shared Java and TypeScript cases in `phone-rules.json`:
 
@@ -548,6 +556,8 @@ Shared Java and TypeScript cases in `phone-rules.json`:
 | Every scheduled workout done, plus one more | all scheduled | 1 |
 | Monday missed, done the next week | 0 in both weeks | 1 in the next week |
 | Workout planned for today or later, not done | 0, and not missed | 0 |
+| Monday moved to Wednesday, not done yet | 0, and not missed | 0 |
+| Monday moved to Wednesday, missed again | 0, missed once | 0 |
 | Missed day with a saved "missed" record, and one without a record | both missed | 0 |
 
 ---

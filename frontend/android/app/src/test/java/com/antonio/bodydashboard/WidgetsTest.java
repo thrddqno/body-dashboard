@@ -19,7 +19,7 @@ public class WidgetsTest {
 
     @Test
     public void otherDaysKeepTheirStatus() {
-        for (String status : new String[] { "DONE", "MISSED", "REST", "NO_PLAN" })
+        for (String status : new String[] { "DONE", "MISSED", "MOVED", "REST", "NO_PLAN" })
             assertEquals(status, Widgets.statusOn(status, today.minusDays(1), today));
     }
 

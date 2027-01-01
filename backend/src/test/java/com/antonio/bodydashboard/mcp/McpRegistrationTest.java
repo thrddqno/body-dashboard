@@ -37,6 +37,8 @@ class McpRegistrationTest {
                         "get_workouts",
                         "get_workout_by_date",
                         "get_weekly_workout_summary",
+                        "get_sleep_timing",
+                        "get_habit_flags",
                         "get_training_plan",
                         "get_latest_analysis",
                         "create_workout",

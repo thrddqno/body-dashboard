@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronRight, CircleAlert } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError } from '../../api/client'
-import type { DailyLog, DailyLogInput, Energy, Measurement } from '../../api/contracts'
-import { energyLevels } from '../../api/contracts'
+import type { DailyLog, DailyLogInput, Energy, LateReason, Measurement } from '../../api/contracts'
+import { energyLevels, lateReasons } from '../../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../../api/queries'
 import { Confirm } from '../../components/Confirm'
 import { deletionWarning, measurementText } from '../../components/deletion'
@@ -14,8 +14,9 @@ import { ModalForm } from '../../components/ModalForm'
 import { ErrorState, Loading } from '../../components/shared'
 import { Button, Choices, Disclosure, Field, Input } from '../../components/ui'
 import { dateLabel, formatValue, hoursToMinutes, minutesToHours, shortDate, workoutType } from '../../utils/format'
-import { sleepMinutes } from '../../utils/sleep'
+import { clockOf, lateBedtime, lateReasonText, nightOf, sleepMinutes } from '../../utils/sleep'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../../utils/validation'
+import { CheckInCard } from './CheckInCard'
 import { checkedIn, stillMissing } from './model'
 
 /** Weight and the daily log stay two records, saved by one button. */
@@ -23,6 +24,7 @@ type Records = { log: DailyLog | null; metric: Measurement | null }
 type Failure = { part: 'weight' | 'deletion' | 'log'; error: Error }
 
 const energyOptions = energyLevels.map((value) => ({ value, label: workoutType(value) }))
+const lateOptions = lateReasons.map((value) => ({ value, label: lateReasonText(value) }))
 const bodyLimits = { min: 0.01, max: 9999.99, decimals: 2 }
 const text = (value: number | null | undefined) => String(value ?? '')
 
@@ -33,6 +35,9 @@ const weightValues = (metric: Measurement | null) => ({
 })
 const logValues = (log: DailyLog | null) => ({
   sleepHours: log?.sleepMinutes == null ? '' : String(minutesToHours(log.sleepMinutes, 2)),
+  sleepStart: clockOf(log?.sleepStart),
+  wakeTime: clockOf(log?.wakeTime),
+  lateReason: log?.lateReason ?? '',
   steps: text(log?.steps),
   energy: log?.energy ?? '',
   estimatedCalories: text(log?.estimatedCalories),
@@ -69,17 +74,18 @@ function CheckInForm({
   date,
   records,
   lastWeight,
-  primary,
   focus,
+  part,
   onDirty,
   onSaved,
 }: {
   date: string
   records: Records
   lastWeight?: Measurement
-  primary: boolean
-  /** Changes when the weight should get the focus. */
+  /** Changes when a field should get the focus. */
   focus?: string
+  /** The field to start at: sleep, notes, or the first one. */
+  part: string | null
   onDirty: (dirty: boolean) => void
   /** Everything was saved. */
   onSaved: () => void
@@ -89,29 +95,39 @@ function CheckInForm({
   // What the form started from. Later changes from elsewhere are merged when saving.
   const [started, setStarted] = useState(records)
   const [values, setValues] = useState(() => initial(records))
-  const [bed, setBed] = useState<{ start: string; end: string } | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [asking, setAsking] = useState(false)
   const [failures, setFailures] = useState<Failure[]>([])
-  const [open, setOpen] = useState(() => groupNames.filter((name) => groups[name].some((field) => values[field])))
+  const [open, setOpen] = useState(() =>
+    groupNames.filter((name) => groups[name].some((field) => values[field]) || (name === 'Notes' && part === 'notes')),
+  )
 
   const start = initial(started)
   const changed = (name: Name) => values[name] !== start[name]
   const weightChanged = weightNames.some(changed)
-  const logChanged =
-    Boolean(bed?.start || bed?.end) ||
-    (Object.keys(start) as Name[]).some((name) => !(weightNames as readonly Name[]).includes(name) && changed(name))
+  const logChanged = (Object.keys(start) as Name[]).some(
+    (name) => !(weightNames as readonly Name[]).includes(name) && changed(name),
+  )
   const dirty = weightChanged || logChanged
-  const minutes = bed && sleepMinutes(bed.start, bed.end)
+  const newTimes = changed('sleepStart') || changed('wakeTime')
+  // The server fills it the same way. Done here too, so the phone knows it offline.
+  const filledMinutes = newTimes && !values.sleepHours.trim() ? sleepMinutes(values.sleepStart, values.wakeTime) : null
+
+  const targets = useQuery(queries.habitTargets()).data ?? []
+  // A saved reason stays in view, so it can be changed or removed.
+  const askWhy =
+    Boolean(values.lateReason || start.lateReason) ||
+    lateBedtime(targets, date, nightOf(date, values.sleepStart, values.wakeTime).sleepStart)
 
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   useEffect(() => () => onDirty(false), [onDirty])
   useEffect(() => {
     if (!focus) return
     // After the page has moved the focus to its start.
-    const frame = requestAnimationFrame(() => form.current?.querySelector('input')?.focus())
+    const first = part === 'sleep' ? '[name=sleepStart]' : part === 'notes' ? '[name=recoveryNotes]' : 'input'
+    const frame = requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(first)?.focus())
     return () => cancelAnimationFrame(frame)
-  }, [focus])
+  }, [focus, part])
 
   const save = useMutation({
     mutationFn: async (send: {
@@ -153,7 +169,6 @@ function CheckInForm({
         ...(metric !== undefined && weightValues(metric)),
         ...(log && logValues(log)),
       }))
-      if (log) setBed(null)
       setFailures(failed)
       if (failed.length) return
       toast.success(
@@ -185,17 +200,24 @@ function CheckInForm({
   function submit(event?: FormEvent, confirmed = false) {
     event?.preventDefault()
     if (pending || !dirty) return
+    // A half-typed time reads as empty, and would clear the saved one.
+    const unfinished = (name: Name) =>
+      form.current?.querySelector<HTMLInputElement>(`[name=${name}]`)?.validity.badInput
+        ? 'Finish this time or clear it.'
+        : undefined
     const tooLong = (value: string) => (value.length > 4000 ? 'Use 4,000 characters or fewer.' : undefined)
     const problems = fieldErrors({
       weightKg:
         !weightChanged || deleting ? undefined : numberError(values.weightKg, { ...bodyLimits, required: true }),
       waistCm: numberError(values.waistCm, bodyLimits),
       bodyFatPercentage: numberError(values.bodyFatPercentage, { ...bodyLimits, max: 100 }),
-      sleepHours: bed
-        ? minutes == null
-          ? 'Enter different bed and wake times.'
-          : undefined
-        : numberError(values.sleepHours, { min: 0, max: 24, decimals: 2 }),
+      sleepHours: numberError(values.sleepHours, { min: 0, max: 24, decimals: 2 }),
+      sleepStart: unfinished('sleepStart'),
+      wakeTime:
+        unfinished('wakeTime') ??
+        (values.wakeTime && values.wakeTime === values.sleepStart
+          ? 'Enter different sleep and wake times.'
+          : undefined),
       steps: numberError(values.steps, integerLimits),
       estimatedCalories: numberError(values.estimatedCalories, integerLimits),
       estimatedProteinGrams: numberError(values.estimatedProteinGrams, integerLimits),
@@ -223,13 +245,13 @@ function CheckInForm({
     const note = (name: 'painNotes' | 'recoveryNotes') =>
       changed(name) ? values[name].trim() || null : (log?.[name] ?? null)
     const input: DailyLogInput = {
-      sleepMinutes: bed
-        ? minutes
-        : changed('sleepHours')
-          ? hours == null
-            ? null
-            : hoursToMinutes(hours)
-          : (log?.sleepMinutes ?? null),
+      sleepMinutes:
+        filledMinutes ??
+        (changed('sleepHours') ? (hours == null ? null : hoursToMinutes(hours)) : (log?.sleepMinutes ?? null)),
+      ...(newTimes
+        ? nightOf(date, values.sleepStart, values.wakeTime)
+        : { sleepStart: log?.sleepStart ?? null, wakeTime: log?.wakeTime ?? null }),
+      lateReason: (values.lateReason || null) as LateReason | null,
       steps: numberFrom(values.steps),
       energy: (values.energy || null) as Energy | null,
       estimatedCalories: numberFrom(values.estimatedCalories),
@@ -252,26 +274,35 @@ function CheckInForm({
     {},
     ...failures.map(({ error }) => (error instanceof ApiError ? error.fieldErrors : {})),
   ) as Record<string, string | undefined>
-  const field = (name: Name, label: string, server: string, options: { hint?: string; whole?: boolean } = {}) => {
+  const field = (
+    name: Name,
+    label: string,
+    server: string,
+    options: { hint?: string; whole?: boolean; time?: boolean } = {},
+  ) => {
     const imported = started.log?.importedFields?.includes(server) && !changed(name)
     return (
       <Field
         label={label}
         error={errors[name] || refused[`values.${server}`] || refused[server]}
         hint={
-          start[name] && !values[name].trim()
-            ? name === 'weightKg'
-              ? 'Will be deleted'
-              : 'Will be cleared'
-            : imported
-              ? 'From Mi Fitness'
-              : options.hint
+          name === 'sleepHours' && filledMinutes != null
+            ? `Will be ${formatValue(minutesToHours(filledMinutes, 2), 'h')}, from your times`
+            : start[name] && !values[name].trim()
+              ? name === 'weightKg'
+                ? 'Will be deleted'
+                : 'Will be cleared'
+              : imported
+                ? 'From Mi Fitness'
+                : options.hint
         }
       >
         {(props) => (
           <Input
             {...props}
-            inputMode={options.whole ? 'numeric' : 'decimal'}
+            {...(options.time
+              ? { type: 'time', name }
+              : { inputMode: options.whole ? ('numeric' as const) : ('decimal' as const) })}
             autoComplete="off"
             value={values[name]}
             onChange={(event) => update(name, event.target.value)}
@@ -289,6 +320,7 @@ function CheckInForm({
       {(props) => (
         <textarea
           {...props}
+          name={name}
           className="control"
           rows={3}
           value={values[name]}
@@ -314,45 +346,30 @@ function CheckInForm({
           {field('weightKg', 'Weight (kg)', 'weightKg', {
             hint: lastWeight && `Last ${formatValue(lastWeight.weightKg, 'kg')}, ${shortDate(lastWeight.date)}`,
           })}
-          {bed ? (
-            <>
-              {(['start', 'end'] as const).map((side) => (
-                <Field
-                  key={side}
-                  label={side === 'start' ? 'To bed' : 'Awake'}
-                  error={side === 'end' ? errors.sleepHours : undefined}
-                  hint={
-                    side === 'end' && minutes != null
-                      ? `${formatValue(minutesToHours(minutes), 'h')} of sleep`
-                      : undefined
-                  }
-                >
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="time"
-                      value={bed[side]}
-                      onChange={(event) => setBed({ ...bed, [side]: event.target.value })}
-                    />
-                  )}
-                </Field>
-              ))}
-            </>
-          ) : (
-            field('sleepHours', 'Sleep (hours)', 'sleepMinutes')
-          )}
+          {field('sleepHours', 'Sleep (hours)', 'sleepMinutes')}
+          {field('sleepStart', 'Sleep time', 'sleepStart', { time: true })}
+          {field('wakeTime', 'Wake time', 'wakeTime', { time: true })}
           {field('steps', 'Steps', 'steps', { whole: true })}
         </div>
-        <button
-          type="button"
-          className="text-link sleep-mode"
-          onClick={() => {
-            setBed(bed ? null : { start: '', end: '' })
-            setErrors((current) => ({ ...current, sleepHours: '' }))
-          }}
-        >
-          {bed ? 'Enter hours of sleep instead' : 'Use bed and wake times'}
-        </button>
+        {askWhy && (
+          <Field
+            label="Why so late? (optional)"
+            error={refused['values.lateReason']}
+            hint={start.lateReason && !values.lateReason ? 'Will be cleared' : undefined}
+          >
+            {({ id, 'aria-describedby': describedBy }) => (
+              <Choices
+                id={id}
+                aria-describedby={describedBy}
+                label="Why so late?"
+                clearable
+                options={lateOptions}
+                value={(values.lateReason || null) as LateReason | null}
+                onChange={(value) => update('lateReason', value ?? '')}
+              />
+            )}
+          </Field>
+        )}
         <Field
           label="Energy"
           error={refused['values.energy']}
@@ -414,7 +431,7 @@ function CheckInForm({
             <Button onClick={() => submit()}>Try again</Button>
           </div>
         )}
-        <Button type="submit" variant={primary ? 'primary' : 'secondary'} className="hero-action" disabled={!dirty}>
+        <Button type="submit" variant="primary" className="hero-action" disabled={!dirty}>
           {pending ? 'Saving…' : 'Save check-in'}
         </Button>
         {started.metric && (
@@ -435,23 +452,11 @@ function CheckInForm({
   )
 }
 
-function Summary({ log, metric }: Records) {
-  return [
-    metric && formatValue(metric.weightKg, 'kg'),
-    log?.sleepMinutes != null && formatValue(minutesToHours(log.sleepMinutes), 'h'),
-    log?.steps != null && `${formatValue(log.steps)} steps`,
-    log?.energy && `Energy ${workoutType(log.energy).toLowerCase()}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 /** `?check-in` opens it, so widgets, reminders and Ctrl K can, and Android's back button closes the sheet. */
 export function CheckIn({
   date,
   today,
   recent,
-  primary,
   mobile,
   onDirty,
   unsaved,
@@ -460,7 +465,6 @@ export function CheckIn({
   today: string
   /** Newest first. */
   recent: Measurement[]
-  primary: boolean
   mobile: boolean
   onDirty: (dirty: boolean) => void
   unsaved: { ask: (go: () => void) => void; release: () => void }
@@ -468,21 +472,22 @@ export function CheckIn({
   const navigate = useNavigate()
   const { key, state } = useLocation() as { key: string; state: { opened?: boolean } | null }
   const [search, setSearch] = useSearchParams()
-  const asked = search.has('check-in')
-  const [editing, setEditing] = useState(false)
+  const part = search.get('check-in')
+  const asked = part !== null
   const log = useQuery(queries.dailyLog(date))
   const metrics = useQuery(queries.measurements({ from: date, to: date }))
   const failed = [log, metrics].find((query) => query.isError)
 
   if (failed) return <ErrorState error={failed.error} retry={() => void failed.refetch()} />
-  if (log.data === undefined || !metrics.data) return <Loading label="Loading check-in" />
+  if (log.data === undefined || !metrics.data)
+    return (
+      <section className="check-card panel" aria-label="Check-in">
+        <Loading label="Loading check-in" />
+      </section>
+    )
 
   const records: Records = { log: log.data, metric: metrics.data[0] ?? null }
-  const done = checkedIn(records.log)
-  const started = records.metric != null || records.log != null
   const close = () => {
-    setEditing(false)
-    if (!asked) return
     unsaved.release()
     if (state?.opened) void navigate(-1)
     else
@@ -491,64 +496,27 @@ export function CheckIn({
           params.delete('check-in')
           return params
         },
-        { replace: true },
+        { replace: true, preventScrollReset: true },
       )
   }
+  const previous = recent.find((item) => item.date < date)
   const form = (
     <CheckInForm
       date={date}
       records={records}
-      lastWeight={recent.find((item) => item.date < date)}
-      primary={primary || mobile}
+      lastWeight={previous}
       focus={asked ? key : undefined}
+      part={part}
       onDirty={onDirty}
-      onSaved={() => {
-        // Another save may follow while something is left, so the website keeps the form open.
-        if (mobile || asked || editing) close()
-      }}
+      onSaved={close}
     />
   )
-  const openUrl = `/?${date === today ? '' : `date=${date}&`}check-in`
-  const line = (
-    <section className="today-card day-line" aria-label="Check-in">
-      <div>
-        <Check size={20} className="done-mark" aria-label="Done:" />
-        <span>
-          <Summary {...records} />
-        </span>
-        {mobile ? (
-          <Button asChild variant="ghost">
-            <Link to={openUrl} state={{ opened: true }} aria-label="Edit check-in">
-              Edit
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="ghost" aria-label="Edit check-in" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-        )}
-      </div>
-    </section>
-  )
+  const card = <CheckInCard date={date} today={today} {...records} previous={previous} />
 
   if (mobile)
     return (
       <>
-        {done ? (
-          line
-        ) : (
-          <section className="phone-list" aria-label="Check-in">
-            <Link className="phone-row" to={openUrl} state={{ opened: true }}>
-              <span className="row-text">
-                <strong>Check in</strong>
-                <span className="muted small">
-                  {started ? stillMissing(records.log, records.metric != null) : 'Weight, sleep, energy'}
-                </span>
-              </span>
-              <ChevronRight size={20} className="row-end" aria-hidden="true" />
-            </Link>
-          </section>
-        )}
+        {card}
         <ModalForm
           mobile
           open={asked}
@@ -560,18 +528,15 @@ export function CheckIn({
         </ModalForm>
       </>
     )
-  if (done && !editing && !asked) return line
+  if (!asked) return card
   return (
-    <section className="today-card panel" aria-label="Check-in">
+    <section className="check-card panel" aria-label="Check-in">
       <header className="panel-heading">
         <h2>Check-in</h2>
-        {done && (
-          <Button variant="ghost" onClick={() => unsaved.ask(close)}>
-            Close
-          </Button>
-        )}
+        <Button variant="ghost" onClick={() => unsaved.ask(close)}>
+          Close
+        </Button>
       </header>
-      {started && !done && <p className="muted small">{stillMissing(records.log, records.metric != null)}</p>}
       {form}
     </section>
   )

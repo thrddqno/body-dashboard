@@ -1,31 +1,34 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, Dumbbell, Pencil, Share2 } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { CircleCheck, Pencil, Share2 } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isApp } from '../api/client'
 import type { Workout, WorkoutStatus } from '../api/contracts'
 import { invalidateRecordViews, queries, queryKeys } from '../api/queries'
 import { Empty, ErrorState, Loading, NotFound, PageHeader, Panel, Status } from '../components/shared'
-import { CompareBars, Compared, Tile, Tiles } from '../components/tiles'
-import { Button, Field, SelectField, Table } from '../components/ui'
+import { Button, Field, SelectField } from '../components/ui'
 import { WorkoutEditor } from '../features/workout-editor/WorkoutEditor'
 import { SettingsList } from '../features/settings/SettingsList'
-import { counted, timeBefore, workoutFacts } from '../features/workouts/facts'
 import { isRest } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
+import { EverySet, LastWorkouts, WorkoutTotals } from '../features/workouts/WorkoutSets'
+import { WorkoutValues } from '../features/workouts/WorkoutValues'
 import { mobileMedia, useMedia } from '../hooks/useMedia'
 import { useSave } from '../hooks/useSave'
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges'
-import { durationText, formatValue, fullDate, shortDate, workoutType } from '../utils/format'
+import { durationText, fullDate, workoutType } from '../utils/format'
 
 const ShareWorkout = isApp ? lazy(() => import('../local/ShareWorkout')) : null
 
-function WorkoutStatusPanel({ workout }: { workout: Workout }) {
+function WorkoutStatusPanel({ workout, onDirty }: { workout: Workout; onDirty: (dirty: boolean) => void }) {
   const cache = useQueryClient()
   const mobile = useMedia(mobileMedia)
   const id = String(workout.id)
   const [status, setStatus] = useState(workout.status)
-  const unsaved = useUnsavedChanges(status !== workout.status, 'The new status will not be saved.')
+  useEffect(() => {
+    onDirty(status !== workout.status)
+    return () => onDirty(false)
+  }, [status, workout.status, onDirty])
   const save = useSave({
     save: (selected: WorkoutStatus) => api.updateStatus(id, selected),
     success: 'Workout status updated.',
@@ -86,7 +89,6 @@ function WorkoutStatusPanel({ workout }: { workout: Workout }) {
         </Button>
         {save.isError && <ErrorState error={save.error} retry={save.retry} />}
       </form>
-      {unsaved.question}
     </Panel>
   )
 }
@@ -116,48 +118,73 @@ function EditWorkout({ workout, onCancel }: { workout: Workout; onCancel: () => 
   return <WorkoutEditor date={workout.date} plan={matchingPlan} workout={workout} onCancel={onCancel} />
 }
 
-/** What was done, beside the last workout of the same name. */
-function WorkoutTiles({ workout }: { workout: Workout }) {
-  const all = useQuery(queries.workouts()).data
-  const before = all && timeBefore(workout, all)
-  const when = before ? `on ${shortDate(before.date)}` : ''
-  const { volumeKg, sets, durationMinutes, newRecords } = workout
+/** Every set, then what else was saved with the workout. */
+function WorkoutView({ workout }: { workout: Workout }) {
+  const mobile = useMedia(mobileMedia)
+  const [open, setOpen] = useState<'note' | 'time' | null>(null)
+  const [dirty, setDirty] = useState({ status: false, value: false })
+  const statusDirty = useCallback((status: boolean) => setDirty((current) => ({ ...current, status })), [])
+  const valueDirty = useCallback((value: boolean) => setDirty((current) => ({ ...current, value })), [])
+  const unsaved = useUnsavedChanges(dirty.status || dirty.value, 'What you changed will not be saved.')
+  const { notes, durationMinutes } = workout
+  const rest = isRest(workout.workoutType)
+  const totals = workout.status === 'COMPLETED' && workout.sets > 0
   return (
-    <Tiles label="Workout totals">
-      <Tile title="Kg lifted" icon={Dumbbell} value={Math.round(volumeKg)} size="lead">
-        <Compared now={Math.round(volumeKg)} before={before && Math.round(before.volumeKg)} when={when} />
-        <CompareBars
-          rows={[
-            { label: 'This time', value: volumeKg },
-            { label: 'Last time', value: before?.volumeKg },
-          ]}
-        />
-        {newRecords > 0 && <p className="small">{counted(newRecords, 'new record')}</p>}
-      </Tile>
-      <Tile title="Sets" value={sets}>
-        <Compared now={sets} before={before?.sets} when={when} />
-      </Tile>
-      <Tile title="Time" value={durationMinutes ? durationText(durationMinutes) : null}>
-        <Compared now={durationMinutes} before={before?.durationMinutes} unit="min" when={when} />
-      </Tile>
-    </Tiles>
+    <div className="page-stack">
+      {totals && <WorkoutTotals workout={workout} />}
+      <div className="detail-grid">
+        <div className="page-stack">
+          {workout.exercises.length ? (
+            <EverySet workout={workout} mobile={mobile} />
+          ) : (
+            !rest && (
+              <Panel title="Exercises">
+                <Empty message="No exercises were recorded." />
+              </Panel>
+            )
+          )}
+          {totals && <LastWorkouts workout={workout} />}
+        </div>
+        <div className="page-stack">
+          {!rest && (
+            <Panel title="Time" className="workout-value">
+              <p className="muted">{durationMinutes ? durationText(durationMinutes) : 'Not recorded'}</p>
+              <Button onClick={() => setOpen('time')}>{durationMinutes ? 'Change time' : 'Add time'}</Button>
+            </Panel>
+          )}
+          <Panel title="Notes" className="workout-value">
+            {notes ? <p className="record-notes">{notes}</p> : <p className="muted">No notes yet</p>}
+            <Button onClick={() => setOpen('note')}>{notes ? 'Change note' : 'Add a note'}</Button>
+          </Panel>
+          <WorkoutStatusPanel key={workout.status} workout={workout} onDirty={statusDirty} />
+        </div>
+      </div>
+      <WorkoutValues
+        workout={workout}
+        open={open}
+        close={() => setOpen(null)}
+        mobile={mobile}
+        onDirty={valueDirty}
+        ask={unsaved.ask}
+      />
+      {unsaved.question}
+    </div>
   )
 }
 
 function WorkoutDetails({ workout }: { workout: Workout }) {
   const [editing, setEditing] = useState(false)
   const completed = workout.status === 'COMPLETED'
-  const totals = completed && workout.sets > 0 && !editing
   return (
     <>
       <PageHeader
         back="/training/history"
         title={workoutType(workout.workoutType)}
         description={
-          <>
+          <span className="workout-date">
             <time dateTime={workout.date}>{fullDate(workout.date)}</time>
-            {!totals && workoutFacts(workout).map((fact) => `, ${fact}`)}
-          </>
+            {!editing && <Status status={workout.status} done={completed} />}
+          </span>
         }
         action={
           !editing && (
@@ -181,56 +208,7 @@ function WorkoutDetails({ workout }: { workout: Workout }) {
       {editing ? (
         <EditWorkout workout={workout} onCancel={() => setEditing(false)} />
       ) : (
-        <div className="detail-grid">
-          <div className="page-stack">
-            {totals && <WorkoutTiles workout={workout} />}
-            {workout.exercises.length ? (
-              workout.exercises.map((exercise) => (
-                <Panel key={exercise.id} title={exercise.exerciseName}>
-                  {exercise.sets.length ? (
-                    <Table
-                      label={`${exercise.exerciseName} sets`}
-                      className={exercise.sets.some((set) => set.warmup) ? '' : 'only-working'}
-                    >
-                      <thead>
-                        <tr>
-                          <th scope="col">Set</th>
-                          <th scope="col">Load (kg)</th>
-                          <th scope="col">Reps</th>
-                          <th scope="col">RIR</th>
-                          <th scope="col">Set type</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {exercise.sets.map((set) => (
-                          <tr key={set.id}>
-                            <th scope="row">{set.setNumber}</th>
-                            <td>{formatValue(set.weightKg)}</td>
-                            <td>{formatValue(set.reps)}</td>
-                            <td>{formatValue(set.rir)}</td>
-                            <td>{set.warmup ? 'Warm-up' : 'Working'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  ) : (
-                    <Empty message="No sets were recorded for this exercise." />
-                  )}
-                </Panel>
-              ))
-            ) : (
-              <Panel title="Exercises">
-                <Empty message="No exercises were recorded." />
-              </Panel>
-            )}
-          </div>
-          <div className="page-stack">
-            <WorkoutStatusPanel key={workout.status} workout={workout} />
-            <Panel title="Session notes">
-              {workout.notes ? <p className="record-notes">{workout.notes}</p> : <Empty message="No notes recorded." />}
-            </Panel>
-          </div>
-        </div>
+        <WorkoutView workout={workout} />
       )}
     </>
   )

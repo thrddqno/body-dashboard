@@ -1,6 +1,11 @@
 export type WorkoutStatus = 'PLANNED' | 'COMPLETED' | 'MISSED'
 export const energyLevels = ['VERY_LOW', 'LOW', 'AVERAGE', 'HIGH', 'VERY_HIGH'] as const
 export type Energy = (typeof energyLevels)[number]
+export const lateReasons = ['CODING', 'PHONE', 'GAMING', 'WORK', 'SOCIAL', 'CANT_SLEEP', 'OTHER'] as const
+export type LateReason = (typeof lateReasons)[number]
+/** What got in the way of a workout. Not the same as a late reason, which is about a bedtime. */
+export const missedReasons = ['SLEPT_LATE', 'LOW_ENERGY', 'NO_TIME', 'SICK_OR_SORE', 'OTHER'] as const
+export type MissedReason = (typeof missedReasons)[number]
 
 export interface SetInput {
   setNumber: number
@@ -53,14 +58,6 @@ export interface Workout extends WorkoutSummary {
   newRecords: number
 }
 
-export interface WorkoutPage {
-  workouts: Workout[]
-  page: number
-  pageSize: number
-  totalElements: number
-  totalPages: number
-}
-
 export interface PlanExercise {
   name: string
   sets: number | null
@@ -101,7 +98,8 @@ export interface Routine extends RoutineInput {
   optional: string[]
 }
 
-export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+export const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
+export type Weekday = (typeof weekdays)[number]
 /** Routine IDs by weekday. Null means rest. */
 export type Schedule = Partial<Record<Weekday, string | null>>
 
@@ -137,6 +135,10 @@ export interface DailyLogInput {
   recoveryNotes: string | null
   estimatedCalories: number | null
   estimatedProteinGrams: number | null
+  /** Local date-times. The log's date is the date of `wakeTime`. Missing from a server that does not have them yet. */
+  sleepStart?: string | null
+  wakeTime?: string | null
+  lateReason?: LateReason | null
 }
 
 export interface DailyLog extends DailyLogInput {
@@ -148,12 +150,116 @@ export interface DailyLog extends DailyLogInput {
   importedFields?: string[]
 }
 
+/** Averages of the seven days before a day. Null when too few of them have a value. */
+export interface UsualDay extends DateRange {
+  sleepMinutes: number | null
+  steps: number | null
+}
+
+/** As they stood on a day. Nothing recorded for a later day is in it. */
+export interface DayTrends {
+  date: string
+  weight: {
+    /** Of the weigh-ins in the seven days up to the date. */
+    averageKg: number | null
+    weekBeforeKg: number | null
+    /** The weigh-ins of the last three weeks, oldest first. */
+    points: { date: string; weightKg: number; averageKg: number | null }[]
+  }
+  /** The last three days, oldest first, also those without times. */
+  nights: { date: string; sleepStart: string | null; wakeTime: string | null; sleepMinutes: number | null }[]
+  /** Of the week so far, like the steps. */
+  averageSleepMinutes: number | null
+  /** Monday to the date. Null was not recorded, which is not zero. */
+  steps: { average: number | null; weekBefore: number | null; days: { date: string; steps: number | null }[] }
+}
+
+export interface SleepTiming extends DateRange {
+  /** Days with at least one of the two times, oldest first. */
+  nights: (Pick<DailyLog, 'date' | 'sleepMinutes'> & { sleepStart: string | null; wakeTime: string | null })[]
+  /** Clock times, or null without any wake time. */
+  averageWakeTime: string | null
+  earliestWakeTime: string | null
+  latestWakeTime: string | null
+  /** Days up to today without both times. */
+  nightsMissingTimes: number
+}
+
+/** Clock times for one day of waking up. A bedtime that is not before the wake time is the evening before. */
+export type SleepTarget = { bedtime: string; wakeTime: string }
+
+export interface HabitTargetsInput {
+  sleep: Partial<Record<Weekday, SleepTarget>>
+  dailySteps: number | null
+}
+/** Applies from `startsOn` until the next set starts. */
+export interface HabitTargets extends HabitTargetsInput {
+  startsOn: string
+}
+
+export type HabitType = 'LATE_BEDTIME' | 'IRREGULAR_WAKE' | 'SHORT_SLEEP' | 'LOW_STEPS' | 'MISSED_WORKOUTS'
+
+/** What was recorded on a day that counts toward a habit. Only the fields of that habit are present. */
+export interface HabitDay {
+  date: string
+  sleepStart?: string
+  targetBedtime?: string
+  wakeTime?: string
+  targetWakeTime?: string
+  minutesOff?: number
+  lateReason?: LateReason
+  sleepMinutes?: number
+  targetSleepMinutes?: number
+  steps?: number
+  targetSteps?: number
+  workoutType?: string
+}
+export interface HabitWeek extends DateRange {
+  status: 'ACTIVE' | 'CLEAR' | 'NOT_ENOUGH_DATA'
+  daysWithData: number
+  days: HabitDay[]
+}
+export interface Habit {
+  type: HabitType
+  status: HabitWeek['status']
+  trend: 'NEW' | 'CONTINUING' | 'IMPROVING' | 'RESOLVED' | 'UNKNOWN' | null
+  current: HabitWeek
+  previous: HabitWeek
+}
+export interface Habits {
+  date: string
+  habits: Habit[]
+}
+
 export interface DateRange {
   from: string
   to: string
 }
 
-export type DayStatus = 'DONE' | 'MISSED' | 'TODAY' | 'PLANNED' | 'REST' | 'NO_PLAN'
+export type DayStatus = 'DONE' | 'MISSED' | 'TODAY' | 'PLANNED' | 'REST' | 'MOVED' | 'NO_PLAN'
+
+/** A gym day done on a later rest day of the same week. */
+export interface WorkoutMove {
+  fromDate: string
+  toDate: string
+  workoutType: string
+}
+
+/** Something active outside the gym. It never counts as a gym day. */
+export interface ActivityInput {
+  date: string
+  name: string
+  minutes: number | null
+  note: string | null
+}
+export interface Activity extends ActivityInput {
+  id: string
+}
+
+export interface DayReason {
+  date: string
+  reason: MissedReason | null
+}
 
 export interface DashboardDay {
   date: string
@@ -165,6 +271,13 @@ export interface DashboardDay {
   steps: number | null
   estimatedCalories: number | null
   weightKg: number | null
+  movedTo: string | null
+  movedFrom: string | null
+  /** The day to offer for a missed workout, or null when it cannot move. */
+  canMoveTo: string | null
+  /** Only on a missed day. */
+  missedReason: MissedReason | null
+  activities: Activity[]
 }
 
 export interface Dashboard {
@@ -208,6 +321,8 @@ export interface WeeklyAnalytics {
   }
   /** Scheduled workouts only. Extra ones are finished workouts beyond the schedule. */
   training: {
+    /** How many the whole week holds. A moved one counts once. */
+    scheduledWorkouts: number
     completedWorkouts: number
     missedWorkouts: number
     adherencePercentage: number | null

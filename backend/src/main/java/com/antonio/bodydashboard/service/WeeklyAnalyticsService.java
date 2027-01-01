@@ -91,6 +91,7 @@ public class WeeklyAnalyticsService {
                 .map(value -> value.setScale(1, RoundingMode.HALF_UP))
                 .orElse(null);
         return new WeeklyAnalyticsResponse.Training(
+                training.scheduledWorkoutsThisWeek(),
                 training.completedWorkoutsThisWeek(),
                 training.missedWorkoutsThisWeek(),
                 adherencePercentage,

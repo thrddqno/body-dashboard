@@ -1,12 +1,13 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Workout } from '../api/contracts'
 import { workoutFacts } from '../features/workouts/facts'
+import { historyKey, historyUrl, type HistoryRow } from '../features/workouts/history'
+import { isRest } from '../features/workouts/rest'
 import { recordDate, workoutType } from '../utils/format'
 import { Status } from './shared'
-import { Table } from './ui'
+import { Badge, Table } from './ui'
 
-export function WorkoutTable({ workouts }: { workouts: Workout[] }) {
+export function WorkoutTable({ workouts }: { workouts: HistoryRow[] }) {
   return (
     <Table label="Workout history" className="history-table">
       <thead>
@@ -19,9 +20,9 @@ export function WorkoutTable({ workouts }: { workouts: Workout[] }) {
       </thead>
       <tbody>
         {workouts.map((workout) => (
-          <tr key={workout.id}>
+          <tr key={historyKey(workout)}>
             <th scope="row">
-              <Link className="table-link" to={`/training/workouts/${workout.id}`}>
+              <Link className="table-link" to={historyUrl(workout)}>
                 {workoutType(workout.workoutType)}
                 <ArrowUpRight size={13} aria-hidden="true" />
               </Link>
@@ -29,9 +30,7 @@ export function WorkoutTable({ workouts }: { workouts: Workout[] }) {
             <td>
               <time dateTime={workout.date}>{recordDate(workout.date)}</time>
             </td>
-            <td>
-              <Status status={workout.status} />
-            </td>
+            <td>{isRest(workout.workoutType) ? <Badge>Rest</Badge> : <Status status={workout.status} />}</td>
             <td className="muted">{workoutFacts(workout).join(', ') || '–'}</td>
           </tr>
         ))}

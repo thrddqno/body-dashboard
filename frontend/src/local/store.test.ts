@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   DailyLog,
   Dashboard,
+  DashboardDay,
   Measurement,
   Routine,
   Schedule,
@@ -165,6 +166,121 @@ describe('routines on the phone', () => {
   })
 })
 
+describe('moved workouts on the phone', () => {
+  // Monday is a gym day, the rest of the week is free.
+  const monday = '2026-01-05'
+  const wednesday = '2026-01-07'
+  const friday = '2026-01-09'
+  const move = { fromDate: monday, toDate: wednesday, workoutType: 'UPPER_A' }
+  const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
+  const schedule = days.map((dayOfWeek, index) => ({
+    dayOfWeek,
+    startsOn: '1970-01-01',
+    routineId: index ? null : 'r1',
+  }))
+  const from = (over: Partial<Reply> = {}) => reply({ schedule, ...over })
+  const week = async () => (await get<DashboardDay[]>(`/days?from=${monday}&to=2026-01-11`)).map((item) => item.status)
+  const put = (to: string) => store.handle(`/workout-moves/${monday}`, 'PUT', { to })
+  const undo = () => store.handle(`/workout-moves/${monday}`, 'DELETE')
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: new Date(`2026-01-06T12:00:00`), toFake: ['Date'] })
+    await store.acknowledge(from())
+    return () => vi.useRealTimers()
+  })
+
+  it('moves and undoes offline as one change, and keeps the logged workouts', async () => {
+    expect(await get(`/days?from=${monday}&to=${monday}`)).toMatchObject([{ status: 'MISSED', canMoveTo: wednesday }])
+    await expect(put(friday)).rejects.toMatchObject({ status: 400 })
+    expect(await put(wednesday)).toEqual(move)
+    expect(await week()).toEqual(['MOVED', 'REST', 'PLANNED', 'REST', 'REST', 'REST', 'REST'])
+    expect(await get(`/training-plans/${wednesday}`)).toMatchObject({ workoutType: 'UPPER_A' })
+    expect(await get(`/analytics/weekly?date=${monday}`)).toMatchObject({
+      training: { scheduledWorkouts: 1, completedWorkouts: 0, missedWorkouts: 0 },
+    })
+    expect(await ops()).toMatchObject([{ type: 'SAVE_MOVE', date: monday, body: { to: wednesday }, base: null }])
+    await undo()
+    expect((await week())[0]).toBe('MISSED')
+    expect(await get('/workouts')).toEqual([])
+  })
+
+  it('survives a reload and an older server, and sends an undo with what it knew', async () => {
+    await put(wednesday)
+    const op = await take()
+    await store.acknowledge(from({ results: [answer(op)], workoutMoves: [move] }))
+    expect((await week())[0]).toBe('MOVED')
+    await undo()
+    expect(await take()).toMatchObject({ type: 'SAVE_MOVE', date: monday, body: { to: null }, base: { to: wednesday } })
+    expect((await week())[0]).toBe('MISSED')
+  })
+
+  it('refuses to undo once the moved workout is done', async () => {
+    await store.acknowledge(from({ workoutMoves: [move] }))
+    await store.handle('/workouts', 'POST', { ...session, date: wednesday, status: 'COMPLETED' })
+    await expect(undo()).rejects.toMatchObject({ status: 400 })
+    expect(await week()).toMatchObject(['MOVED', 'REST', 'DONE', 'REST', 'REST', 'REST', 'REST'])
+    expect((await ops()).map((op) => op.type)).toEqual(['SAVE_WORKOUT'])
+  })
+
+  it('restores the day when the server refuses, and the other changes still count', async () => {
+    await put(wednesday)
+    await saveLog({ steps: 5000 })
+    const { ops: sent } = await store.takeWaiting(100)
+    await store.acknowledge(
+      from({ results: [answer(sent[0]!, 'REJECTED'), answer(sent[1]!)], dailyLogs: [serverLog({ steps: 5000 })] }),
+    )
+    expect((await week()).slice(0, 3)).toEqual(['MISSED', 'REST', 'REST'])
+    expect(await ops()).toEqual([])
+    expect((await get<DailyLog>(`/daily-logs/${day}`)).steps).toBe(5000)
+    expect(await store.attention()).toMatchObject([{ op: { type: 'SAVE_MOVE' }, status: 'REJECTED' }])
+  })
+
+  it('keeps why a day was missed, changes it in place, and hides it once the workout is done', async () => {
+    const why = (reason: string | null) => store.handle(`/missed-reasons/${monday}`, 'PUT', { reason })
+    const shown = async () => (await get<DashboardDay[]>(`/days?from=${monday}&to=${monday}`))[0]!.missedReason
+    await expect(store.handle(`/missed-reasons/${friday}`, 'PUT', { reason: 'OTHER' })).rejects.toMatchObject({
+      status: 400,
+    })
+    await why('NO_TIME')
+    await why('SLEPT_LATE')
+    expect(await shown()).toBe('SLEPT_LATE')
+    expect(await get('/workouts')).toEqual([])
+    const op = await take()
+    expect(op).toMatchObject({ type: 'SAVE_MISSED_REASON', date: monday, body: { reason: 'SLEPT_LATE' }, base: null })
+    await store.acknowledge(from({ results: [answer(op)], missedReasons: [{ date: monday, reason: 'SLEPT_LATE' }] }))
+    expect(await shown()).toBe('SLEPT_LATE')
+
+    await why(null)
+    expect(await shown()).toBeNull()
+    expect(await ops()).toMatchObject([{ body: { reason: null }, base: { reason: 'SLEPT_LATE' } }])
+    await why('OTHER')
+    await store.handle('/workouts', 'POST', { ...session, date: monday, status: 'COMPLETED' })
+    expect(await shown()).toBeNull()
+  })
+
+  it('keeps an activity offline, edits it in place, and deletes it', async () => {
+    const id = crypto.randomUUID()
+    const activity = { date: wednesday, name: 'Badminton', minutes: null, note: null }
+    const shown = async () => (await get<DashboardDay[]>(`/days?from=${wednesday}&to=${wednesday}`))[0]!.activities
+    await store.handle(`/activities/${id}`, 'PUT', activity)
+    await store.handle(`/activities/${id}`, 'PUT', { ...activity, minutes: 90 })
+    expect(await shown()).toMatchObject([{ id, name: 'Badminton', minutes: 90 }])
+    const op = await take()
+    expect(op).toMatchObject({ type: 'SAVE_ACTIVITY', clientId: id, body: { minutes: 90, deleted: false }, base: null })
+    await store.acknowledge(from({ results: [answer(op)], activities: [{ id, ...activity, minutes: 90 }] }))
+
+    await store.handle(`/activities/${id}`, 'DELETE')
+    expect(await shown()).toEqual([])
+    expect(await ops()).toMatchObject([{ body: { minutes: 90, deleted: true }, base: { minutes: 90, deleted: false } }])
+    expect(await get('/workouts')).toEqual([])
+  })
+
+  it('sends a move after the change of the week it needs, and one from before it first', async () => {
+    await put(wednesday)
+    await store.handle('/schedule', 'PUT', { FRIDAY: 'r2' })
+    expect((await store.takeWaiting(100)).ops.map((op) => op.type)).toEqual(['SAVE_MOVE', 'SAVE_SCHEDULE'])
+  })
+})
+
 describe('records on the phone', () => {
   it('answers the screens offline and queues every change', async () => {
     await store.acknowledge(reply())
@@ -290,6 +406,18 @@ describe('health readings', () => {
     expect(await ops()).toMatchObject([{ base: null, body: { energy: 'HIGH', steps: null, sleepMinutes: null } }])
     expect(await log()).toMatchObject({ energy: 'HIGH', steps: 5000 })
   })
+  it('answer when the nights were, and stay out of a change to another field', async () => {
+    const night = { sleepStart: '2026-01-04T23:30:00', wakeTime: `${day}T06:00:00` }
+    await store.setHealth([{ date: day, ...night }])
+    expect(await log()).toMatchObject({ ...night, importedFields: ['sleepStart', 'wakeTime'] })
+    expect(await get(`/analytics/sleep-timing?from=${day}&to=${day}`)).toMatchObject({
+      nights: [{ date: day, ...night }],
+      averageWakeTime: '06:00:00',
+      nightsMissingTimes: 0,
+    })
+    await saveLog({ ...(await log()), energy: 'HIGH' }, await log())
+    expect(await ops()).toMatchObject([{ body: { energy: 'HIGH', sleepStart: null, wakeTime: null } }])
+  })
   it('queue nothing when their form is saved as it was', async () => {
     await saveLog(await log(), await log())
     expect(await ops()).toEqual([])
@@ -305,6 +433,16 @@ describe('health readings', () => {
 })
 
 describe('sync', () => {
+  it('shows habits and targets as last synced, and none from an older server', async () => {
+    const targets = [{ startsOn: day, sleep: {}, dailySteps: 8000 }]
+    await store.acknowledge(reply({ habits: { date: day, habits: [] }, habitTargets: targets }))
+    expect(await get('/habits')).toEqual({ date: day, habits: [] })
+    expect(await get('/habits/targets')).toEqual(targets)
+    await store.acknowledge(reply())
+    await expect(get('/habits')).rejects.toMatchObject({ status: 404 })
+    expect(await get('/habits/targets')).toEqual([])
+  })
+
   it('keeps the phone ID of a workout after the server gives it a number', async () => {
     const created = (await store.handle('/workouts', 'POST', session)) as Workout
     const op = await take()

@@ -51,6 +51,6 @@ class DailyLogServiceTest {
     }
 
     private DailyLogRequest request() {
-        return new DailyLogRequest(420, 8000, EnergyLevel.HIGH, null, null, 2200, 140);
+        return new DailyLogRequest(420, 8000, EnergyLevel.HIGH, null, null, 2200, 140, null, null, null);
     }
 }

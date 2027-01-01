@@ -9,11 +9,14 @@ import com.antonio.bodydashboard.dto.DailyLogChanges;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
 import com.antonio.bodydashboard.dto.DailyLogResponse;
 import com.antonio.bodydashboard.dto.ExerciseSetRequest;
+import com.antonio.bodydashboard.dto.HabitTargetsRequest;
+import com.antonio.bodydashboard.dto.HabitTargetsResponse;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
 import com.antonio.bodydashboard.entity.EnergyLevel;
+import com.antonio.bodydashboard.entity.SleepTarget;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
 import com.antonio.bodydashboard.exception.PersistenceConstraintViolation;
@@ -22,11 +25,14 @@ import com.antonio.bodydashboard.repository.DailyLogRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
+import com.antonio.bodydashboard.service.HabitTargetsService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -90,7 +96,26 @@ class PostgresPersistenceIT {
     private WorkoutService workoutService;
 
     @Autowired
+    private HabitTargetsService habitTargetsService;
+
+    @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Test
+    void replacesOneSetOfHabitTargetsAndKeepsTheOthers() {
+        LocalDate monday = LocalDate.of(2040, 1, 2);
+        SleepTarget night = new SleepTarget(LocalTime.of(23, 30), LocalTime.of(6, 45));
+        habitTargetsService.save(
+                monday, new HabitTargetsRequest(Map.of(DayOfWeek.MONDAY, night, DayOfWeek.FRIDAY, night), 8000));
+        habitTargetsService.save(monday.plusDays(7), new HabitTargetsRequest(Map.of(), 9000));
+        SleepTarget later = new SleepTarget(LocalTime.of(0, 30), LocalTime.of(8, 0));
+        habitTargetsService.save(monday, new HabitTargetsRequest(Map.of(DayOfWeek.MONDAY, later), null));
+
+        assertThat(habitTargetsService.getAll())
+                .containsExactly(
+                        new HabitTargetsResponse(monday, Map.of(DayOfWeek.MONDAY, later), null),
+                        new HabitTargetsResponse(monday.plusDays(7), Map.of(), 9000));
+    }
 
     @BeforeEach
     void cleanDatabase() {
@@ -109,7 +134,9 @@ class PostgresPersistenceIT {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied())
                 .extracting(info -> info.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
+                .containsExactly(
+                        "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
+                        "18");
     }
 
     @Test
@@ -260,8 +287,10 @@ class PostgresPersistenceIT {
     @Test
     void concurrentFirstDailyUpsertsBothSucceedAndLeaveOneCompleteReplacement() throws Exception {
         LocalDate date = LocalDate.of(2026, 4, 1);
-        DailyLogRequest first = new DailyLogRequest(420, 4000, EnergyLevel.LOW, "first pain", null, 2000, 120);
-        DailyLogRequest second = new DailyLogRequest(480, 9000, EnergyLevel.HIGH, null, "second recovery", 2500, 170);
+        DailyLogRequest first =
+                new DailyLogRequest(420, 4000, EnergyLevel.LOW, "first pain", null, 2000, 120, null, null, null);
+        DailyLogRequest second =
+                new DailyLogRequest(480, 9000, EnergyLevel.HIGH, null, "second recovery", 2500, 170, null, null, null);
         CountDownLatch start = new CountDownLatch(1);
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
@@ -296,8 +325,9 @@ class PostgresPersistenceIT {
     @Test
     void concurrentChangesToDifferentDailyFieldsAreBothKept() throws Exception {
         LocalDate date = LocalDate.of(2026, 4, 2);
-        DailyLogRequest steps = new DailyLogRequest(null, 9000, null, null, null, null, null);
-        DailyLogRequest energy = new DailyLogRequest(null, null, EnergyLevel.HIGH, null, null, null, null);
+        DailyLogRequest steps = new DailyLogRequest(null, 9000, null, null, null, null, null, null, null, null);
+        DailyLogRequest energy =
+                new DailyLogRequest(null, null, EnergyLevel.HIGH, null, null, null, null, null, null, null);
         CountDownLatch start = new CountDownLatch(1);
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {

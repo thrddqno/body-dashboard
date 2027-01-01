@@ -1,23 +1,33 @@
 import type {
+  Activity,
+  ActivityInput,
   Analysis,
   DailyLog,
   DailyLogInput,
   Dashboard,
+  DayReason,
+  MissedReason,
   DashboardDay,
   DateRange,
+  DayTrends,
+  Habits,
+  HabitTargets,
+  HabitTargetsInput,
   LastExercise,
   Measurement,
   MeasurementInput,
   Routine,
   RoutineInput,
   Schedule,
+  SleepTiming,
+  UsualDay,
   TrainingDays,
   TrainingPlan,
   WeeklyAnalytics,
   Workout,
   WorkoutId,
   WorkoutInput,
-  WorkoutPage,
+  WorkoutMove,
   WorkoutStatus,
 } from './contracts'
 
@@ -137,15 +147,30 @@ export const api = {
     ),
   trainingDays: (range: DateRange, signal?: AbortSignal) =>
     apiRequest<TrainingDays>(`/analytics/training-days${dateQuery(range)}`, { signal }),
+  /** Null on a phone whose server does not send them yet. */
+  habits: (signal?: AbortSignal) => optional(apiRequest<Habits>('/habits', { signal })),
+  habitTargets: (signal?: AbortSignal) => apiRequest<HabitTargets[]>('/habits/targets', { signal }),
+  saveHabitTargets: (startsOn: string, body: HabitTargetsInput) =>
+    apiRequest<HabitTargets>(`/habits/targets/${startsOn}`, { method: 'PUT', body }),
+  usual: (date: string, signal?: AbortSignal) => apiRequest<UsualDay>(`/analytics/usual?date=${date}`, { signal }),
+  trends: (date: string, signal?: AbortSignal) => apiRequest<DayTrends>(`/analytics/trends?date=${date}`, { signal }),
+  sleepTiming: (range: DateRange, signal?: AbortSignal) =>
+    apiRequest<SleepTiming>(`/analytics/sleep-timing${dateQuery(range)}`, { signal }),
   routines: (signal?: AbortSignal) => apiRequest<Routine[]>('/routines', { signal }),
   saveRoutine: (id: string, body: RoutineInput, base?: RoutineInput) =>
     apiRequest<Routine>(`/routines/${encodeURIComponent(id)}`, { method: 'PUT', body, base }),
   schedule: (signal?: AbortSignal) => apiRequest<Schedule>('/schedule', { signal }),
   saveSchedule: (body: Schedule) => apiRequest<Schedule>('/schedule', { method: 'PUT', body }),
+  moveWorkout: (from: string, to: string) =>
+    apiRequest<WorkoutMove>(`/workout-moves/${from}`, { method: 'PUT', body: { to } }),
+  saveMissedReason: (date: string, reason: MissedReason | null) =>
+    apiRequest<DayReason>(`/missed-reasons/${date}`, { method: 'PUT', body: { reason } }),
+  /** The ID is made here, so saving again after a lost answer does not add a second one. */
+  saveActivity: (id: string, body: ActivityInput) => apiRequest<Activity>(`/activities/${id}`, { method: 'PUT', body }),
+  deleteActivity: (id: string) => apiRequest<void>(`/activities/${id}`, { method: 'DELETE' }),
+  undoMove: (from: string) => apiRequest<void>(`/workout-moves/${from}`, { method: 'DELETE' }),
   workouts: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
-  workoutPage: (page: number, size: number, signal?: AbortSignal) =>
-    apiRequest<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
   lastExercise: (name: string, before: string, excludeId?: WorkoutId, signal?: AbortSignal) =>
     optional(
       apiRequest<LastExercise>(

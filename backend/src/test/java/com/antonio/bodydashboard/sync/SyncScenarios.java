@@ -10,6 +10,7 @@ import com.antonio.bodydashboard.dto.ExerciseSetRequest;
 import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.WorkoutExerciseRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.entity.LateReason;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
@@ -18,6 +19,7 @@ import com.antonio.bodydashboard.service.BodyMetricService;
 import com.antonio.bodydashboard.service.DailyLogService;
 import com.antonio.bodydashboard.service.RoutineService;
 import com.antonio.bodydashboard.service.WorkoutAutoResolveService;
+import com.antonio.bodydashboard.service.WorkoutMoveService;
 import com.antonio.bodydashboard.service.WorkoutService;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -41,6 +43,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -75,6 +78,9 @@ abstract class SyncScenarios {
     RoutineService routines;
 
     @Autowired
+    WorkoutMoveService moves;
+
+    @Autowired
     WorkoutAutoResolveService autoResolve;
 
     @Autowired
@@ -93,6 +99,9 @@ abstract class SyncScenarios {
         metricRepository.deleteAll();
         jdbc.update("delete from applied_sync_ops");
         jdbc.update("delete from deleted_records");
+        jdbc.update("delete from workout_moves");
+        jdbc.update("delete from missed_reasons");
+        jdbc.update("delete from activities");
         jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         jdbc.update("delete from routines where id not in"
                 + " (select routine_id from schedule_changes where routine_id is not null) and name <> 'FULLBODY'");
@@ -450,23 +459,24 @@ abstract class SyncScenarios {
         JsonNode contract = mapper.readTree(new ClassPathResource("contract/phone-rules.json").getInputStream());
         for (JsonNode expected : contract.get("healthImports")) {
             dailyLogRepository.deleteAll();
-            JsonNode imported = expected.get("imported");
-            if (!imported.isNull()) {
-                importHealth(number(imported, "steps"), number(imported, "sleepMinutes"));
+            if (!expected.get("imported").isNull()) {
+                importHealth(expected.get("imported"));
             }
             JsonNode typed = expected.get("typed");
             if (!typed.isNull()) {
-                dailyLogs.upsert(DAY, logRequest(number(typed, "sleepMinutes"), number(typed, "steps"), null));
+                dailyLogs.upsert(HEALTH_DAY, mapper.convertValue(typed, DailyLogRequest.class));
             }
-            JsonNode reading = expected.get("reading");
-            JsonNode log = importHealth(number(reading, "steps"), number(reading, "sleepMinutes"));
+            JsonNode log = importHealth(expected.get("reading"));
 
             JsonNode result = expected.get("expected");
             String name = expected.get("name").asString();
             assertThat(log.isMissingNode()).as(name).isEqualTo(result.isNull());
             if (!result.isNull()) {
-                assertThat(number(log, "steps")).as(name).isEqualTo(number(result, "steps"));
-                assertThat(number(log, "sleepMinutes")).as(name).isEqualTo(number(result, "sleepMinutes"));
+                for (String field : List.of("steps", "sleepMinutes", "sleepStart", "wakeTime")) {
+                    assertThat(log.path(field).asString(""))
+                            .as("%s: %s", name, field)
+                            .isEqualTo(result.path(field).asString(""));
+                }
                 assertThat(log.get("importedFields"))
                         .as(name)
                         .containsExactlyInAnyOrderElementsOf(result.get("importedFields"));
@@ -474,8 +484,59 @@ abstract class SyncScenarios {
         }
     }
 
-    private static Integer number(JsonNode node, String field) {
-        return node.path(field).isNumber() ? node.path(field).asInt() : null;
+    private static final LocalDate HEALTH_DAY = LocalDate.of(2026, 1, 20);
+
+    private JsonNode importHealth(JsonNode reading) throws Exception {
+        Map<String, Object> day =
+                new HashMap<>(mapper.convertValue(reading, new TypeReference<Map<String, Object>>() {}));
+        day.put("date", HEALTH_DAY.toString());
+        return sendHealth(day);
+    }
+
+    @Test
+    void savingAFormWithImportedTimesKeepsThemImportedAndAnEditOfOneBeatsTheBand() throws Exception {
+        String evening = DAY.minusDays(1) + "T23:30:00";
+        Map<String, Object> night = Map.of(
+                "date", DAY.toString(), "sleepMinutes", 380, "sleepStart", evening, "wakeTime", DAY + "T06:00:00");
+        assertThat(sendHealth(night).path("importedFields")).hasSize(3);
+        Map<String, Object> seen = Map.of("sleepMinutes", 380, "sleepStart", evening, "wakeTime", DAY + "T06:00:00");
+        Map<String, Object> edited =
+                Map.of("sleepMinutes", 380, "sleepStart", evening, "wakeTime", DAY + "T06:45:00", "energy", "HIGH");
+        assertThat(status(sync(log(edited, seen, Instant.now().minusSeconds(3600)))))
+                .isEqualTo("APPLIED");
+
+        JsonNode log = sendHealth(night);
+        assertThat(log.path("wakeTime").asString()).isEqualTo(DAY + "T06:45:00");
+        assertThat(log.path("sleepMinutes").asInt()).isEqualTo(380);
+        assertThat(log.path("importedFields").toString()).isEqualTo("[\"sleepMinutes\",\"sleepStart\"]");
+    }
+
+    @Test
+    void aPhoneFromBeforeSleepTimesKeepsThemAndBadTimesAreRefused() throws Exception {
+        sendHealth(Map.of(
+                "date", DAY.toString(), "sleepStart", DAY.minusDays(1) + "T23:30:00", "wakeTime", DAY + "T06:00:00"));
+        assertThat(status(sync(log(Map.of("steps", 5000), Map.of(), Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(dailyLogs.getByDate(DAY).wakeTime()).isEqualTo(DAY.atTime(6, 0));
+
+        assertThat(message(sync(log(
+                        Map.of("sleepStart", DAY + "T07:00:00", "wakeTime", DAY + "T06:00:00"),
+                        Map.of("sleepStart", DAY.minusDays(1) + "T23:30:00", "wakeTime", DAY + "T06:00:00"),
+                        Instant.now()))))
+                .isEqualTo("wakeTime must be after sleepStart");
+    }
+
+    @Test
+    void sendsHabitsAndTargetsAndSavesWhyABedtimeWasLate() throws Exception {
+        JsonNode reply = sync(log(Map.of("lateReason", "GAMING"), Map.of(), Instant.now()));
+        assertThat(status(reply)).isEqualTo("APPLIED");
+        assertThat(reply.path("dailyLogs").path(0).path("lateReason").asString())
+                .isEqualTo("GAMING");
+        assertThat(reply.path("habits").path("habits")).hasSize(5);
+        assertThat(reply.path("habitTargets").isArray()).isTrue();
+
+        sync(log(Map.of("steps", 5000), Map.of(), Instant.now()));
+        assertThat(dailyLogs.getByDate(DAY).lateReason()).isEqualTo(LateReason.GAMING);
     }
 
     /** Returns the day's log as the phone receives it. */
@@ -484,6 +545,10 @@ abstract class SyncScenarios {
         day.put("date", DAY.toString());
         day.put("steps", steps);
         day.put("sleepMinutes", sleepMinutes);
+        return sendHealth(day);
+    }
+
+    private JsonNode sendHealth(Map<String, Object> day) throws Exception {
         var response = post("/api/sync", TOKEN, Map.of("ops", List.of(), "health", List.of(day)));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return mapper.readTree(response.body()).path("dailyLogs").path(0);
@@ -552,6 +617,201 @@ abstract class SyncScenarios {
                 Instant.now().minusSeconds(3 * 86_400)));
 
         assertThat(routines.getSchedule()).containsEntry(DayOfWeek.MONDAY, LOWER_A);
+    }
+
+    // In the default schedule Monday, Tuesday, Saturday and Sunday are gym days. This week is long past.
+    private static final LocalDate MONDAY = DAY.minusDays(2);
+    private static final LocalDate TUESDAY = DAY.minusDays(1);
+
+    private static Map<String, Object> move(LocalDate from, LocalDate base, LocalDate to, Instant at) {
+        var op = op("SAVE_MOVE", target(to), base == null ? null : target(base), at);
+        op.put("date", from);
+        return op;
+    }
+
+    private static Map<String, Object> target(LocalDate to) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("to", to);
+        return body;
+    }
+
+    private void logTraining(LocalDate date, String type) {
+        workouts.create(new WorkoutRequest(date, type, WorkoutStatus.COMPLETED, null, List.of(), null));
+    }
+
+    private static Map<String, Object> reason(String base, String reason, Instant at) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("reason", reason);
+        Map<String, Object> started = new HashMap<>();
+        started.put("reason", base);
+        var op = op("SAVE_MISSED_REASON", body, base == null ? null : started, at);
+        op.put("date", MONDAY);
+        return op;
+    }
+
+    @Test
+    void anOfflineReasonForAMissedDayIsSavedOnceAndCanBeCleared() throws Exception {
+        Instant at = Instant.now().minusSeconds(600);
+        var op = reason(null, "SLEPT_LATE", at);
+        for (JsonNode reply : List.of(sync(op), sync(op))) {
+            assertThat(status(reply)).isEqualTo("APPLIED");
+            assertThat(reply.path("missedReasons")).hasSize(1);
+            assertThat(reply.path("missedReasons").get(0).path("date").asString())
+                    .isEqualTo(MONDAY.toString());
+            assertThat(reply.path("missedReasons").get(0).path("reason").asString())
+                    .isEqualTo("SLEPT_LATE");
+        }
+        assertThat(sync(reason("SLEPT_LATE", null, at.plusSeconds(60))).path("missedReasons"))
+                .isEmpty();
+    }
+
+    @Test
+    void theNewerOfTwoReasonsWinsAndADoneDayKeepsNone() throws Exception {
+        Instant at = Instant.now().minusSeconds(600);
+        sync(reason(null, "NO_TIME", at));
+        JsonNode older = sync(reason(null, "OTHER", at.minusSeconds(60)));
+        assertThat(status(older)).isEqualTo("SUPERSEDED");
+        assertThat(older.path("missedReasons").get(0).path("reason").asString()).isEqualTo("NO_TIME");
+
+        logTraining(MONDAY, "UPPER_A");
+        JsonNode late = sync(reason(null, "OTHER", at));
+        assertThat(status(late)).isEqualTo("APPLIED");
+        assertThat(late.path("missedReasons")).isEmpty();
+    }
+
+    private static Map<String, Object> activity(
+            UUID id, Map<String, Object> base, Map<String, Object> body, Instant at) {
+        var op = op("SAVE_ACTIVITY", body, base, at);
+        op.put("clientId", id);
+        return op;
+    }
+
+    private static Map<String, Object> badminton(Integer minutes, boolean deleted) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("date", DAY);
+        body.put("name", "Badminton");
+        body.put("minutes", minutes);
+        body.put("note", null);
+        body.put("deleted", deleted);
+        return body;
+    }
+
+    @Test
+    void anOfflineActivityIsSavedOnceEditedAndDeleted() throws Exception {
+        UUID id = UUID.randomUUID();
+        Instant at = Instant.now().minusSeconds(600);
+        var create = activity(id, null, badminton(null, false), at);
+        for (JsonNode reply : List.of(sync(create), sync(create))) {
+            assertThat(status(reply)).isEqualTo("APPLIED");
+            assertThat(reply.path("activities")).hasSize(1);
+            assertThat(reply.path("activities").get(0).path("name").asString()).isEqualTo("Badminton");
+            assertThat(reply.path("workouts")).isEmpty();
+        }
+        JsonNode edited = sync(activity(id, badminton(null, false), badminton(90, false), at.plusSeconds(60)));
+        assertThat(edited.path("activities").get(0).path("minutes").asInt()).isEqualTo(90);
+
+        JsonNode older = sync(activity(id, badminton(null, false), badminton(30, false), at.plusSeconds(30)));
+        assertThat(status(older)).isEqualTo("SUPERSEDED");
+        assertThat(older.path("activities").get(0).path("minutes").asInt()).isEqualTo(90);
+
+        assertThat(sync(activity(id, badminton(90, false), badminton(90, true), at.plusSeconds(90)))
+                        .path("activities"))
+                .isEmpty();
+        // An edit of the deleted one is kept out of sight, not brought back.
+        assertThat(sync(activity(id, badminton(90, false), badminton(45, false), at.plusSeconds(120)))
+                        .path("activities"))
+                .isEmpty();
+    }
+
+    @Test
+    void anOfflineMoveIsTakenAfterItsNewDayHasPassed() throws Exception {
+        var op = move(MONDAY, null, DAY, Instant.now().minusSeconds(5 * 86_400));
+
+        for (JsonNode reply : List.of(sync(op), sync(op))) {
+            assertThat(status(reply)).isEqualTo("APPLIED");
+            assertThat(reply.path("workoutMoves")).hasSize(1);
+            JsonNode saved = reply.path("workoutMoves").get(0);
+            assertThat(saved.path("fromDate").asString()).isEqualTo(MONDAY.toString());
+            assertThat(saved.path("toDate").asString()).isEqualTo(DAY.toString());
+            assertThat(saved.path("workoutType").asString()).isEqualTo("UPPER_A");
+        }
+    }
+
+    @Test
+    void theFirstOfTwoDevicesKeepsTheDayAndTheRestOfTheSyncContinues() throws Exception {
+        moves.move(MONDAY, DAY);
+
+        JsonNode reply = sync(
+                move(TUESDAY, null, DAY, Instant.now().minusSeconds(3600)),
+                log(Map.of("steps", 100), null, Instant.now()));
+
+        assertThat(status(reply)).isEqualTo("REJECTED");
+        assertThat(message(reply)).isEqualTo("Wednesday already holds another moved workout");
+        assertThat(reply.path("results").get(1).path("status").asString()).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).singleElement().satisfies(move -> assertThat(move.fromDate())
+                .isEqualTo(MONDAY));
+
+        // The same session to another day is refused too, and the same day again is not a change.
+        assertThat(message(sync(move(MONDAY, null, DAY.plusDays(1), Instant.now()))))
+                .isEqualTo("Monday was already moved to Wednesday");
+        assertThat(status(sync(move(MONDAY, null, DAY, Instant.now())))).isEqualTo("APPLIED");
+    }
+
+    @Test
+    void aLateUndoIsRefusedOnceTheMovedWorkoutIsDone() throws Exception {
+        moves.move(MONDAY, DAY);
+        logTraining(DAY, "UPPER_A");
+
+        JsonNode reply = sync(move(MONDAY, DAY, null, Instant.now().minusSeconds(3 * 86_400)));
+
+        assertThat(status(reply)).isEqualTo("REJECTED");
+        assertThat(message(reply)).contains("already done on Wednesday");
+        assertThat(moves.getAll()).hasSize(1);
+        assertThat(workoutRepository.count()).isOne();
+    }
+
+    @Test
+    void anUndoneMoveFreesTheDayAndAnOlderOfflineMoveDoesNotBringItBack() throws Exception {
+        moves.move(MONDAY, DAY);
+        assertThat(status(sync(move(MONDAY, DAY, null, Instant.now())))).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).isEmpty();
+
+        assertThat(message(sync(move(MONDAY, null, DAY, Instant.now().minusSeconds(3600)))))
+                .contains("undone on another device");
+        assertThat(status(sync(move(TUESDAY, null, DAY, Instant.now())))).isEqualTo("APPLIED");
+        // Moved and undone before it was ever sent, so it says nothing about the server's move.
+        assertThat(status(sync(move(TUESDAY, null, null, Instant.now())))).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).hasSize(1);
+        // Undone and moved elsewhere while offline arrives as one change.
+        assertThat(status(sync(move(TUESDAY, DAY, DAY.plusDays(1), Instant.now()))))
+                .isEqualTo("APPLIED");
+        assertThat(moves.getAll()).singleElement().satisfies(move -> assertThat(move.toDate())
+                .isEqualTo(DAY.plusDays(1)));
+    }
+
+    @Test
+    void refusesMovesTheWeekDoesNotAllow() throws Exception {
+        logTraining(TUESDAY, "LOWER_A");
+        Map<Map<String, Object>, String> refused = Map.of(
+                move(MONDAY, null, MONDAY.minusDays(1), Instant.now()), "later day in the same week",
+                move(MONDAY, null, MONDAY.plusDays(7), Instant.now()), "later day in the same week",
+                move(MONDAY, null, DAY.plusDays(3), Instant.now()), "Saturday is not a rest day",
+                move(DAY, null, DAY.plusDays(1), Instant.now()), "Wednesday is not a gym day",
+                move(TUESDAY, null, DAY, Instant.now()), "Tuesday is already done");
+        for (var entry : refused.entrySet()) {
+            assertThat(message(sync(entry.getKey()))).contains(entry.getValue());
+        }
+        assertThat(moves.getAll()).isEmpty();
+    }
+
+    @Test
+    void aMoveThatStoppedApplyingDoesNotKeepTheDay() throws Exception {
+        moves.move(MONDAY, DAY);
+        logTraining(MONDAY, "UPPER_A");
+
+        assertThat(status(sync(move(TUESDAY, null, DAY, Instant.now())))).isEqualTo("APPLIED");
+        assertThat(moves.getAll()).singleElement().satisfies(move -> assertThat(move.fromDate())
+                .isEqualTo(TUESDAY));
     }
 
     @Test
@@ -798,7 +1058,7 @@ abstract class SyncScenarios {
     }
 
     private static DailyLogRequest logRequest(Integer sleep, Integer steps, Integer calories) {
-        return new DailyLogRequest(sleep, steps, null, null, null, calories, null);
+        return new DailyLogRequest(sleep, steps, null, null, null, calories, null, null, null, null);
     }
 
     private void setEditedAt(String table, Instant at) {

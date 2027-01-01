@@ -5,7 +5,9 @@ import { queries } from '../api/queries'
 import { progressTabs } from '../app/navigation'
 import { ErrorState, Loading, PageHeader } from '../components/shared'
 import { Button } from '../components/ui'
+import { Habits } from '../features/progress/Habits'
 import { RecoveryMap } from '../features/progress/RecoveryMap'
+import { SleepTiming } from '../features/progress/SleepTiming'
 import { WeeklyTrends } from '../features/progress/WeeklyTrends'
 import { WeekTiles } from '../features/progress/WeekTiles'
 import { localDate } from '../utils/format'
@@ -40,6 +42,8 @@ export function DailyWeekPage() {
             <WeeklyTrends days={dashboard.data.week} calorieTarget={dashboard.data.body.goal.calorieTargetKcal} />
           )}
         </div>
+        <SleepTiming today={today} />
+        <Habits />
       </div>
     </>
   )

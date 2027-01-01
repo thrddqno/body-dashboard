@@ -93,6 +93,60 @@ class AnalyticsControllerTest {
         mockMvc.perform(get("/api/analytics/weekly").param("date", "soon")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void returnsWhenEachNightWas() throws Exception {
+        DailyLog log = saveDailyLog(LocalDate.of(2026, 8, 29), 380, null);
+        log.setSleepStart(LocalDate.of(2026, 8, 28).atTime(23, 30));
+        log.setWakeTime(LocalDate.of(2026, 8, 29).atTime(6, 0));
+        dailyLogRepository.save(log);
+
+        mockMvc.perform(get("/api/analytics/sleep-timing")
+                        .param("from", "2026-08-28")
+                        .param("to", "2026-08-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nights.length()").value(1))
+                .andExpect(jsonPath("$.nights[0].sleepStart").value("2026-08-28T23:30:00"))
+                .andExpect(jsonPath("$.averageWakeTime").value("06:00:00"))
+                .andExpect(jsonPath("$.nightsMissingTimes").value(2));
+        mockMvc.perform(get("/api/analytics/sleep-timing")
+                        .param("from", "2026-08-30")
+                        .param("to", "2026-08-28"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returnsTheUsualDayFromTheSevenDaysBefore() throws Exception {
+        LocalDate date = LocalDate.of(2026, 8, 30);
+        saveDailyLog(date, 60, 20_000);
+        saveDailyLog(date.minusDays(1), 400, 1000);
+        saveDailyLog(date.minusDays(3), 421, 2000);
+        saveDailyLog(date.minusDays(8), 900, 30_000);
+
+        // Two days are too few, and neither the day itself nor the eighth day before counts.
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2026-08-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value("2026-08-23"))
+                .andExpect(jsonPath("$.to").value("2026-08-29"))
+                .andExpect(jsonPath("$.sleepMinutes").isEmpty())
+                .andExpect(jsonPath("$.steps").isEmpty());
+
+        // The seventh day before counts, and sleep and steps are counted apart.
+        saveDailyLog(date.minusDays(7), 430, null);
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2026-08-30"))
+                .andExpect(jsonPath("$.sleepMinutes").value(417))
+                .andExpect(jsonPath("$.steps").isEmpty());
+        saveDailyLog(date.minusDays(2), null, 3001);
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2026-08-30"))
+                .andExpect(jsonPath("$.sleepMinutes").value(417))
+                .andExpect(jsonPath("$.steps").value(2000));
+
+        mockMvc.perform(get("/api/analytics/usual").param("date", "2020-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sleepMinutes").isEmpty());
+        mockMvc.perform(get("/api/analytics/usual").param("date", "soon")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/analytics/usual")).andExpect(status().isBadRequest());
+    }
+
     private BodyMetric saveBodyMetric(LocalDate date, String weightKg) {
         BodyMetric bodyMetric = new BodyMetric();
         bodyMetric.setDate(date);

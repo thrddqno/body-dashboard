@@ -1,22 +1,29 @@
 package com.antonio.bodydashboard.service;
 
+import com.antonio.bodydashboard.dto.ActivityResponse;
 import com.antonio.bodydashboard.dto.BodyMetricResponse;
 import com.antonio.bodydashboard.dto.DashboardResponse;
+import com.antonio.bodydashboard.dto.WorkoutMoveResponse;
 import com.antonio.bodydashboard.dto.WorkoutSummaryResponse;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
+import com.antonio.bodydashboard.entity.MissedReason;
+import com.antonio.bodydashboard.entity.MissedWorkoutReason;
 import com.antonio.bodydashboard.entity.Workout;
 import com.antonio.bodydashboard.entity.WorkoutStatus;
 import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.mapper.BodyMetricMapper;
 import com.antonio.bodydashboard.mapper.DailyLogMapper;
+import com.antonio.bodydashboard.repository.ActivityRepository;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.analytics.FitnessGoals;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
+import com.antonio.bodydashboard.service.analytics.WorkoutSchedule;
 import com.antonio.bodydashboard.service.analytics.WorkoutWeek;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -24,6 +31,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
@@ -40,6 +48,8 @@ public class DashboardService {
     private final BodyMetricRepository bodyMetricRepository;
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
+    private final MissedReasonRepository missedReasonRepository;
+    private final ActivityRepository activityRepository;
     private final WorkoutAnalyticsService workoutAnalyticsService;
     private final TrainingPlanService trainingPlanService;
 
@@ -49,6 +59,8 @@ public class DashboardService {
             BodyMetricRepository bodyMetricRepository,
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
+            MissedReasonRepository missedReasonRepository,
+            ActivityRepository activityRepository,
             WorkoutAnalyticsService workoutAnalyticsService,
             TrainingPlanService trainingPlanService) {
         this.clock = clock;
@@ -56,6 +68,8 @@ public class DashboardService {
         this.bodyMetricRepository = bodyMetricRepository;
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
+        this.missedReasonRepository = missedReasonRepository;
+        this.activityRepository = activityRepository;
         this.workoutAnalyticsService = workoutAnalyticsService;
         this.trainingPlanService = trainingPlanService;
     }
@@ -120,12 +134,31 @@ public class DashboardService {
                 bodyMetricRepository.findByDateBetweenOrderByDateAsc(start, end).stream()
                         .filter(metric -> metric.getWeightKg() != null)
                         .collect(Collectors.toMap(BodyMetric::getDate, BodyMetric::getWeightKg));
-        Map<LocalDate, String> schedule = trainingPlanService.scheduledWorkoutTypes(start, end);
+        Map<LocalDate, MissedReason> reasons =
+                missedReasonRepository.findByDateBetweenAndReasonNotNull(start, end).stream()
+                        .collect(Collectors.toMap(MissedWorkoutReason::getDate, MissedWorkoutReason::getReason));
+        Map<LocalDate, List<ActivityResponse>> activities =
+                activityRepository.findByDateBetweenAndDeletedFalseOrderByDateAscNameAscIdAsc(start, end).stream()
+                        .map(ActivityResponse::of)
+                        .collect(Collectors.groupingBy(ActivityResponse::date));
+        WorkoutSchedule schedule = trainingPlanService.schedule(start, end);
+        WeekRange thisWeek = WeekRange.containing(today);
+        Set<LocalDate> movable = Set.of();
+        LocalDate freeDay = null;
+        if (!start.isAfter(thisWeek.end()) && !end.isBefore(thisWeek.start())) {
+            // The whole week decides this, also when only a part of it was asked for.
+            WorkoutSchedule weekSchedule = trainingPlanService.schedule(thisWeek.start(), thisWeek.end());
+            List<Workout> weekWorkouts =
+                    workoutRepository.findByDateBetweenOrderByDateAscCreatedAtAsc(thisWeek.start(), thisWeek.end());
+            movable = WorkoutWeek.movable(today, weekSchedule, weekWorkouts);
+            freeDay = WorkoutWeek.freeDay(today, weekSchedule, weekWorkouts).orElse(null);
+        }
 
         List<DashboardResponse.Day> days = new ArrayList<>();
         for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
             List<Workout> records = workoutsByDate.getOrDefault(date, List.of());
-            String scheduledType = schedule.get(date);
+            String scheduledType = schedule.types().get(date);
+            WorkoutMoveResponse move = schedule.moves().get(date);
             Workout session = WorkoutWeek.firstTraining(records, WorkoutStatus.COMPLETED)
                     .or(() -> WorkoutWeek.firstTraining(records, WorkoutStatus.MISSED))
                     .or(() -> WorkoutWeek.firstTraining(records, WorkoutStatus.PLANNED))
@@ -134,16 +167,22 @@ public class DashboardService {
                             .findFirst())
                     .orElse(null);
             DailyLog log = logsByDate.get(date);
+            DashboardResponse.DayStatus status = WorkoutWeek.status(date, today, schedule, records);
             days.add(new DashboardResponse.Day(
                     date,
-                    WorkoutWeek.status(date, today, scheduledType, records),
+                    status,
                     WorkoutWeek.plannedType(scheduledType, records),
-                    WorkoutWeek.workoutType(scheduledType, records),
+                    move != null ? move.workoutType() : WorkoutWeek.workoutType(scheduledType, records),
                     session == null ? null : toWorkoutSummaryResponse(session),
                     log == null ? null : log.getSleepMinutes(),
                     log == null ? null : log.getSteps(),
                     log == null ? null : log.getEstimatedCalories(),
-                    weightByDate.get(date)));
+                    weightByDate.get(date),
+                    move == null ? null : move.toDate(),
+                    schedule.movedFrom(date),
+                    movable.contains(date) ? freeDay : null,
+                    status == DashboardResponse.DayStatus.MISSED ? reasons.get(date) : null,
+                    activities.getOrDefault(date, List.of())));
         }
         return days;
     }

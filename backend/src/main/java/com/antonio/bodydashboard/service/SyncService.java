@@ -2,17 +2,23 @@ package com.antonio.bodydashboard.service;
 
 import static com.antonio.bodydashboard.service.Lists.nullSafe;
 
+import com.antonio.bodydashboard.dto.ActivityRequest;
 import com.antonio.bodydashboard.dto.BodyMetricRequest;
 import com.antonio.bodydashboard.dto.DailyLogRequest;
+import com.antonio.bodydashboard.dto.MissedReasonRequest;
 import com.antonio.bodydashboard.dto.PlanExercise;
 import com.antonio.bodydashboard.dto.RoutineRequest;
 import com.antonio.bodydashboard.dto.SyncRequest;
 import com.antonio.bodydashboard.dto.SyncResponse;
 import com.antonio.bodydashboard.dto.SyncResponse.Result;
 import com.antonio.bodydashboard.dto.SyncResponse.Status;
+import com.antonio.bodydashboard.dto.WorkoutMoveRequest;
 import com.antonio.bodydashboard.dto.WorkoutRequest;
+import com.antonio.bodydashboard.entity.Activity;
 import com.antonio.bodydashboard.entity.BodyMetric;
 import com.antonio.bodydashboard.entity.DailyLog;
+import com.antonio.bodydashboard.entity.MissedReason;
+import com.antonio.bodydashboard.entity.MissedWorkoutReason;
 import com.antonio.bodydashboard.entity.Routine;
 import com.antonio.bodydashboard.entity.ScheduleChange;
 import com.antonio.bodydashboard.entity.Workout;
@@ -25,6 +31,7 @@ import com.antonio.bodydashboard.repository.RoutineRepository;
 import com.antonio.bodydashboard.repository.ScheduleChangeRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.ai.WeeklyAiAnalysisService;
+import com.antonio.bodydashboard.service.analytics.HabitService;
 import com.antonio.bodydashboard.service.analytics.WeekRange;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -65,9 +72,14 @@ public class SyncService {
     private final RoutineRepository routineRepository;
     private final ScheduleChangeRepository scheduleRepository;
     private final RoutineService routineService;
+    private final WorkoutMoveService workoutMoveService;
+    private final MissedReasonService missedReasonService;
+    private final ActivityService activityService;
     private final DashboardService dashboardService;
     private final WeeklyAnalyticsService weeklyAnalyticsService;
     private final WeeklyAiAnalysisService weeklyAiAnalysisService;
+    private final HabitService habitService;
+    private final HabitTargetsService habitTargetsService;
     private final DeletedRecords deletedRecords;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate write;
@@ -86,9 +98,14 @@ public class SyncService {
             RoutineRepository routineRepository,
             ScheduleChangeRepository scheduleRepository,
             RoutineService routineService,
+            WorkoutMoveService workoutMoveService,
+            MissedReasonService missedReasonService,
+            ActivityService activityService,
             DashboardService dashboardService,
             WeeklyAnalyticsService weeklyAnalyticsService,
             WeeklyAiAnalysisService weeklyAiAnalysisService,
+            HabitService habitService,
+            HabitTargetsService habitTargetsService,
             DeletedRecords deletedRecords,
             JdbcTemplate jdbc,
             PlatformTransactionManager transactionManager,
@@ -104,9 +121,14 @@ public class SyncService {
         this.routineRepository = routineRepository;
         this.scheduleRepository = scheduleRepository;
         this.routineService = routineService;
+        this.workoutMoveService = workoutMoveService;
+        this.missedReasonService = missedReasonService;
+        this.activityService = activityService;
         this.dashboardService = dashboardService;
         this.weeklyAnalyticsService = weeklyAnalyticsService;
         this.weeklyAiAnalysisService = weeklyAiAnalysisService;
+        this.habitService = habitService;
+        this.habitTargetsService = habitTargetsService;
         this.deletedRecords = deletedRecords;
         this.jdbc = jdbc;
         this.write = new TransactionTemplate(transactionManager);
@@ -136,10 +158,15 @@ public class SyncService {
                     bodyMetricService.getAll(),
                     routineService.getAll(),
                     routineService.getScheduleChanges(),
+                    workoutMoveService.getAll(),
+                    missedReasonService.getAll(),
+                    activityService.getAll(),
                     dashboardService.getGoal(),
                     dashboardService.getDays(WeekRange.containing(today).start(), today.plusDays(DAYS_AHEAD)),
                     weeklyAnalyticsService.getCurrentWeekSummary(),
-                    weeklyAiAnalysisService.latest().orElse(null));
+                    weeklyAiAnalysisService.latest().orElse(null),
+                    habitService.today(),
+                    habitTargetsService.getAll());
         });
     }
 
@@ -181,6 +208,9 @@ public class SyncService {
                         case SAVE_BODY_METRIC -> saveBodyMetric(op);
                         case SAVE_ROUTINE -> saveRoutine(op);
                         case SAVE_SCHEDULE -> saveSchedule(op);
+                        case SAVE_MOVE -> saveMove(op);
+                        case SAVE_MISSED_REASON -> saveMissedReason(op);
+                        case SAVE_ACTIVITY -> saveActivity(op);
                         case DELETE_WORKOUT -> deleteWorkout(op);
                         case DELETE_BODY_METRIC -> deleteBodyMetric(op);
                     };
@@ -262,7 +292,7 @@ public class SyncService {
             if (isNew) {
                 workout.setClientId(op.clientId());
             }
-            workoutRepository.saveAndFlush(workout);
+            workoutService.store(workout);
         }
         return Outcome.of(merge, server);
     }
@@ -304,7 +334,10 @@ public class SyncService {
                 base.painNotes(),
                 base.recoveryNotes(),
                 base.estimatedCalories(),
-                base.estimatedProteinGrams());
+                base.estimatedProteinGrams(),
+                base(base.sleepStart(), server.sleepStart(), log.getImportedSleepStart(), phone.sleepStart()),
+                base(base.wakeTime(), server.wakeTime(), log.getImportedWakeTime(), phone.wakeTime()),
+                base.lateReason());
         DailyLogRequest merged = DailyLogPersistenceService.merge(merge, started, server, phone);
         if (isNew || !merged.equals(server)) {
             Instant editedAt = latest(op, log.getEditedAt());
@@ -320,7 +353,10 @@ public class SyncService {
     private void importHealth(SyncRequest.HealthDay day) {
         Integer steps = within(day.steps(), 200_000);
         Integer sleep = within(day.sleepMinutes(), 1440);
-        if (day.date() == null || (steps == null && sleep == null)) {
+        LocalDateTime start = SleepTimes.toMinute(day.sleepStart());
+        LocalDateTime wake = SleepTimes.toMinute(day.wakeTime());
+        boolean night = day.date() != null && SleepTimes.isImportableNight(day.date(), start, wake);
+        if (day.date() == null || (steps == null && sleep == null && !night)) {
             return;
         }
         try {
@@ -328,7 +364,18 @@ public class SyncService {
                 DailyLog log = dailyLogRepository.findLockedByDate(day.date()).orElseGet(DailyLog::new);
                 boolean fillSteps = canFill(steps, log.getSteps(), log.getImportedSteps());
                 boolean fillSleep = canFill(sleep, log.getSleepMinutes(), log.getImportedSleepMinutes());
-                if (!fillSteps && !fillSleep) {
+                boolean fillStart = night && canFill(start, log.getSleepStart(), log.getImportedSleepStart());
+                boolean fillWake = night && canFill(wake, log.getWakeTime(), log.getImportedWakeTime());
+                // A typed time can contradict the other one from the band.
+                if (SleepTimes.problem(
+                                day.date(),
+                                fillStart ? start : log.getSleepStart(),
+                                fillWake ? wake : log.getWakeTime())
+                        .isPresent()) {
+                    fillStart = false;
+                    fillWake = false;
+                }
+                if (!fillSteps && !fillSleep && !fillStart && !fillWake) {
                     return;
                 }
                 log.setDate(day.date());
@@ -339,6 +386,14 @@ public class SyncService {
                 if (fillSleep) {
                     log.setSleepMinutes(sleep);
                     log.setImportedSleepMinutes(sleep);
+                }
+                if (fillStart) {
+                    log.setSleepStart(start);
+                    log.setImportedSleepStart(start);
+                }
+                if (fillWake) {
+                    log.setWakeTime(wake);
+                    log.setImportedWakeTime(wake);
                 }
                 dailyLogRepository.saveAndFlush(log);
             });
@@ -352,12 +407,12 @@ public class SyncService {
         return value != null && value > 0 && value <= max ? value : null;
     }
 
-    private static boolean canFill(Integer value, Integer current, Integer imported) {
+    private static <T> boolean canFill(T value, T current, T imported) {
         return value != null && !value.equals(current) && (current == null || current.equals(imported));
     }
 
     /** An imported value is nobody's edit, so a phone edit replaces it whatever its time. */
-    private static Integer base(Integer base, Integer server, Integer imported, Integer phone) {
+    private static <T> T base(T base, T server, T imported, T phone) {
         return server != null && server.equals(imported) && !Objects.equals(phone, base) ? server : base;
     }
 
@@ -425,6 +480,63 @@ public class SyncService {
             UUID merged = merge.pick(day.name(), base.get(day), stored, routine, isNewer(op, editedAt, null));
             routineService.setDay(changes, day, merged, latest(op, editedAt), madeOn(op));
         });
+        return Outcome.of(merge, server);
+    }
+
+    private Outcome saveMove(SyncRequest.Op op) {
+        if (op.date() == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        workoutMoveService.replay(
+                op.date(),
+                base(op, WorkoutMoveRequest.class).to(),
+                objectMapper.convertValue(op.body(), WorkoutMoveRequest.class).to(),
+                occurredAt(op));
+        return new Outcome(List.of(), null);
+    }
+
+    private Outcome saveMissedReason(SyncRequest.Op op) {
+        if (op.date() == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        MissedReason base = base(op, MissedReasonRequest.class).reason();
+        MissedWorkoutReason row = missedReasonService.find(op.date());
+        boolean isNew = row.getEditedAt() == null;
+        MissedReason server = isNew ? base : row.getReason();
+
+        FieldMerge merge = new FieldMerge(isNewer(op, row.getEditedAt(), null));
+        MissedReason merged = merge.pick(
+                "reason",
+                base,
+                server,
+                objectMapper.convertValue(op.body(), MissedReasonRequest.class).reason());
+        if (isNew || merged != server) {
+            missedReasonService.store(row, merged, latest(op, row.getEditedAt()));
+        }
+        return Outcome.of(merge, server);
+    }
+
+    /** Deleting is a field like the others, so an edit made elsewhere since then is not lost without a word. */
+    private Outcome saveActivity(SyncRequest.Op op) {
+        if (op.clientId() == null) {
+            throw new IllegalArgumentException("An activity ID is required");
+        }
+        ActivityRequest phone = ActivityService.canonical(body(op, ActivityRequest.class));
+        ActivityRequest base = ActivityService.canonical(base(op, ActivityRequest.class));
+        Activity activity = activityService.find(op.clientId());
+        boolean isNew = activity.getEditedAt() == null;
+        ActivityRequest server = isNew ? base : ActivityService.toRequest(activity);
+
+        FieldMerge merge = new FieldMerge(isNewer(op, activity.getEditedAt(), null));
+        ActivityRequest merged = new ActivityRequest(
+                merge.pick("date", base.date(), server.date(), phone.date()),
+                merge.pick("name", base.name(), server.name(), phone.name()),
+                merge.pick("minutes", base.minutes(), server.minutes(), phone.minutes()),
+                merge.pick("note", base.note(), server.note(), phone.note()),
+                merge.pick("deleted", base.deleted(), server.deleted(), phone.deleted()));
+        if (isNew || !merged.equals(server)) {
+            activityService.store(activity, isNew ? phone : merged, latest(op, activity.getEditedAt()));
+        }
         return Outcome.of(merge, server);
     }
 

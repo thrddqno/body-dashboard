@@ -8,7 +8,7 @@ Deterministic Java code calculates facts. AI receives structured facts and may i
 |---|---|
 | Dashboard workout counts | Current Monday through Sunday, inclusive |
 | Weekly analytics | Current Monday through Sunday, inclusive |
-| AI recovery facts | Trailing 7 days ending today, inclusive |
+| AI recovery facts | Current Monday through today, inclusive. The saved facts name the days |
 | AI recent context | 7 newest daily logs and 5 newest workouts |
 
 The injected clock uses `body-dashboard.time-zone` (`APP_TIMEZONE`, default `Asia/Manila`); the midnight auto-resolve job uses the same zone. Record `createdAt`/`updatedAt` timestamps use the JVM default zone, so set `TZ` to the same value (Docker Compose does). Future-dated records are accepted and can enter current-week or recent-record results.
@@ -27,6 +27,26 @@ The injected clock uses `body-dashboard.time-zone` (`APP_TIMEZONE`, default `Asi
 - Average sleep minutes is rounded to 2 decimals. Public weekly output converts it to hours and rounds to 1 decimal.
 - Average steps rounds half-up to a whole integer.
 - Energy analytics count days with a non-null energy report; no score is calculated.
+
+- Sleep timing averages wake times as clock times, because each one is on its own log's date. Missing nights are counted, not guessed.
+
+## Habits
+
+`HabitService` compares the 7 days up to a date with the 7 days before them. No score, and no AI.
+
+| Habit | Active when | A day counts as data with |
+|---|---|---|
+| `LATE_BEDTIME` | Bedtime more than 60 minutes past the target on 3 or more nights | `sleepStart` and a target |
+| `IRREGULAR_WAKE` | Wake time more than 60 minutes from the target, early or late, on 3 or more days | `wakeTime` and a target |
+| `SHORT_SLEEP` | Under 6 hours on 2 nights in a row | `sleepMinutes` |
+| `LOW_STEPS` | Steps below the target on 4 or more days | `steps` and a target |
+| `MISSED_WORKOUTS` | 2 or more scheduled workouts missed and not made up in their Monday–Sunday week | A scheduled workout that is done or missed |
+
+- Exactly 60 minutes is not late. Targets are those that applied on each day.
+- A day without data is unknown. Fewer than 4 days with data gives `NOT_ENOUGH_DATA`. `SHORT_SLEEP` needs only two neighbouring nights, and `MISSED_WORKOUTS` one scheduled day.
+- Today's steps below the target are unknown until the day is over.
+- Trend: `NEW`, `CONTINUING`, `RESOLVED`, or `IMPROVING` when still active with fewer flagged days and a smaller share of the recorded ones. `UNKNOWN` when either week has not enough data, and `null` when neither week has the habit.
+- The weekly AI analysis does not use habits. Assistants read them through `get_habit_flags`.
 
 ## Workout Calculations
 
@@ -67,7 +87,7 @@ PostgreSQL
 `AnalysisContextBuilder` includes:
 
 - Current-week boundary and all-time latest body facts.
-- Trailing-seven-day sleep, steps, and energy coverage.
+- Sleep, steps, and energy coverage from Monday through today, the same days as on Today.
 - Current-week outcomes/volume and all-time PRs.
 - Seven recent daily logs: sleep, steps, energy, pain and recovery notes.
 - Five recent workouts: date, type, status, and notes.

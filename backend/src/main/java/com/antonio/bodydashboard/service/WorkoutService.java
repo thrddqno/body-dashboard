@@ -44,8 +44,14 @@ public class WorkoutService {
 
     private final DeletedRecords deletedRecords;
 
+    private final MissedReasonService missedReasons;
+
     public WorkoutService(
-            WorkoutRepository workoutRepository, WorkoutAnalyticsService analytics, DeletedRecords deletedRecords) {
+            WorkoutRepository workoutRepository,
+            WorkoutAnalyticsService analytics,
+            DeletedRecords deletedRecords,
+            MissedReasonService missedReasons) {
+        this.missedReasons = missedReasons;
         this.deletedRecords = deletedRecords;
         this.workoutRepository = workoutRepository;
         this.analytics = analytics;
@@ -57,7 +63,7 @@ public class WorkoutService {
         workout.setStatus(request.status());
         replaceDetails(workout, request);
 
-        return toResponse(workoutRepository.save(workout));
+        return toResponse(store(workout));
     }
 
     @Transactional(readOnly = true)
@@ -110,7 +116,7 @@ public class WorkoutService {
         workout.setStatus(status);
         workout.setEditedAt(Instant.now());
 
-        return toResponse(workoutRepository.saveAndFlush(workout));
+        return toResponse(store(workout));
     }
 
     @Transactional
@@ -140,7 +146,16 @@ public class WorkoutService {
         if (!merged.equals(server)) {
             replaceDetails(workout, merged);
         }
-        return toResponse(workoutRepository.saveAndFlush(workout));
+        return toResponse(store(workout));
+    }
+
+    /** A day that is done was not missed, so nothing got in its way. */
+    Workout store(Workout workout) {
+        Workout saved = workoutRepository.saveAndFlush(workout);
+        if (saved.getStatus() == WorkoutStatus.COMPLETED) {
+            missedReasons.clear(saved.getDate());
+        }
+        return saved;
     }
 
     /** Deleting again does no harm. @param seen the version on screen when it was deleted */

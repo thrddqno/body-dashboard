@@ -84,7 +84,10 @@ public class DailyLogService {
                             clear,
                             "estimatedProteinGrams",
                             given.estimatedProteinGrams(),
-                            current.estimatedProteinGrams()));
+                            current.estimatedProteinGrams()),
+                    pick(clear, "sleepStart", given.sleepStart(), current.sleepStart()),
+                    pick(clear, "wakeTime", given.wakeTime(), current.wakeTime()),
+                    pick(clear, "lateReason", given.lateReason(), current.lateReason()));
         });
     }
 

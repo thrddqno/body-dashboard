@@ -91,7 +91,7 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath("$.summary").value("Known facts indicate a productive but incomplete week."))
                 .andExpect(jsonPath(
                         "$.knownFacts", hasItem("Analysis period: Monday, Aug 24, 2026 to Sunday, Aug 30, 2026")))
-                .andExpect(jsonPath("$.knownFacts", hasItem("Average sleep: 6.0 hours")))
+                .andExpect(jsonPath("$.knownFacts", hasItem("Average sleep: 6.0 hours, Aug 24 to Aug 30")))
                 .andExpect(jsonPath("$.knownFacts", hasItem("Scheduled workouts done: 1")))
                 .andExpect(jsonPath("$.knownFacts", hasItem("Missed workouts: 3")))
                 .andExpect(jsonPath(
@@ -148,6 +148,22 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath("$.dataGaps[1].message").value("A retired gap message."))
                 .andExpect(jsonPath("$.freshness.previousWeek").value(false))
                 .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(false));
+
+        // So does a reason for a missed workout, and clearing it.
+        jdbcTemplate.update(
+                "insert into missed_reasons (date, reason, edited_at, updated_at)"
+                        + " values (date '2026-08-29', null, timestamp '2026-08-29 08:00:00', timestamp '2026-08-31 08:00:00')");
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+                .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
+        jdbcTemplate.update("delete from missed_reasons");
+
+        // And an activity.
+        jdbcTemplate.update("insert into activities (id, date, name, edited_at, updated_at)"
+                + " values (random_uuid(), date '2026-08-29', 'Badminton', timestamp '2026-08-29 08:00:00',"
+                + " timestamp '2026-08-31 08:00:00')");
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/ai-analysis/weekly/latest"))
+                .andExpect(jsonPath("$.freshness.updatedSinceGenerated").value(true));
+        jdbcTemplate.update("delete from activities");
 
         // Deleting a record changes what the analysis was about too.
         jdbcTemplate.update("insert into deleted_records (kind, record_id, record_date, contents_json, deleted_at)"

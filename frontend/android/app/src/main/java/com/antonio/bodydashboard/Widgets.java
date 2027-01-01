@@ -137,6 +137,7 @@ public abstract class Widgets extends AppWidgetProvider {
         String label = switch (status) {
             case "DONE" -> "Done today";
             case "MISSED" -> "Missed today";
+            case "MOVED" -> "Moved to another day";
             default -> "Today";
         };
         int count = day == null ? 0 : day.optInt("exercises");
@@ -172,6 +173,7 @@ public abstract class Widgets extends AppWidgetProvider {
         return switch (status) {
             case "DONE" -> R.drawable.widget_done;
             case "MISSED" -> R.drawable.widget_missed;
+            case "MOVED" -> R.drawable.widget_moved;
             case "TODAY" -> R.drawable.widget_today;
             case "PLANNED" -> R.drawable.widget_planned;
             case "REST" -> R.drawable.widget_rest;
@@ -183,6 +185,7 @@ public abstract class Widgets extends AppWidgetProvider {
         return switch (status) {
             case "DONE" -> "done";
             case "MISSED" -> "missed";
+            case "MOVED" -> "moved to another day";
             case "TODAY" -> "not logged yet";
             case "PLANNED" -> "planned";
             default -> "nothing planned";

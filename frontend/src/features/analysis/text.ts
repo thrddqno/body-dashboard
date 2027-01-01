@@ -2,9 +2,12 @@ import { formatValue } from '../../utils/format'
 
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
+/** Without the marks of bold text. Anything else, HTML too, stays text. */
+export const plainText = (text: string) => text.replace(/\*\*|__/g, '').trim()
+
 /** The first sentence of the summary is the week's focus. Bold is dropped, because it could end halfway. */
 export function focusOf(summary: string): { focus: string; rest: string } {
-  const plain = summary.replace(/\*\*|__/g, '').trim()
+  const plain = plainText(summary)
   const end = /[.!?](?=\s)/.exec(plain)?.index
   return end == null
     ? { focus: plain, rest: '' }

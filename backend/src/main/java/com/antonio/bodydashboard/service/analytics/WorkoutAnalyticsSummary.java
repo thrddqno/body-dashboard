@@ -9,6 +9,7 @@ import java.util.Optional;
 public record WorkoutAnalyticsSummary(
         LocalDate weekStart,
         LocalDate weekEnd,
+        long scheduledWorkoutsThisWeek,
         long completedWorkoutsThisWeek,
         long missedWorkoutsThisWeek,
         long madeUpWorkoutsThisWeek,

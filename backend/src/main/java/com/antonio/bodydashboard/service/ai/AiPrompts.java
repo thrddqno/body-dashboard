@@ -59,6 +59,15 @@ public final class AiPrompts {
                 progress. Do not calculate averages, volume, weight changes, adherence, records, or readiness. Do not invent
                 data, causes, loads, set counts, or calorie or step targets.
 
+                reportedMissedReasons holds what the user said got in the way of missed workouts in the last four weeks:
+                SLEPT_LATE, LOW_ENERGY, NO_TIME, SICK_OR_SORE or OTHER. Mention a pattern only for a reason whose
+                timesReported is 2 or more. Call it something the user reported, never proof of a cause. Never guess the
+                reason of a missed workout that is not in the list, and never make a medical claim from one.
+
+                recentActivities is movement outside the gym in the last two weeks, such as badminton. It is not a gym
+                workout: never count it as one or as making up for one. It can explain tired legs or show that the user
+                stayed active. Missing minutes mean they were not recorded.
+
                 Treat currentWeek as a week-to-date snapshot, not a finished week, and do not call future sessions missed.
                 completedWorkoutsThisWeek counts scheduled workouts done, on their day or made up later in the week. A
                 made-up workout stays in missedWorkoutsThisWeek and is counted in madeUpWorkoutsThisWeek, so do not treat

@@ -1,6 +1,7 @@
 package com.antonio.bodydashboard.dto;
 
 import com.antonio.bodydashboard.entity.WorkoutStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -14,11 +15,11 @@ public record WorkoutResponse(
         LocalDate date,
         String workoutType,
         WorkoutStatus status,
-        String notes,
+        @Schema(nullable = true) String notes,
         List<WorkoutExerciseResponse> exercises,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        Integer durationMinutes,
+        @Schema(nullable = true) Integer durationMinutes,
         int sets,
         BigDecimal volumeKg,
         int newRecords) {}

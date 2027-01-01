@@ -3,8 +3,10 @@ package com.antonio.bodydashboard.service.ai;
 import com.antonio.bodydashboard.dto.DataGap;
 import com.antonio.bodydashboard.dto.WeeklyAiAnalysisResponse;
 import com.antonio.bodydashboard.entity.WeeklyAiAnalysis;
+import com.antonio.bodydashboard.repository.ActivityRepository;
 import com.antonio.bodydashboard.repository.BodyMetricRepository;
 import com.antonio.bodydashboard.repository.DailyLogRepository;
+import com.antonio.bodydashboard.repository.MissedReasonRepository;
 import com.antonio.bodydashboard.repository.WeeklyAiAnalysisRepository;
 import com.antonio.bodydashboard.repository.WorkoutRepository;
 import com.antonio.bodydashboard.service.DeletedRecords;
@@ -32,6 +34,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class WeeklyAiAnalysisService {
     private static final DateTimeFormatter DISPLAY_DATE =
             DateTimeFormatter.ofPattern("EEEE, MMM d, uuuu", Locale.ENGLISH);
+    private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 
     private final AnalysisContextBuilder analysisContextBuilder;
     private final AiProvider aiProvider;
@@ -41,6 +44,8 @@ public class WeeklyAiAnalysisService {
     private final BodyMetricRepository bodyMetricRepository;
     private final DailyLogRepository dailyLogRepository;
     private final WorkoutRepository workoutRepository;
+    private final MissedReasonRepository missedReasonRepository;
+    private final ActivityRepository activityRepository;
     private final DeletedRecords deletedRecords;
 
     public WeeklyAiAnalysisService(
@@ -52,6 +57,8 @@ public class WeeklyAiAnalysisService {
             BodyMetricRepository bodyMetricRepository,
             DailyLogRepository dailyLogRepository,
             WorkoutRepository workoutRepository,
+            MissedReasonRepository missedReasonRepository,
+            ActivityRepository activityRepository,
             DeletedRecords deletedRecords) {
         this.analysisContextBuilder = analysisContextBuilder;
         this.aiProvider = aiProvider;
@@ -61,6 +68,8 @@ public class WeeklyAiAnalysisService {
         this.bodyMetricRepository = bodyMetricRepository;
         this.dailyLogRepository = dailyLogRepository;
         this.workoutRepository = workoutRepository;
+        this.missedReasonRepository = missedReasonRepository;
+        this.activityRepository = activityRepository;
         this.deletedRecords = deletedRecords;
     }
 
@@ -91,6 +100,8 @@ public class WeeklyAiAnalysisService {
         boolean updated = bodyMetricRepository.existsByCreatedAtAfter(generated)
                 || dailyLogRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
                 || workoutRepository.existsByCreatedAtAfterOrUpdatedAtAfter(generated, generated)
+                || missedReasonRepository.existsByUpdatedAtAfter(entity.getGeneratedAt())
+                || activityRepository.existsByUpdatedAtAfter(entity.getGeneratedAt())
                 || deletedRecords.anySince(entity.getGeneratedAt());
         return new WeeklyAiAnalysisResponse.Freshness(previousWeek, updated);
     }
@@ -187,7 +198,8 @@ public class WeeklyAiAnalysisService {
                 && context.recovery().averageSleepHours() == null
                 && context.recovery().averageSteps() == null
                 && context.recentDailyLogs().isEmpty()
-                && context.recentWorkouts().isEmpty();
+                && context.recentWorkouts().isEmpty()
+                && context.recentActivities().isEmpty();
     }
 
     private List<String> knownFactStrings(AnalysisContext context) {
@@ -198,8 +210,12 @@ public class WeeklyAiAnalysisService {
         addIfPresent(facts, "Latest weight", context.body().latestWeightKg(), "kg");
         addIfPresent(facts, "Seven-day weight change", context.body().sevenDayWeightChangeKg(), "kg");
         addIfPresent(facts, "Thirty-day weight change", context.body().thirtyDayWeightChangeKg(), "kg");
-        addIfPresent(facts, "Average sleep", context.recovery().averageSleepHours(), "hours");
-        addIfPresent(facts, "Average steps", context.recovery().averageSteps(), "steps");
+        // The answer is saved, so the averages have to say which days they are of.
+        AnalysisContext.RecoveryFacts recovery = context.recovery();
+        String days =
+                ", " + SHORT_DATE.format(recovery.periodStart()) + " to " + SHORT_DATE.format(recovery.periodEnd());
+        addIfPresent(facts, "Average sleep", recovery.averageSleepHours(), "hours" + days);
+        addIfPresent(facts, "Average steps", recovery.averageSteps(), "steps" + days);
         AnalysisContext.TrainingFacts training = context.training();
         facts.add("Scheduled workouts done: " + training.completedWorkoutsThisWeek());
         facts.add("Missed workouts: " + training.missedWorkoutsThisWeek()

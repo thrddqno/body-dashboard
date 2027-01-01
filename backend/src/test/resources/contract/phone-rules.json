@@ -991,7 +991,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 2,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 5
     },
     {
       "today": "2026-01-13",
@@ -1006,7 +1007,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 1,
       "adherencePercentage": 50,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "today": "2026-01-19",
@@ -1021,7 +1023,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 0,
       "adherencePercentage": null,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "date": "2026-01-05",
@@ -1037,7 +1040,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 4,
       "adherencePercentage": 40,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 5
     }
   ],
   "healthImports": [
@@ -1128,6 +1132,147 @@
         "sleepMinutes": 1441
       },
       "expected": null
+    },
+    {
+      "name": "fills the night with its minutes",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "sleepMinutes": 380,
+        "sleepStart": "2026-01-19T23:30:00",
+        "wakeTime": "2026-01-20T06:00:00"
+      },
+      "expected": {
+        "sleepMinutes": 380,
+        "sleepStart": "2026-01-19T23:30:00",
+        "wakeTime": "2026-01-20T06:00:00",
+        "importedFields": [
+          "sleepMinutes",
+          "sleepStart",
+          "wakeTime"
+        ]
+      }
+    },
+    {
+      "name": "fills only the times of an older day",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "sleepStart": "2026-01-19T23:30:00",
+        "wakeTime": "2026-01-20T06:00:00"
+      },
+      "expected": {
+        "sleepStart": "2026-01-19T23:30:00",
+        "wakeTime": "2026-01-20T06:00:00",
+        "importedFields": [
+          "sleepStart",
+          "wakeTime"
+        ]
+      }
+    },
+    {
+      "name": "keeps the times empty on a day with only a nap",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "sleepMinutes": 90,
+        "sleepStart": "2026-01-20T13:00:00",
+        "wakeTime": "2026-01-20T14:30:00"
+      },
+      "expected": {
+        "sleepMinutes": 90,
+        "importedFields": [
+          "sleepMinutes"
+        ]
+      }
+    },
+    {
+      "name": "ignores the times of a session one minute short of 3 hours",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "sleepStart": "2026-01-20T03:00:00",
+        "wakeTime": "2026-01-20T05:59:00"
+      },
+      "expected": null
+    },
+    {
+      "name": "takes a session of exactly 3 hours",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "sleepStart": "2026-01-20T03:00:00",
+        "wakeTime": "2026-01-20T06:00:00"
+      },
+      "expected": {
+        "sleepStart": "2026-01-20T03:00:00",
+        "wakeTime": "2026-01-20T06:00:00",
+        "importedFields": [
+          "sleepStart",
+          "wakeTime"
+        ]
+      }
+    },
+    {
+      "name": "keeps a typed bedtime and refreshes the wake time",
+      "imported": {
+        "sleepMinutes": 380,
+        "sleepStart": "2026-01-19T23:30:00",
+        "wakeTime": "2026-01-20T06:00:00"
+      },
+      "typed": {
+        "sleepMinutes": 380,
+        "sleepStart": "2026-01-20T00:15:00",
+        "wakeTime": "2026-01-20T06:00:00"
+      },
+      "reading": {
+        "sleepMinutes": 380,
+        "sleepStart": "2026-01-19T23:30:00",
+        "wakeTime": "2026-01-20T06:20:00"
+      },
+      "expected": {
+        "sleepMinutes": 380,
+        "sleepStart": "2026-01-20T00:15:00",
+        "wakeTime": "2026-01-20T06:20:00",
+        "importedFields": [
+          "sleepMinutes",
+          "wakeTime"
+        ]
+      }
+    },
+    {
+      "name": "leaves out times that contradict a typed one",
+      "imported": null,
+      "typed": {
+        "sleepMinutes": 200,
+        "wakeTime": "2026-01-20T04:00:00"
+      },
+      "reading": {
+        "sleepMinutes": 240,
+        "sleepStart": "2026-01-20T04:30:00",
+        "wakeTime": "2026-01-20T08:30:00"
+      },
+      "expected": {
+        "sleepMinutes": 200,
+        "wakeTime": "2026-01-20T04:00:00",
+        "importedFields": []
+      }
+    },
+    {
+      "name": "ignores times that belong to another day",
+      "imported": null,
+      "typed": null,
+      "reading": {
+        "steps": 10,
+        "sleepStart": "2026-01-18T23:30:00",
+        "wakeTime": "2026-01-19T06:00:00"
+      },
+      "expected": {
+        "steps": 10,
+        "importedFields": [
+          "steps"
+        ]
+      }
     }
   ],
   "weekCounts": [
@@ -1144,7 +1289,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 2,
       "adherencePercentage": 50,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, Wednesday does Monday's workout and its own",
@@ -1164,7 +1310,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 2,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 5
     },
     {
       "name": "Monday missed, a different routine on a rest day",
@@ -1179,7 +1326,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 2,
       "adherencePercentage": 0,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, made up twice",
@@ -1199,7 +1347,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 2,
       "adherencePercentage": 50,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "every scheduled workout done, plus one more",
@@ -1234,7 +1383,8 @@
       "completedWorkouts": 4,
       "missedWorkouts": 0,
       "adherencePercentage": 100,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, done the next week: this week",
@@ -1259,7 +1409,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 4,
       "adherencePercentage": 0,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "Monday missed, done the next week: next week",
@@ -1284,7 +1435,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 1,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 5
     },
     {
       "name": "planned for today and later, not done",
@@ -1304,7 +1456,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 0,
       "adherencePercentage": null,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 5
     },
     {
       "name": "missed with a saved record and without one",
@@ -1319,7 +1472,8 @@
       "completedWorkouts": 0,
       "missedWorkouts": 2,
       "adherencePercentage": 0,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "done before its day, then missed on it",
@@ -1344,7 +1498,8 @@
       "completedWorkouts": 2,
       "missedWorkouts": 1,
       "adherencePercentage": 66.7,
-      "extraWorkouts": 1
+      "extraWorkouts": 1,
+      "scheduledWorkouts": 4
     },
     {
       "name": "a scheduled day does another day's workout",
@@ -1359,7 +1514,8 @@
       "completedWorkouts": 1,
       "missedWorkouts": 1,
       "adherencePercentage": 50,
-      "extraWorkouts": 0
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 4
     },
     {
       "name": "a scheduled day turned into a rest day",
@@ -1374,7 +1530,814 @@
       "completedWorkouts": 0,
       "missedWorkouts": 0,
       "adherencePercentage": null,
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 3
+    }
+  ],
+  "sleepTimings": [
+    {
+      "name": "two nights around a missing one",
+      "today": "2026-01-20",
+      "from": "2026-01-17",
+      "to": "2026-01-22",
+      "logs": [
+        {
+          "date": "2026-01-17",
+          "sleepMinutes": 380,
+          "sleepStart": "2026-01-16T23:30:00",
+          "wakeTime": "2026-01-17T06:00:00"
+        },
+        {
+          "date": "2026-01-18",
+          "sleepMinutes": 400
+        },
+        {
+          "date": "2026-01-19",
+          "sleepMinutes": null,
+          "sleepStart": "2026-01-19T00:40:00",
+          "wakeTime": "2026-01-19T07:15:00"
+        },
+        {
+          "date": "2026-01-20",
+          "sleepMinutes": null,
+          "wakeTime": "2026-01-20T06:30:00"
+        }
+      ],
+      "expected": {
+        "nights": [
+          "2026-01-17",
+          "2026-01-19",
+          "2026-01-20"
+        ],
+        "averageWakeTime": "06:35:00",
+        "earliestWakeTime": "06:00:00",
+        "latestWakeTime": "07:15:00",
+        "nightsMissingTimes": 2
+      }
+    },
+    {
+      "name": "only old logs without times",
+      "today": "2026-01-20",
+      "from": "2026-01-18",
+      "to": "2026-01-19",
+      "logs": [
+        {
+          "date": "2026-01-18",
+          "sleepMinutes": 400
+        }
+      ],
+      "expected": {
+        "nights": [],
+        "averageWakeTime": null,
+        "earliestWakeTime": null,
+        "latestWakeTime": null,
+        "nightsMissingTimes": 2
+      }
+    }
+  ],
+  "lateBedtimes": [
+    {
+      "name": "exactly 60 minutes past",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-01",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "23:00:00",
+              "wakeTime": "06:30:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-18T00:00:00",
+      "late": false
+    },
+    {
+      "name": "61 minutes past, over midnight",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-01",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "23:00:00",
+              "wakeTime": "06:30:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-18T00:01:00",
+      "late": true
+    },
+    {
+      "name": "before a target after midnight",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-01",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "00:30:00",
+              "wakeTime": "08:00:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-17T23:30:00",
+      "late": false
+    },
+    {
+      "name": "past a target after midnight",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-01",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "00:30:00",
+              "wakeTime": "08:00:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-18T01:31:00",
+      "late": true
+    },
+    {
+      "name": "another weekday has the target",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-01",
+          "sleep": {
+            "MONDAY": {
+              "bedtime": "22:00:00",
+              "wakeTime": "06:00:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-18T03:00:00",
+      "late": false
+    },
+    {
+      "name": "the newest set that started",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-01",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "21:00:00",
+              "wakeTime": "06:00:00"
+            }
+          },
+          "dailySteps": null
+        },
+        {
+          "startsOn": "2026-01-18",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "23:30:00",
+              "wakeTime": "06:00:00"
+            }
+          },
+          "dailySteps": null
+        },
+        {
+          "startsOn": "2026-01-19",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "20:00:00",
+              "wakeTime": "06:00:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-18T00:15:00",
+      "late": false
+    },
+    {
+      "name": "before any targets",
+      "date": "2026-01-18",
+      "targets": [
+        {
+          "startsOn": "2026-01-19",
+          "sleep": {
+            "SUNDAY": {
+              "bedtime": "21:00:00",
+              "wakeTime": "06:00:00"
+            }
+          },
+          "dailySteps": null
+        }
+      ],
+      "sleepStart": "2026-01-18T03:00:00",
+      "late": false
+    }
+  ],
+  "weekMoves": [
+    {
+      "name": "a missed day is offered the first rest day after today",
+      "today": "2026-01-27",
+      "moves": [],
+      "workouts": [],
+      "days": [
+        "MISSED UPPER_A can 2026-01-28",
+        "TODAY LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
       "extraWorkouts": 0
+    },
+    {
+      "name": "a rest day with something recorded is skipped",
+      "today": "2026-01-27",
+      "moves": [],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "REST",
+          "status": "PLANNED"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A can 2026-01-29",
+        "TODAY LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a moved workout counts once, on its new day",
+      "today": "2026-01-27",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MOVED UPPER_A to 2026-01-28",
+        "TODAY LOWER_A",
+        "PLANNED UPPER_A from 2026-01-26",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "no free day is left for the second missed day",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-29",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MOVED UPPER_A to 2026-01-29",
+        "MISSED LOWER_A",
+        "REST REST",
+        "PLANNED UPPER_A from 2026-01-26",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a saved missed record does not hide the move",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-29",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "MISSED"
+        }
+      ],
+      "days": [
+        "MOVED UPPER_A to 2026-01-29",
+        "MISSED LOWER_A",
+        "REST REST",
+        "PLANNED UPPER_A from 2026-01-26",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "the moved workout is done",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "days": [
+        "MOVED UPPER_A to 2026-01-28",
+        "MISSED LOWER_A can 2026-01-29",
+        "DONE UPPER_A from 2026-01-26",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "the new day is missed: it counts once and cannot move again",
+      "today": "2026-01-28",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "MISSED"
+        }
+      ],
+      "days": [
+        "MOVED UPPER_A to 2026-01-28",
+        "MISSED LOWER_A can 2026-01-29",
+        "MISSED UPPER_A from 2026-01-26",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "made up without a move: it cannot move and count twice",
+      "today": "2026-01-28",
+      "moves": [],
+      "workouts": [
+        {
+          "date": "2026-01-28",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A",
+        "MISSED LOWER_A can 2026-01-29",
+        "DONE UPPER_A",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "done on its own day after all, so the move stops applying",
+      "today": "2026-01-27",
+      "moves": [
+        {
+          "fromDate": "2026-01-26",
+          "toDate": "2026-01-28",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "UPPER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "days": [
+        "DONE UPPER_A",
+        "TODAY LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 0,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "the schedule makes the new day a gym day, and wins",
+      "today": "2026-02-03",
+      "moves": [
+        {
+          "fromDate": "2026-02-02",
+          "toDate": "2026-02-04",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MISSED UPPER_A can 2026-02-05",
+        "TODAY LOWER_A",
+        "PLANNED Old arms",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 5,
+      "completedWorkouts": 0,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a week across the new year, before the move",
+      "today": "2025-12-31",
+      "moves": [],
+      "workouts": [],
+      "days": [
+        "MISSED UPPER_A can 2026-01-01",
+        "MISSED LOWER_A can 2026-01-01",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a week across the new year, after the new day passed",
+      "today": "2026-01-02",
+      "moves": [
+        {
+          "fromDate": "2025-12-29",
+          "toDate": "2026-01-01",
+          "workoutType": "UPPER_A"
+        }
+      ],
+      "workouts": [],
+      "days": [
+        "MOVED UPPER_A to 2026-01-01",
+        "MISSED LOWER_A",
+        "REST REST",
+        "MISSED UPPER_A from 2025-12-29",
+        "TODAY UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "a reason shows only while its day still counts as missed",
+      "today": "2026-01-28",
+      "moves": [],
+      "workouts": [
+        {
+          "date": "2026-01-27",
+          "workoutType": "LOWER_A",
+          "status": "COMPLETED"
+        }
+      ],
+      "missedReasons": [
+        {
+          "date": "2026-01-26",
+          "reason": "SLEPT_LATE"
+        },
+        {
+          "date": "2026-01-27",
+          "reason": "NO_TIME"
+        },
+        {
+          "date": "2026-01-28",
+          "reason": "OTHER"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A can 2026-01-29 because SLEPT_LATE",
+        "DONE LOWER_A",
+        "REST REST",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 1,
+      "missedWorkouts": 1,
+      "extraWorkouts": 0
+    },
+    {
+      "name": "an activity shows on its day and is never a gym day",
+      "today": "2026-01-28",
+      "moves": [],
+      "workouts": [],
+      "activities": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "date": "2026-01-28",
+          "name": "Swimming"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-01-28",
+          "name": "Badminton"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "date": "2026-01-27",
+          "name": "Badminton"
+        }
+      ],
+      "days": [
+        "MISSED UPPER_A can 2026-01-29",
+        "MISSED LOWER_A can 2026-01-29 and Badminton",
+        "REST REST and Badminton and Swimming",
+        "REST REST",
+        "PLANNED UPPER_B",
+        "PLANNED LOWER_B",
+        "NO_PLAN null"
+      ],
+      "scheduledWorkouts": 4,
+      "completedWorkouts": 0,
+      "missedWorkouts": 2,
+      "extraWorkouts": 0
+    }
+  ],
+  "dayTrends": [
+    {
+      "name": "a night over midnight, a day without steps, and nothing from later days",
+      "date": "2026-01-22",
+      "logs": [
+        {
+          "date": "2026-01-12",
+          "steps": 1000
+        },
+        {
+          "date": "2026-01-15",
+          "steps": 2001
+        },
+        {
+          "date": "2026-01-19",
+          "steps": 4000,
+          "sleepMinutes": 400
+        },
+        {
+          "date": "2026-01-20",
+          "sleepMinutes": 420,
+          "sleepStart": "2026-01-19T23:30:00",
+          "wakeTime": "2026-01-20T07:00:00"
+        },
+        {
+          "date": "2026-01-22",
+          "steps": 0,
+          "sleepMinutes": 401,
+          "sleepStart": "2026-01-22T02:10:00",
+          "wakeTime": "2026-01-22T09:00:00"
+        },
+        {
+          "date": "2026-01-23",
+          "steps": 9999,
+          "sleepMinutes": 600
+        }
+      ],
+      "metrics": [
+        {
+          "date": "2025-12-30",
+          "weightKg": 90
+        },
+        {
+          "date": "2026-01-01",
+          "weightKg": 88
+        },
+        {
+          "date": "2026-01-02",
+          "weightKg": 86
+        },
+        {
+          "date": "2026-01-15",
+          "weightKg": 84.25
+        },
+        {
+          "date": "2026-01-16",
+          "weightKg": 84
+        },
+        {
+          "date": "2026-01-22",
+          "weightKg": 83.5
+        },
+        {
+          "date": "2026-01-23",
+          "weightKg": 70
+        }
+      ],
+      "expected": {
+        "weight": {
+          "averageKg": 83.8,
+          "weekBeforeKg": 84.3,
+          "points": [
+            {
+              "date": "2026-01-02",
+              "weightKg": 86,
+              "averageKg": 88
+            },
+            {
+              "date": "2026-01-15",
+              "weightKg": 84.25,
+              "averageKg": 84.3
+            },
+            {
+              "date": "2026-01-16",
+              "weightKg": 84,
+              "averageKg": 84.1
+            },
+            {
+              "date": "2026-01-22",
+              "weightKg": 83.5,
+              "averageKg": 83.8
+            }
+          ]
+        },
+        "nights": [
+          {
+            "date": "2026-01-20",
+            "sleepStart": "2026-01-19T23:30:00",
+            "wakeTime": "2026-01-20T07:00:00",
+            "sleepMinutes": 420
+          },
+          {
+            "date": "2026-01-21",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": null
+          },
+          {
+            "date": "2026-01-22",
+            "sleepStart": "2026-01-22T02:10:00",
+            "wakeTime": "2026-01-22T09:00:00",
+            "sleepMinutes": 401
+          }
+        ],
+        "averageSleepMinutes": 407,
+        "steps": {
+          "average": 2000,
+          "weekBefore": 1501,
+          "days": [
+            {
+              "date": "2026-01-19",
+              "steps": 4000
+            },
+            {
+              "date": "2026-01-20",
+              "steps": null
+            },
+            {
+              "date": "2026-01-21",
+              "steps": null
+            },
+            {
+              "date": "2026-01-22",
+              "steps": 0
+            }
+          ]
+        }
+      },
+      "usual": {
+        "sleepMinutes": null,
+        "steps": null
+      }
+    },
+    {
+      "name": "a Monday with nothing recorded yet",
+      "date": "2026-01-19",
+      "logs": [
+        {
+          "date": "2026-01-16",
+          "steps": 10,
+          "sleepMinutes": 400
+        },
+        {
+          "date": "2026-01-17",
+          "steps": 20,
+          "sleepMinutes": 401
+        },
+        {
+          "date": "2026-01-18",
+          "steps": 31,
+          "sleepMinutes": 401
+        }
+      ],
+      "metrics": [],
+      "expected": {
+        "weight": {
+          "averageKg": null,
+          "weekBeforeKg": null,
+          "points": []
+        },
+        "nights": [
+          {
+            "date": "2026-01-17",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": 401
+          },
+          {
+            "date": "2026-01-18",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": 401
+          },
+          {
+            "date": "2026-01-19",
+            "sleepStart": null,
+            "wakeTime": null,
+            "sleepMinutes": null
+          }
+        ],
+        "averageSleepMinutes": null,
+        "steps": {
+          "average": null,
+          "weekBefore": 20,
+          "days": [
+            {
+              "date": "2026-01-19",
+              "steps": null
+            }
+          ]
+        }
+      },
+      "usual": {
+        "sleepMinutes": 401,
+        "steps": 20
+      }
     }
   ]
 }

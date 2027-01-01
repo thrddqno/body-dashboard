@@ -8,6 +8,7 @@ import com.antonio.bodydashboard.dto.WorkoutRequest;
 import com.antonio.bodydashboard.dto.WorkoutResponse;
 import com.antonio.bodydashboard.dto.WorkoutStatusUpdateRequest;
 import com.antonio.bodydashboard.exception.DuplicateBodyMetricDateException;
+import com.antonio.bodydashboard.exception.InvalidRequestException;
 import com.antonio.bodydashboard.exception.WorkoutCompletedException;
 import com.antonio.bodydashboard.exception.WorkoutNotFoundException;
 import com.antonio.bodydashboard.service.BodyMetricService;
@@ -103,7 +104,7 @@ public class RecordMcpTools {
     @McpTool(
             name = "save_daily_log",
             description =
-                    "Create or change the daily log for YYYY-MM-DD. Only the fields you give are changed. Omitted, null and blank fields keep their saved value. To empty a field, name it in clear. Sleep is in minutes.",
+                    "Create or change the daily log for YYYY-MM-DD. Only the fields you give are changed. Omitted, null and blank fields keep their saved value. To empty a field, name it in clear. The date is the day you woke up: for the log of 2026-01-03, sleepStart can be 2026-01-02T23:30 and wakeTime 2026-01-03T06:00. Both are local Asia/Manila times without Z or offset, less than 24 hours apart. sleepMinutes is time asleep and can be shorter than the time between them. It is filled in from newly given times only when it is empty. lateReason is why the bedtime was late: set it only when the user said why.",
             generateOutputSchema = false,
             annotations =
                     @McpTool.McpAnnotations(
@@ -117,7 +118,7 @@ public class RecordMcpTools {
                     DailyLogRequest request,
             @McpToolParam(
                             description =
-                                    "Fields to empty: sleepMinutes, steps, energy, painNotes, recoveryNotes, estimatedCalories, estimatedProteinGrams",
+                                    "Fields to empty: sleepMinutes, steps, energy, painNotes, recoveryNotes, estimatedCalories, estimatedProteinGrams, sleepStart, wakeTime, lateReason",
                             required = false)
                     List<String> clear) {
         return invoke("save_daily_log", () -> {
@@ -151,7 +152,8 @@ public class RecordMcpTools {
 
     @McpTool(
             name = "get_daily_logs",
-            description = "Read daily logs for an inclusive date range of at most 366 days.",
+            description =
+                    "Read daily logs for an inclusive date range of at most 366 days. A log's date is the day of waking up. sleepStart and wakeTime are local Asia/Manila times, null when not recorded; never guess them from sleepMinutes. lateReason is why the bedtime was late, null when the user did not say. importedFields names values that came from the band.",
             generateOutputSchema = false,
             annotations =
                     @McpTool.McpAnnotations(
@@ -210,7 +212,10 @@ public class RecordMcpTools {
         return McpToolSupport.invoke(name, () -> {
             try {
                 return operation.get();
-            } catch (IllegalArgumentException | WorkoutNotFoundException | DuplicateBodyMetricDateException error) {
+            } catch (IllegalArgumentException
+                    | InvalidRequestException
+                    | WorkoutNotFoundException
+                    | DuplicateBodyMetricDateException error) {
                 throw new IllegalArgumentException(error.getMessage());
             } catch (WorkoutCompletedException error) {
                 throw new IllegalArgumentException(error.getMessage());

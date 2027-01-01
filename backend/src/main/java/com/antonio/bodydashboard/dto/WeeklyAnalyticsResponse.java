@@ -16,6 +16,11 @@ public record WeeklyAnalyticsResponse(
     public record Recovery(
             BigDecimal averageSleepHours, Integer averageSteps, long sleepDaysLogged, long stepsDaysLogged) {}
 
+    /** @param scheduledWorkouts how many the whole week holds, days still to come included */
     public record Training(
-            long completedWorkouts, long missedWorkouts, BigDecimal adherencePercentage, long extraWorkouts) {}
+            long scheduledWorkouts,
+            long completedWorkouts,
+            long missedWorkouts,
+            BigDecimal adherencePercentage,
+            long extraWorkouts) {}
 }

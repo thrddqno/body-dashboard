@@ -53,7 +53,7 @@ const web = [
 ]
 /** The categories under You. */
 export const youPages = [
-  { to: '/you/goals', label: 'Goals', detail: 'Weight and calorie targets', icon: Target },
+  { to: '/you/goals', label: 'Goals', detail: 'Weight, calorie, sleep and step targets', icon: Target },
   { to: '/you/appearance', label: 'Appearance', detail: 'Light or dark', icon: SunMoon },
   { to: '/you/health', label: 'Sleep and steps', detail: 'From Mi Fitness', icon: HeartPulse },
   ...(isApp ? [phone] : web),

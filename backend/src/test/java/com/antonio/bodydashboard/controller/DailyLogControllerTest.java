@@ -15,6 +15,8 @@ import com.antonio.bodydashboard.repository.DailyLogRepository;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -47,8 +49,8 @@ class DailyLogControllerTest {
 
     @Test
     void createsDailyLogThroughPut() throws Exception {
-        DailyLogRequest request =
-                new DailyLogRequest(420, 5200, EnergyLevel.AVERAGE, null, "Normal recovery", 2100, 130);
+        DailyLogRequest request = new DailyLogRequest(
+                420, 5200, EnergyLevel.AVERAGE, null, "Normal recovery", 2100, 130, null, null, null);
 
         mockMvc.perform(put("/api/daily-logs/{date}", "2026-08-30")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -72,8 +74,8 @@ class DailyLogControllerTest {
     @Test
     void updatesExistingDailyLogThroughPut() throws Exception {
         DailyLog existing = saveDailyLog(LocalDate.of(2026, 8, 30), 400, 3000, EnergyLevel.LOW);
-        DailyLogRequest request =
-                new DailyLogRequest(450, 6000, EnergyLevel.HIGH, "No pain", "Recovered well", 2300, 150);
+        DailyLogRequest request = new DailyLogRequest(
+                450, 6000, EnergyLevel.HIGH, "No pain", "Recovered well", 2300, 150, null, null, null);
 
         mockMvc.perform(put("/api/daily-logs/{date}", "2026-08-30")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -93,8 +95,101 @@ class DailyLogControllerTest {
     }
 
     @Test
+    void storesTimesFromBeforeAndAfterMidnightAndFillsOnlyMissingMinutes() throws Exception {
+        patchLog("{'values':{'sleepStart':'2026-08-29T23:30','wakeTime':'2026-08-30T06:00:40'}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sleepStart").value("2026-08-29T23:30:00"))
+                .andExpect(jsonPath("$.wakeTime").value("2026-08-30T06:00:00"))
+                .andExpect(jsonPath("$.sleepMinutes").value(390))
+                .andExpect(jsonPath("$.importedFields").isEmpty());
+
+        // One time only, and the minutes that are there now stay.
+        patchLog("{'values':{'sleepStart':'2026-08-30T00:45'},'base':{'sleepStart':'2026-08-29T23:30'}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sleepStart").value("2026-08-30T00:45:00"))
+                .andExpect(jsonPath("$.wakeTime").value("2026-08-30T06:00:00"))
+                .andExpect(jsonPath("$.sleepMinutes").value(390));
+
+        // Emptying the minutes alone does not fill them again.
+        patchLog("{'values':{'sleepMinutes':null},'base':{'sleepMinutes':390}}")
+                .andExpect(jsonPath("$.sleepMinutes").doesNotExist())
+                .andExpect(jsonPath("$.wakeTime").value("2026-08-30T06:00:00"));
+        patchLog("{'values':{'wakeTime':null},'base':{'wakeTime':'2026-08-30T06:00'}}")
+                .andExpect(jsonPath("$.wakeTime").doesNotExist())
+                .andExpect(jsonPath("$.sleepStart").value("2026-08-30T00:45:00"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-08-30T06:00, 2026-08-30T06:00, wakeTime must be after sleepStart",
+        "2026-08-30T07:00, 2026-08-30T06:00, wakeTime must be after sleepStart",
+        "2026-08-29T06:00, 2026-08-30T06:00, sleepStart and wakeTime must be less than 24 hours apart",
+        "2026-08-28T23:30, 2026-08-29T06:00, 'wakeTime must be on 2026-08-30, because a log''s date is the day you woke up'",
+        "2026-08-28T23:30, , sleepStart must be on 2026-08-30 or the day before",
+        "2026-08-29T15:30:00Z, 2026-08-30T06:00, Request body is malformed or contains invalid values",
+        "2026-08-29T23:30+08:00, 2026-08-30T06:00, Request body is malformed or contains invalid values",
+    })
+    void refusesTimesThatCannotBeANight(String start, String wake, String message) throws Exception {
+        patchLog("{'values':{'sleepStart':'" + start + "','wakeTime':" + (wake == null ? "null" : "'" + wake + "'")
+                        + "}}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+        assertThat(dailyLogRepository.count()).isZero();
+    }
+
+    @Test
+    void checksAPartialEditAgainstTheSavedTime() throws Exception {
+        patchLog("{'values':{'sleepStart':'2026-08-29T23:30','wakeTime':'2026-08-30T06:00'}}");
+        patchLog("{'values':{'sleepStart':'2026-08-30T06:30'},'base':{'sleepStart':'2026-08-29T23:30'}}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("wakeTime must be after sleepStart"));
+        assertThat(dailyLogRepository.findByDate(DAY).orElseThrow().getSleepStart())
+                .isEqualTo(DAY.minusDays(1).atTime(23, 30));
+    }
+
+    @Test
+    void aPageFromBeforeSleepTimesDoesNotEmptyThem() throws Exception {
+        patchLog("{'values':{'sleepStart':'2026-08-29T23:30','wakeTime':'2026-08-30T06:00'}}");
+        patchLog("{'values':{'sleepMinutes':390,'steps':5000},'base':{'id':1,'sleepMinutes':390,"
+                        + "'sleepStart':'2026-08-29T23:30:00','wakeTime':'2026-08-30T06:00:00','importedFields':[]}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps").value(5000))
+                .andExpect(jsonPath("$.sleepStart").value("2026-08-29T23:30:00"))
+                .andExpect(jsonPath("$.wakeTime").value("2026-08-30T06:00:00"));
+    }
+
+    @Test
+    void keepsWhyABedtimeWasLateUntilItIsEmptied() throws Exception {
+        patchLog("{'values':{'lateReason':'CANT_SLEEP'}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lateReason").value("CANT_SLEEP"));
+        // From a page that does not know the field.
+        patchLog("{'values':{'steps':5000},'base':{'lateReason':'CANT_SLEEP'}}")
+                .andExpect(jsonPath("$.lateReason").value("CANT_SLEEP"));
+        patchLog("{'values':{'lateReason':null},'base':{'lateReason':'CANT_SLEEP'}}")
+                .andExpect(jsonPath("$.lateReason").doesNotExist());
+        patchLog("{'values':{'lateReason':'BORED'}}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void oldLogsKeepTheirMinutesWithoutTimes() throws Exception {
+        saveDailyLog(DAY, 400, 3000, EnergyLevel.LOW);
+        patchLog("{'values':{'steps':4000},'base':{'steps':3000}}")
+                .andExpect(jsonPath("$.sleepMinutes").value(400))
+                .andExpect(jsonPath("$.sleepStart").doesNotExist())
+                .andExpect(jsonPath("$.wakeTime").doesNotExist());
+    }
+
+    private ResultActions patchLog(String body) throws Exception {
+        return mockMvc.perform(patch("/api/daily-logs/{date}", DAY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace('\'', '"')));
+    }
+
+    @Test
     void rejectsNegativeValues() throws Exception {
-        DailyLogRequest request = new DailyLogRequest(-1, -1, EnergyLevel.AVERAGE, null, null, -1, -1);
+        DailyLogRequest request =
+                new DailyLogRequest(-1, -1, EnergyLevel.AVERAGE, null, null, -1, -1, null, null, null);
 
         mockMvc.perform(put("/api/daily-logs/{date}", "2026-08-30")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -258,9 +353,10 @@ class DailyLogControllerTest {
 
     @Test
     void upsertKeepsOneRecordPerDate() throws Exception {
-        DailyLogRequest firstRequest = new DailyLogRequest(420, 5200, EnergyLevel.AVERAGE, null, null, 2100, 130);
+        DailyLogRequest firstRequest =
+                new DailyLogRequest(420, 5200, EnergyLevel.AVERAGE, null, null, 2100, 130, null, null, null);
         DailyLogRequest secondRequest =
-                new DailyLogRequest(360, 8000, EnergyLevel.HIGH, null, "Better activity", 2200, 140);
+                new DailyLogRequest(360, 8000, EnergyLevel.HIGH, null, "Better activity", 2200, 140, null, null, null);
 
         mockMvc.perform(put("/api/daily-logs/{date}", "2026-08-30")
                         .contentType(MediaType.APPLICATION_JSON)

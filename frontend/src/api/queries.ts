@@ -1,6 +1,7 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 import { api, ApiError, isApp } from './client'
 import type { DateRange, WorkoutId } from './contracts'
+import { loadHistory } from '../features/workouts/history'
 
 export const makeQueryClient = () =>
   new QueryClient({
@@ -26,12 +27,19 @@ export const queryKeys = {
   analysis: ['analysis'] as const,
   plan: (date: string, type?: string) => ['plan', date, type] as const,
   workoutList: (range?: DateRange) => ['workouts', 'list', range] as const,
-  workoutPage: (page: number, size: number) => ['workouts', 'page', page, size] as const,
   lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId] as const,
   workout: (id: string) => ['workouts', 'detail', id] as const,
   measurementList: (range?: DateRange) => ['measurements', range] as const,
   dailyLogRange: (range: DateRange) => ['daily-logs', 'range', range] as const,
+  /** Under the weekly numbers, because every record that changes those can change a habit. */
+  habits: ['weekly', 'habits'] as const,
+  habitTargets: ['habit-targets'] as const,
+  /** Within the ranges, so it refreshes with them. */
+  sleepTiming: (range: DateRange) => ['daily-logs', 'range', 'sleep-timing', range] as const,
+  usual: (date: string) => ['daily-logs', 'range', 'usual', date] as const,
+  /** Under the weekly numbers, because weigh-ins, sleep and steps all change it. */
+  trends: (date: string) => ['weekly', 'trends', date] as const,
   dailyLog: (date: string) => ['daily-logs', 'day', date] as const,
   generateAnalysis: ['analysis', 'generate'] as const,
   trainingDays: (range: DateRange) => ['workouts', 'training-days', range] as const,
@@ -71,10 +79,11 @@ export const queries = {
       queryKey: queryKeys.workoutList(range),
       queryFn: ({ signal }) => api.workouts(range, signal),
     }),
-  workoutPage: (page: number, size: number) =>
+  /** Under the days, because everything that changes a day can change what was missed. */
+  history: (today: string) =>
     queryOptions({
-      queryKey: queryKeys.workoutPage(page, size),
-      queryFn: ({ signal }) => api.workoutPage(page, size, signal),
+      queryKey: [...queryKeys.days, 'history', today] as const,
+      queryFn: ({ signal }) => loadHistory(today, signal),
     }),
   lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     queryOptions({
@@ -96,6 +105,18 @@ export const queries = {
       queryKey: queryKeys.dailyLogRange(range),
       queryFn: ({ signal }) => api.dailyLogs(range, signal),
     }),
+  habits: () => queryOptions({ queryKey: queryKeys.habits, queryFn: ({ signal }) => api.habits(signal) }),
+  habitTargets: () =>
+    queryOptions({ queryKey: queryKeys.habitTargets, queryFn: ({ signal }) => api.habitTargets(signal) }),
+  sleepTiming: (range: DateRange) =>
+    queryOptions({
+      queryKey: queryKeys.sleepTiming(range),
+      queryFn: ({ signal }) => api.sleepTiming(range, signal),
+    }),
+  usual: (date: string) =>
+    queryOptions({ queryKey: queryKeys.usual(date), queryFn: ({ signal }) => api.usual(date, signal) }),
+  trends: (date: string) =>
+    queryOptions({ queryKey: queryKeys.trends(date), queryFn: ({ signal }) => api.trends(date, signal) }),
   dailyLog: (date: string) =>
     queryOptions({
       queryKey: queryKeys.dailyLog(date),
@@ -112,6 +133,21 @@ export const queries = {
 export function invalidatePlans(cache: QueryClient) {
   for (const queryKey of [queryKeys.routines, queryKeys.schedule, ['plan'], queryKeys.dashboard, queryKeys.days])
     void cache.invalidateQueries({ queryKey })
+}
+
+/** Refresh everything that shows on which day a workout is. Settles once the screen has the new days. */
+export function invalidateMoves(cache: QueryClient) {
+  return Promise.all(
+    [['plan'], queryKeys.dashboard, queryKeys.days, queryKeys.weekly].map((queryKey) =>
+      cache.invalidateQueries({ queryKey }),
+    ),
+  )
+}
+
+/** Refresh what the days themselves say, such as a reason or an activity. Settles once the screen has it. */
+export function invalidateDays(cache: QueryClient) {
+  void cache.invalidateQueries({ queryKey: queryKeys.analysis })
+  return Promise.all([queryKeys.days, queryKeys.dashboard].map((queryKey) => cache.invalidateQueries({ queryKey })))
 }
 
 /** Refresh everything derived from recorded data after a measurement, daily log, or workout is saved. */

@@ -2,6 +2,7 @@ package com.antonio.bodydashboard.mcp;
 
 import com.antonio.bodydashboard.dto.TrainingPlanResponse;
 import com.antonio.bodydashboard.service.TrainingPlanService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -30,5 +31,8 @@ public class TrainingPlanMcpTools {
         });
     }
 
-    public record TrainingPlanResult(LocalDate date, boolean found, TrainingPlanResponse plan) {}
+    public record TrainingPlanResult(
+            LocalDate date,
+            boolean found,
+            @Schema(nullable = true) TrainingPlanResponse plan) {}
 }

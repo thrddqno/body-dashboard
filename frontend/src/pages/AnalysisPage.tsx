@@ -31,10 +31,10 @@ function Facts({ facts, others }: Pick<ReturnType<typeof factsOf>, 'facts' | 'ot
     <div className="analysis-facts">
       <Tiles label="Recorded facts when this was generated" pair>
         <Tile title="Average sleep" icon={Moon} value={sleep?.value} unit="h">
-          <p className="muted small">Last 7 days</p>
+          <p className="muted small">{sleep?.note || 'Last 7 days when generated'}</p>
         </Tile>
         <Tile title="Average steps" icon={Footprints} value={steps?.value}>
-          <p className="muted small">Last 7 days</p>
+          <p className="muted small">{steps?.note || 'Last 7 days when generated'}</p>
         </Tile>
         <Tile title="Weight" icon={Scale} value={weight?.value} unit="kg">
           {week && <p className="muted small">{changeText(week, 7)}</p>}

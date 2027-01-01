@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.dto;
 
+import com.antonio.bodydashboard.entity.MissedReason;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -38,6 +39,7 @@ public record DashboardResponse(Today today, Body body, Training training, List<
         TODAY,
         PLANNED,
         REST,
+        MOVED,
         NO_PLAN
     }
 
@@ -49,6 +51,11 @@ public record DashboardResponse(Today today, Body body, Training training, List<
      * @param workoutType display type: first non-rest record, else scheduled type, else first record
      * @param session the record a "view workout" action should open (completed, then missed, then
      *        planned training, then a rest record), or null when nothing is recorded
+     * @param movedTo where this day's workout moved to
+     * @param movedFrom the day this day's workout came from
+     * @param canMoveTo where a missed workout of this week can go, or null when it cannot move
+     * @param missedReason what got in the way, as reported. Only on a missed day
+     * @param activities what was done outside the gym. They never change the status
      */
     public record Day(
             LocalDate date,
@@ -59,7 +66,12 @@ public record DashboardResponse(Today today, Body body, Training training, List<
             Integer sleepMinutes,
             Integer steps,
             Integer estimatedCalories,
-            BigDecimal weightKg) {}
+            BigDecimal weightKg,
+            LocalDate movedTo,
+            LocalDate movedFrom,
+            LocalDate canMoveTo,
+            MissedReason missedReason,
+            List<ActivityResponse> activities) {}
 
     public record Training(WorkoutSummaryResponse latestWorkout, long completedThisWeek, long missedThisWeek) {}
 }

@@ -38,3 +38,9 @@ it('reads the recorded facts and keeps the ones it does not know', () => {
   expect(changeText(facts.week!, 7)).toMatch(/0\.05 kg in 7 days$/)
   expect(others).toEqual(['Average mood: fine'])
 })
+
+it('reads which days an average is of, when the analysis says so', () => {
+  const { facts } = factsOf(['Average sleep: 6.9 hours, Dec 28 to Jan 1', 'Average steps: 2615 steps'])
+  expect(facts.sleep).toEqual({ value: 6.9, unit: 'hours', note: 'Dec 28 to Jan 1' })
+  expect(facts.steps).toEqual({ value: 2615, unit: 'steps', note: '' })
+})

@@ -62,6 +62,23 @@ public class DailyLog {
     @Column(name = "imported_sleep_minutes")
     private Integer importedSleepMinutes;
 
+    /** Local time, like {@code wakeTime}. Often on the day before {@code date}, which is the day of waking up. */
+    @Column(name = "sleep_start")
+    private LocalDateTime sleepStart;
+
+    @Column(name = "wake_time")
+    private LocalDateTime wakeTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "late_reason", length = 20)
+    private LateReason lateReason;
+
+    @Column(name = "imported_sleep_start")
+    private LocalDateTime importedSleepStart;
+
+    @Column(name = "imported_wake_time")
+    private LocalDateTime importedWakeTime;
+
     @PrePersist
     void prePersist() {
         LocalDateTime now = LocalDateTime.now();
@@ -188,5 +205,45 @@ public class DailyLog {
 
     public void setImportedSleepMinutes(Integer importedSleepMinutes) {
         this.importedSleepMinutes = importedSleepMinutes;
+    }
+
+    public LocalDateTime getSleepStart() {
+        return sleepStart;
+    }
+
+    public void setSleepStart(LocalDateTime sleepStart) {
+        this.sleepStart = sleepStart;
+    }
+
+    public LocalDateTime getWakeTime() {
+        return wakeTime;
+    }
+
+    public void setWakeTime(LocalDateTime wakeTime) {
+        this.wakeTime = wakeTime;
+    }
+
+    public LateReason getLateReason() {
+        return lateReason;
+    }
+
+    public void setLateReason(LateReason lateReason) {
+        this.lateReason = lateReason;
+    }
+
+    public LocalDateTime getImportedSleepStart() {
+        return importedSleepStart;
+    }
+
+    public void setImportedSleepStart(LocalDateTime importedSleepStart) {
+        this.importedSleepStart = importedSleepStart;
+    }
+
+    public LocalDateTime getImportedWakeTime() {
+        return importedWakeTime;
+    }
+
+    public void setImportedWakeTime(LocalDateTime importedWakeTime) {
+        this.importedWakeTime = importedWakeTime;
     }
 }
