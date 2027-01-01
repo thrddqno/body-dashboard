@@ -4603,9 +4603,6 @@ textarea.control {
     text-align: right;
   }
   .trends {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
-  }
-  .trends-loading {
     grid-template-columns: minmax(0, 1fr);
   }
   .trend {
@@ -5051,5 +5048,30 @@ textarea.control {
   }
   .week-strip .status-active {
     font-weight: var(--fw-regular);
+  }
+}
+@media (min-width: 768px) {
+  .main-content:has(.detail-grid) :is(.button, .control) {
+    min-height: 44px;
+  }
+}
+@media (min-width: 1000px) {
+  .trends:not(.trends-loading) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Beside the menu, the table of sets needs the whole width to show its last columns. */
+@media (max-width: 1279px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Here the whole table fits only without the figures. */
+@media (min-width: 768px) and (max-width: 999px) {
+  .every-set .exercise-figure {
+    display: none;
+  }
+  .every-set th > span {
+    min-width: 120px;
   }
 }
