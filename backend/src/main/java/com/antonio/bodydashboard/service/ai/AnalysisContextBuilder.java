@@ -71,7 +71,7 @@ public class AnalysisContextBuilder {
         LocalDate weekEnd = week.end();
 
         BodyAnalyticsSummary body = bodyAnalyticsService.summarize();
-        RecoveryAnalyticsSummary recovery = recoveryAnalyticsService.summarizeLastSevenDays(today);
+        RecoveryAnalyticsSummary recovery = recoveryAnalyticsService.summarizePeriod(weekStart, today);
         WorkoutAnalyticsSummary training = workoutAnalyticsService.summarizeWeek(weekStart, weekEnd);
 
         List<AnalysisContext.RecentDailyLog> recentDailyLogs =

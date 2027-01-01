@@ -35,7 +35,11 @@ public class RecoveryAnalyticsService {
 
     @Transactional(readOnly = true)
     public RecoveryAnalyticsSummary summarizeLastSevenDays(LocalDate periodEnd) {
-        LocalDate periodStart = periodEnd.minusDays(RECOVERY_WINDOW_DAYS - 1L);
+        return summarizePeriod(periodEnd.minusDays(RECOVERY_WINDOW_DAYS - 1L), periodEnd);
+    }
+
+    @Transactional(readOnly = true)
+    public RecoveryAnalyticsSummary summarizePeriod(LocalDate periodStart, LocalDate periodEnd) {
         return summarize(
                 periodStart, periodEnd, dailyLogRepository.findByDateBetweenOrderByDateAsc(periodStart, periodEnd));
     }

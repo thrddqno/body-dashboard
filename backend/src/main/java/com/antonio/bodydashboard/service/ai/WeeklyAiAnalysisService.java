@@ -32,6 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class WeeklyAiAnalysisService {
     private static final DateTimeFormatter DISPLAY_DATE =
             DateTimeFormatter.ofPattern("EEEE, MMM d, uuuu", Locale.ENGLISH);
+    private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 
     private final AnalysisContextBuilder analysisContextBuilder;
     private final AiProvider aiProvider;
@@ -198,8 +199,12 @@ public class WeeklyAiAnalysisService {
         addIfPresent(facts, "Latest weight", context.body().latestWeightKg(), "kg");
         addIfPresent(facts, "Seven-day weight change", context.body().sevenDayWeightChangeKg(), "kg");
         addIfPresent(facts, "Thirty-day weight change", context.body().thirtyDayWeightChangeKg(), "kg");
-        addIfPresent(facts, "Average sleep", context.recovery().averageSleepHours(), "hours");
-        addIfPresent(facts, "Average steps", context.recovery().averageSteps(), "steps");
+        // The answer is saved, so the averages have to say which days they are of.
+        AnalysisContext.RecoveryFacts recovery = context.recovery();
+        String days =
+                ", " + SHORT_DATE.format(recovery.periodStart()) + " to " + SHORT_DATE.format(recovery.periodEnd());
+        addIfPresent(facts, "Average sleep", recovery.averageSleepHours(), "hours" + days);
+        addIfPresent(facts, "Average steps", recovery.averageSteps(), "steps" + days);
         AnalysisContext.TrainingFacts training = context.training();
         facts.add("Scheduled workouts done: " + training.completedWorkoutsThisWeek());
         facts.add("Missed workouts: " + training.missedWorkoutsThisWeek()

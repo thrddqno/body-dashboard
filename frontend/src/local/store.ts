@@ -17,7 +17,6 @@ import type {
   Workout,
   WorkoutInput,
   WorkoutMove,
-  WorkoutPage,
   WorkoutStatus,
 } from '../api/contracts'
 import { weekdays } from '../api/contracts'
@@ -814,18 +813,6 @@ export class Store {
         const found = lastExercise(state.workouts, query.get('name')!, query.get('before')!, query.get('excludeId'))
         if (!found) throw notFound('Exercise')
         return found
-      }
-      if (id === 'page') {
-        const page = Number(query.get('page'))
-        const pageSize = Number(query.get('size'))
-        const all = list(state.workouts)
-        return {
-          workouts: all.slice(page * pageSize, (page + 1) * pageSize),
-          page,
-          pageSize,
-          totalElements: all.length,
-          totalPages: Math.ceil(all.length / pageSize),
-        } satisfies WorkoutPage
       }
       return this.workout(id)
     }

@@ -8,7 +8,7 @@ Deterministic Java code calculates facts. AI receives structured facts and may i
 |---|---|
 | Dashboard workout counts | Current Monday through Sunday, inclusive |
 | Weekly analytics | Current Monday through Sunday, inclusive |
-| AI recovery facts | Trailing 7 days ending today, inclusive |
+| AI recovery facts | Current Monday through today, inclusive. The saved facts name the days |
 | AI recent context | 7 newest daily logs and 5 newest workouts |
 
 The injected clock uses `body-dashboard.time-zone` (`APP_TIMEZONE`, default `Asia/Manila`); the midnight auto-resolve job uses the same zone. Record `createdAt`/`updatedAt` timestamps use the JVM default zone, so set `TZ` to the same value (Docker Compose does). Future-dated records are accepted and can enter current-week or recent-record results.
@@ -87,7 +87,7 @@ PostgreSQL
 `AnalysisContextBuilder` includes:
 
 - Current-week boundary and all-time latest body facts.
-- Trailing-seven-day sleep, steps, and energy coverage.
+- Sleep, steps, and energy coverage from Monday through today, the same days as on Today.
 - Current-week outcomes/volume and all-time PRs.
 - Seven recent daily logs: sleep, steps, energy, pain and recovery notes.
 - Five recent workouts: date, type, status, and notes.

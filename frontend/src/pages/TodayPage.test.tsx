@@ -16,6 +16,7 @@ import type {
 } from '../api/contracts'
 import { makeQueryClient } from '../api/queries'
 import type { WorkoutDraft } from '../features/workout-logger/draft'
+import { shiftDate } from '../utils/format'
 import { TodayPage } from './TodayPage'
 
 // A Wednesday.
@@ -341,7 +342,7 @@ describe('the week', () => {
     const { user } = setup()
     expect(await dayButton('Wednesday 7, today, Gym')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Jan 5 – Jan 11')).toBeVisible()
-    expect(await screen.findByText('1 of 4')).toBeVisible()
+    expect(await screen.findByText('1 of 5')).toBeVisible()
     expect(screen.getByText('Wednesday, today')).toBeVisible()
     for (const name of ['Tuesday 6, Done', 'Thursday 8, Gym', 'Friday 9, Rest', 'Saturday 10, None', 'Sunday 11, Gym'])
       expect(await dayButton(name)).toHaveAttribute('aria-pressed', 'false')
@@ -425,10 +426,13 @@ describe('the week', () => {
     expect(await screen.findByRole('heading', { name: 'No workout planned' })).toBeVisible()
   })
 
-  it('says so when the gym days cannot load', async () => {
-    const { weekly } = setup()
-    weekly.mockRejectedValue(new ApiError(400, 'No'))
-    expect(await screen.findByText('Gym days could not load')).toBeVisible()
+  it('counts the gym days the strip shows, not only those done on a scheduled day', async () => {
+    const { days } = setup({ url: '/?date=2026-09-06' })
+    // Aug 31 to Sep 6, 2026: Upper and Legs were done on rest days, and Monday was logged as rest.
+    const statuses = ['REST', 'MISSED', 'DONE', 'DONE', 'REST', 'MISSED', 'DONE'] as const
+    days.mockResolvedValue(statuses.map((status, index) => day(shiftDate('2026-08-31', index), status)))
+    expect(await dayButton('Sunday 6, Done')).toBeVisible()
+    expect(screen.getByText('3 of 5').parentElement).toHaveTextContent('3 of 5 gym days done')
   })
 
   it('does not open an address that is not a date', async () => {

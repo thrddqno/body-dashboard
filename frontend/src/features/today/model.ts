@@ -12,6 +12,12 @@ export function stillMissing(log: Sleep | null | undefined, weighed: boolean) {
   return `${weighed ? 'Weight saved. ' : ''}${left[0]?.toUpperCase() ?? ''}${left.slice(1)} left.`
 }
 
+/** Counts the days as the week strip shows them. A workout done on a rest day makes it a gym day. */
+export function gymDays(days: DashboardDay[]) {
+  const count = (...statuses: DashboardDay['status'][]) => days.filter((day) => statuses.includes(day.status)).length
+  return { done: count('DONE'), all: count('DONE', 'MISSED', 'TODAY', 'PLANNED') }
+}
+
 const weekdayName = (date: string) => dateLabel(date, { weekday: 'long' })
 
 /** What the card under the week says about a day, and whether its workout can move or move back. */

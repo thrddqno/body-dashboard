@@ -23,7 +23,6 @@ import type {
   WorkoutId,
   WorkoutInput,
   WorkoutMove,
-  WorkoutPage,
   WorkoutStatus,
 } from './contracts'
 
@@ -161,8 +160,6 @@ export const api = {
   undoMove: (from: string) => apiRequest<void>(`/workout-moves/${from}`, { method: 'DELETE' }),
   workouts: (range?: DateRange, signal?: AbortSignal) =>
     apiRequest<Workout[]>(`/workouts${dateQuery(range)}`, { signal }),
-  workoutPage: (page: number, size: number, signal?: AbortSignal) =>
-    apiRequest<WorkoutPage>(`/workouts/page${query({ page: String(page), size: String(size) })}`, { signal }),
   lastExercise: (name: string, before: string, excludeId?: WorkoutId, signal?: AbortSignal) =>
     optional(
       apiRequest<LastExercise>(

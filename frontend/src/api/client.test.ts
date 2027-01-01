@@ -22,13 +22,6 @@ describe('Body Dashboard API', () => {
     expect(fetch.mock.lastCall?.[0]).toBe('/api/training-plans/2026-12-07?workoutType=Upper+%26+back')
   })
 
-  it('uses zero-based server pagination', async () => {
-    const body = { workouts: [], page: 2, pageSize: 15, totalPages: 4, totalElements: 51 }
-    const fetch = mockedResponse(200, body)
-    await expect(api.workoutPage(2, 15)).resolves.toEqual(body)
-    expect(fetch.mock.lastCall?.[0]).toBe('/api/workouts/page?page=2&size=15')
-  })
-
   it('sends an empty JSON object when generating an analysis', async () => {
     const fetch = mockedResponse(200, { summary: 'Saved' })
     await api.generateAnalysis()

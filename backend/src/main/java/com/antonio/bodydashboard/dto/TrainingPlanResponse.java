@@ -1,5 +1,6 @@
 package com.antonio.bodydashboard.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,7 +11,7 @@ public record TrainingPlanResponse(
         String workoutType,
         String type,
         String title,
-        String subtitle,
+        @Schema(nullable = true) String subtitle,
         List<String> warmup,
         List<PlanExercise> exercises,
         List<String> guardrails,

@@ -55,14 +55,6 @@ export interface Workout extends WorkoutSummary {
   newRecords: number
 }
 
-export interface WorkoutPage {
-  workouts: Workout[]
-  page: number
-  pageSize: number
-  totalElements: number
-  totalPages: number
-}
-
 export interface PlanExercise {
   name: string
   sets: number | null

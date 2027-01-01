@@ -1,6 +1,7 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 import { api, ApiError, isApp } from './client'
 import type { DateRange, WorkoutId } from './contracts'
+import { loadHistory } from '../features/workouts/history'
 
 export const makeQueryClient = () =>
   new QueryClient({
@@ -26,7 +27,6 @@ export const queryKeys = {
   analysis: ['analysis'] as const,
   plan: (date: string, type?: string) => ['plan', date, type] as const,
   workoutList: (range?: DateRange) => ['workouts', 'list', range] as const,
-  workoutPage: (page: number, size: number) => ['workouts', 'page', page, size] as const,
   lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     ['workouts', 'last-exercise', name.trim().toLowerCase(), before, excludeId] as const,
   workout: (id: string) => ['workouts', 'detail', id] as const,
@@ -77,10 +77,11 @@ export const queries = {
       queryKey: queryKeys.workoutList(range),
       queryFn: ({ signal }) => api.workouts(range, signal),
     }),
-  workoutPage: (page: number, size: number) =>
+  /** Under the days, because everything that changes a day can change what was missed. */
+  history: (today: string) =>
     queryOptions({
-      queryKey: queryKeys.workoutPage(page, size),
-      queryFn: ({ signal }) => api.workoutPage(page, size, signal),
+      queryKey: [...queryKeys.days, 'history', today] as const,
+      queryFn: ({ signal }) => loadHistory(today, signal),
     }),
   lastExercise: (name: string, before: string, excludeId?: WorkoutId) =>
     queryOptions({

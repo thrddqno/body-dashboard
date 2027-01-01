@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { isApp } from '../api/client'
-import type { Workout } from '../api/contracts'
 import { queries } from '../api/queries'
 import { trainingTabs } from '../app/navigation'
 import { Empty, ErrorState, Loading, PageHeader, Panel } from '../components/shared'
@@ -11,6 +10,7 @@ import { Button, Choices, Field, SelectField } from '../components/ui'
 import { WorkoutTable } from '../components/WorkoutTable'
 import { DayMark } from '../features/today/DayMark'
 import { workoutFacts } from '../features/workouts/facts'
+import { historyKey, historyUrl, type HistoryRow } from '../features/workouts/history'
 import { workoutLogUrl } from '../features/workouts/links'
 import { isRest, nameKey } from '../features/workouts/rest'
 import { statusOptions } from '../features/workouts/status'
@@ -31,6 +31,7 @@ export function WorkoutsPage() {
   const [size, setSize] = useState(mobile ? 15 : 7)
   const [status, setStatus] = useState('all')
   const [type, setType] = useState('all')
+  const [restDays, setRestDays] = useState(false)
   const [photosOnly, setPhotosOnly] = useState(false)
   const photos = useQuery({
     queryKey: ['phone', 'photos'],
@@ -41,27 +42,24 @@ export function WorkoutsPage() {
   const asked = search.get('month')
   const month = asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : null
   const filtering = month != null || photosOnly || status !== 'all' || type !== 'all'
-  // A phone loads everything once and shows more when asked; wider screens have pages.
-  const filtered = mobile || filtering
-  const paginated = useQuery({ ...queries.workoutPage(page, size), enabled: !filtered })
-  const all = useQuery({ ...queries.workouts(), enabled: filtered })
-  const result = filtered ? all : paginated
+  const result = useQuery(queries.history(today))
   const types = useWorkoutTypes([
     ...legacyWorkoutTypes,
     ...(type === 'all' ? [] : [type]),
-    ...(all.data ?? paginated.data?.workouts ?? []).map((workout) => workout.workoutType),
+    ...(result.data ?? []).map((workout) => workout.workoutType),
   ])
-  const matches =
-    all.data?.filter(
-      (workout) =>
-        (!month || workout.date.startsWith(month)) &&
-        (status === 'all' || workout.status === status) &&
-        (type === 'all' || nameKey(workout.workoutType) === nameKey(type)) &&
-        (!photosOnly || String(workout.id) in (photos.data ?? {})),
-    ) ?? []
-  const workouts = filtered ? matches.slice(page * size, (page + 1) * size) : (paginated.data?.workouts ?? [])
-  const total = filtered ? matches.length : (paginated.data?.totalElements ?? 0)
-  const pages = filtered ? Math.ceil(total / size) : (paginated.data?.totalPages ?? 0)
+  // Asking for the type Rest shows them too.
+  const withRest = restDays || isRest(type)
+  const inMonth = result.data?.filter((workout) => !month || workout.date.startsWith(month)) ?? []
+  const matches = inMonth.filter(
+    (workout) =>
+      (isRest(workout.workoutType) ? withRest && status === 'all' : status === 'all' || workout.status === status) &&
+      (type === 'all' || nameKey(workout.workoutType) === nameKey(type)) &&
+      (!photosOnly || String(workout.id) in (photos.data ?? {})),
+  )
+  const workouts = matches.slice(page * size, (page + 1) * size)
+  const total = matches.length
+  const pages = Math.ceil(total / size)
   return (
     <>
       <PageHeader
@@ -185,6 +183,16 @@ export function WorkoutsPage() {
           </Button>
         )}
         <div className="pagination">
+          {inMonth.some((workout) => isRest(workout.workoutType)) && (
+            <Button
+              onClick={() => {
+                setPage(0)
+                setRestDays(!restDays)
+              }}
+            >
+              {restDays ? 'Hide rest days' : 'Show rest days'}
+            </Button>
+          )}
           <p className="muted small" aria-live="polite">
             {result.isSuccess && (total > 0 ? `${total} ${total === 1 ? 'session' : 'sessions'}` : '0 sessions')}
           </p>
@@ -226,22 +234,22 @@ export function WorkoutsPage() {
   )
 }
 
-function WorkoutRows({ workouts }: { workouts: Workout[] }) {
+function WorkoutRows({ workouts }: { workouts: HistoryRow[] }) {
   return (
     <ul className="phone-list" aria-label="Workout history">
       {workouts.map((workout) => {
-        const { id, date, status, workoutType: type } = workout
+        const { date, status, workoutType: type } = workout
         const facts = workoutFacts(workout)
         return (
-          <li key={id}>
-            <Link className="phone-row" to={`/training/workouts/${id}`}>
+          <li key={historyKey(workout)}>
+            <Link className="phone-row" to={historyUrl(workout)}>
               <DayMark status={isRest(type) ? 'REST' : status === 'COMPLETED' ? 'DONE' : status} />
               <span className="row-text">
                 <strong>{workoutType(type)}</strong>
                 <span className="muted small">
                   {[
                     recordDate(date),
-                    ...(facts.length
+                    ...(facts.length || isRest(type)
                       ? facts
                       : [statusOptions.find((option) => option.value === status)?.label.toLowerCase()]),
                   ].join(', ')}

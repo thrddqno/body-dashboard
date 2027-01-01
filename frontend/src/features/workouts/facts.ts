@@ -5,7 +5,13 @@ import { nameKey } from './rest'
 export const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 /** What a finished workout came to. Sets in one that was not done are goals, so they are left out. */
-export function workoutFacts({ status, sets, volumeKg, newRecords, durationMinutes }: Workout) {
+export function workoutFacts({
+  status,
+  sets,
+  volumeKg,
+  newRecords,
+  durationMinutes,
+}: Pick<Workout, 'status' | 'sets' | 'volumeKg' | 'newRecords' | 'durationMinutes'>) {
   const done = status === 'COMPLETED' && sets > 0
   return [
     done && counted(sets, 'set'),

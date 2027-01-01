@@ -91,7 +91,7 @@ class AiAnalysisControllerTest {
                 .andExpect(jsonPath("$.summary").value("Known facts indicate a productive but incomplete week."))
                 .andExpect(jsonPath(
                         "$.knownFacts", hasItem("Analysis period: Monday, Aug 24, 2026 to Sunday, Aug 30, 2026")))
-                .andExpect(jsonPath("$.knownFacts", hasItem("Average sleep: 6.0 hours")))
+                .andExpect(jsonPath("$.knownFacts", hasItem("Average sleep: 6.0 hours, Aug 24 to Aug 30")))
                 .andExpect(jsonPath("$.knownFacts", hasItem("Scheduled workouts done: 1")))
                 .andExpect(jsonPath("$.knownFacts", hasItem("Missed workouts: 3")))
                 .andExpect(jsonPath(

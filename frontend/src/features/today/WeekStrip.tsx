@@ -1,14 +1,14 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { DashboardDay } from '../../api/contracts'
-import { invalidateMoves, queries } from '../../api/queries'
+import { invalidateMoves } from '../../api/queries'
 import { Button } from '../../components/ui'
 import { useSave } from '../../hooks/useSave'
 import { dateLabel, shortDate } from '../../utils/format'
 import { DayMark } from './DayMark'
 import { dayUrl } from './links'
-import { dayDetail } from './model'
+import { dayDetail, gymDays } from './model'
 import { shownStatus, statusLabels } from './status'
 
 type Props = { days: DashboardDay[]; today: string; selected: string }
@@ -21,7 +21,7 @@ export function WeekStrip({ days, today, selected }: Props) {
     <section className="week" aria-label="Training week">
       <div className="week-head">
         <span>{`${shortDate(days[0]!.date)} – ${shortDate(days.at(-1)!.date)}`}</span>
-        <GymDays days={days} today={today} />
+        <GymDays days={days} />
       </div>
       <div className="week-strip">
         {days.map(({ date, status }) => (
@@ -51,16 +51,12 @@ export function WeekStrip({ days, today, selected }: Props) {
   )
 }
 
-function GymDays({ days, today }: Pick<Props, 'days' | 'today'>) {
-  const thisWeek = days.some((item) => item.date === today)
-  const { data, isError } = useQuery(queries.weekly(thisWeek ? undefined : days[0]!.date))
-  if (isError) return <span>Gym days could not load</span>
-  if (!data) return null
-  const { scheduledWorkouts, completedWorkouts } = data.training
-  if (!scheduledWorkouts) return <span>No gym days</span>
+function GymDays({ days }: Pick<Props, 'days'>) {
+  const { done, all } = gymDays(days)
+  if (!all) return <span>No gym days</span>
   return (
     <span>
-      <b>{`${completedWorkouts} of ${scheduledWorkouts}`}</b> gym days done
+      <b>{`${done} of ${all}`}</b> gym days done
     </span>
   )
 }

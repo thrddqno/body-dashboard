@@ -8,6 +8,7 @@ import com.antonio.bodydashboard.service.analytics.HabitService;
 import com.antonio.bodydashboard.service.analytics.RecoveryAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsService;
 import com.antonio.bodydashboard.service.analytics.WorkoutAnalyticsSummary;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -112,7 +113,7 @@ public class AnalyticsMcpTools {
             long missedWorkouts,
             long madeUpWorkouts,
             long extraWorkouts,
-            BigDecimal adherencePercentage,
+            @Schema(nullable = true) BigDecimal adherencePercentage,
             List<WorkoutAnalyticsSummary.WorkoutVolume> workoutVolumes,
             List<WorkoutAnalyticsSummary.ExercisePersonalRecords> personalRecords) {
 
@@ -130,5 +131,6 @@ public class AnalyticsMcpTools {
         }
     }
 
-    public record LatestAnalysisResult(boolean available, WeeklyAiAnalysisResponse analysis) {}
+    public record LatestAnalysisResult(
+            boolean available, @Schema(nullable = true) WeeklyAiAnalysisResponse analysis) {}
 }
