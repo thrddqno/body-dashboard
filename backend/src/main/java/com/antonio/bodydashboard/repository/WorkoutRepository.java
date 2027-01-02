@@ -26,7 +26,7 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
     @Query("""
 			update Workout w set w.status = :missed, w.updatedAt = :updatedAt
 			where w.date < :today and w.status = :planned
-			and upper(trim(w.workoutType)) <> 'REST'
+			and upper(trim(w.workoutType)) not in ('REST', 'ACTIVE_RECOVERY')
 			""")
     int markOverdueTrainingMissed(
             @Param("today") LocalDate today,

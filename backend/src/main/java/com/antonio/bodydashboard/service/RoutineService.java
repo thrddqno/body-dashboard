@@ -16,6 +16,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -123,18 +124,13 @@ public class RoutineService {
                 .toList();
     }
 
-    /** The week as it is from today on. */
+    /** The week as last planned, also where that starts later. The phone shows the same. */
     @Transactional(readOnly = true)
     public Map<DayOfWeek, UUID> getSchedule() {
-        List<ScheduleChangeResponse> changes = getScheduleChanges();
-        LocalDate today = LocalDate.now(clock);
+        List<ScheduleChange> changes = scheduleRepository.findAllByOrderByStartsOnAsc();
         Map<DayOfWeek, UUID> days = new EnumMap<>(DayOfWeek.class);
         for (DayOfWeek day : DayOfWeek.values()) {
-            days.put(
-                    day,
-                    current(changes, day, today)
-                            .map(ScheduleChangeResponse::routineId)
-                            .orElse(null));
+            days.put(day, latest(changes, day).map(ScheduleChange::getRoutineId).orElse(null));
         }
         return days;
     }
@@ -160,13 +156,19 @@ public class RoutineService {
             throw new InvalidRequestException(
                     "The routine for " + day.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " no longer exists");
         }
-        // A change made offline before the latest one still has to come after it, or it would never apply.
-        ScheduleChange change = latest.filter(
-                        existing -> !existing.getStartsOn().isBefore(today))
-                .orElseGet(() -> new ScheduleChange(day, today));
-        change.setRoutineId(routineId);
-        change.setEditedAt(editedAt);
-        scheduleRepository.saveAndFlush(change);
+        // Changes that start later are replaced too, or they would undo this one.
+        List<ScheduleChange> replaced = new ArrayList<>(changes.stream()
+                .filter(change ->
+                        change.getDayOfWeek() == day && !change.getStartsOn().isBefore(today))
+                .toList());
+        if (replaced.stream().noneMatch(change -> change.getStartsOn().equals(today))) {
+            replaced.add(new ScheduleChange(day, today));
+        }
+        for (ScheduleChange change : replaced) {
+            change.setRoutineId(routineId);
+            change.setEditedAt(editedAt);
+        }
+        scheduleRepository.saveAllAndFlush(replaced);
     }
 
     static Optional<ScheduleChange> latest(List<ScheduleChange> changes, DayOfWeek day) {

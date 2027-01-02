@@ -9,7 +9,7 @@ import type {
 import { normalizeExerciseName } from '../../utils/exercises'
 import { isDate } from '../../utils/format'
 import { fieldErrors, integerLimits, numberError, numberFrom } from '../../utils/validation'
-import { isRest } from '../workouts/rest'
+import { isRest, nameKey } from '../workouts/rest'
 
 export interface DraftSet {
   key: number
@@ -137,6 +137,12 @@ export function workoutPayload({
   }
   return {
     errors,
-    body: { date, workoutType: rest ? 'REST' : type.trim(), status, notes: notes.trim() || null, exercises: parsed },
+    body: {
+      date,
+      workoutType: nameKey(type) === 'rest' ? 'REST' : type.trim(),
+      status,
+      notes: notes.trim() || null,
+      exercises: parsed,
+    },
   }
 }

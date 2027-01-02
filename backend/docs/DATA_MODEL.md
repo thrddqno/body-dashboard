@@ -16,7 +16,7 @@ PostgreSQL is the source of truth. Flyway migrations are append-only; Hibernate 
 | `weekly_ai_analyses` | Saved weekly AI interpretations | Generated timestamp plus JSON analysis payload |
 | `training_plans` | Recurring weekday and optional training templates | One active plan per weekday plus optional unscheduled templates, with a canonical workout type and JSON presentation content |
 
-Migrations are append-only. `V5` seeds the original recurring plans, `V6` adds canonical workout types, `V7` adds an unscheduled Full Body template, and `V8` replaces the active weekdays with the four-day Upper/Lower split. Historical rows in the workout aggregate are independent of these templates.
+Migrations are append-only. `V5` seeds the original recurring plans, `V6` adds canonical workout types, `V7` adds an unscheduled Full Body template, and `V8` replaces the active weekdays with the four-day Upper/Lower split. `V11` moves the plan to `routines` and dated `schedule_changes`, which are what the application reads; `V19` adds the three-day Full Body week there from January 3, 2027, with 2 sets per exercise until January 16. Historical rows in the workout aggregate are independent of these templates.
 
 ## Entity Shape
 

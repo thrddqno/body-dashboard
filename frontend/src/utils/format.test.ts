@@ -36,5 +36,6 @@ describe('presentation formatting', () => {
     expect(shiftDate('2026-12-31', 1)).toBe('2027-01-01')
     expect(dateRange('2026-12-31', '2027-01-01')).toContain('2026')
     expect(workoutType('FULLBODY')).toBe('Full body')
+    expect(workoutType('FULL_BODY_2')).toBe('Full Body B')
   })
 })

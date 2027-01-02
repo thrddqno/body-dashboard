@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 
 /** The one rule for each day's status and for what counts as done in a week. The phone repeats it in rules.ts. */
 public final class WorkoutWeek {
+    private static final Set<String> REST_TYPES = Set.of("rest", "activerecovery");
 
     private WorkoutWeek() {}
 
@@ -183,8 +184,9 @@ public final class WorkoutWeek {
                 .orElse(null);
     }
 
+    /** An easy walk (ACTIVE_RECOVERY) is no gym day either, so it never counts as done or missed. */
     public static boolean isRest(String workoutType) {
-        return workoutType != null && "REST".equalsIgnoreCase(workoutType.trim());
+        return REST_TYPES.contains(routineKey(workoutType));
     }
 
     private static String routineKey(String workoutType) {

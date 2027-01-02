@@ -521,8 +521,11 @@ export const currentChange = (schedule: ScheduleChange[], day: Weekday, date: st
 export function setDay(schedule: ScheduleChange[], day: Weekday, routineId: string | null, today: string) {
   const latest = currentChange(schedule, day, '9999-12-31')
   if (latest && latest.routineId === routineId) return
-  if (latest && latest.startsOn >= today) latest.routineId = routineId
-  else schedule.push({ dayOfWeek: day, startsOn: today, routineId })
+  // Changes that start later are replaced too, or they would undo this one.
+  const replaced = schedule.filter((change) => change.dayOfWeek === day && change.startsOn >= today)
+  for (const change of replaced) change.routineId = routineId
+  if (!replaced.some((change) => change.startsOn === today))
+    schedule.push({ dayOfWeek: day, startsOn: today, routineId })
 }
 
 function toPlan(date: string, routine?: Routine): TrainingPlan {
@@ -538,7 +541,7 @@ function toPlan(date: string, routine?: Routine): TrainingPlan {
     date,
     dayOfWeek: dayOfWeek(date),
     workoutType: routine?.name ?? 'REST',
-    type: routine ? 'workout' : 'rest',
+    type: routine && !isRest(routine.name) ? 'workout' : 'rest',
     title,
     subtitle,
     warmup,
