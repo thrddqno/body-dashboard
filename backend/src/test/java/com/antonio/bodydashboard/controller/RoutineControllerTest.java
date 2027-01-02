@@ -11,12 +11,14 @@ import com.antonio.bodydashboard.service.TrainingPlanService;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -38,16 +40,20 @@ class RoutineControllerTest {
     @Autowired
     private RoutineService routines;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void migrationKeepsTheRoutinesAndTheWeek() throws Exception {
         mockMvc.perform(get("/api/routines"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$.length()").value(12))
                 .andExpect(
                         jsonPath("$[?(@.name == 'UPPER_A')].exercises.length()").value(7));
         mockMvc.perform(get("/api/schedule"))
-                .andExpect(jsonPath("$.MONDAY").value(UPPER_A))
-                .andExpect(jsonPath("$.WEDNESDAY").isEmpty());
+                .andExpect(jsonPath("$.MONDAY").isEmpty())
+                .andExpect(jsonPath("$.TUESDAY").value("00000000-0000-4000-8000-000000000006"))
+                .andExpect(jsonPath("$.SUNDAY").value("00000000-0000-4000-8000-000000000012"));
     }
 
     @Test
@@ -60,7 +66,7 @@ class RoutineControllerTest {
                 .andExpect(jsonPath("$.name").value("Push day"))
                 .andExpect(jsonPath("$.title").value("Push day"))
                 .andExpect(jsonPath("$.exercises[0].rest").value("2 min"));
-        assertThat(routines.getAll()).hasSize(6);
+        assertThat(routines.getAll()).hasSize(13);
     }
 
     @Test
@@ -104,15 +110,38 @@ class RoutineControllerTest {
         // A missing day stays as it is.
         DayOfWeek other = day.plus(1);
         assertThat(routines.getScheduleChanges().stream().filter(change -> change.dayOfWeek() == other))
-                .hasSize(1);
+                .noneMatch(change -> UUID.fromString(UPPER_A).equals(change.routineId())
+                        && change.startsOn().isEqual(today));
+    }
+
+    @Test
+    void aChangeAlsoReplacesOnesThatStartLater() throws Exception {
+        LocalDate today = LocalDate.now();
+        DayOfWeek day = today.getDayOfWeek();
+        jdbc.update("delete from schedule_changes where day_of_week = ?", day.name());
+        jdbc.update(
+                "insert into schedule_changes (day_of_week, starts_on) values (?, ?), (?, ?)",
+                day.name(),
+                today.minusWeeks(1),
+                day.name(),
+                today.plusWeeks(1));
+
+        saveSchedule("{\"" + day + "\":\"" + UPPER_A + "\"}").andExpect(status().isOk());
+
+        assertThat(plans.getForDate(today.minusWeeks(1)).orElseThrow().workoutType())
+                .isEqualTo("REST");
+        for (LocalDate date : List.of(today, today.plusWeeks(1), today.plusWeeks(2))) {
+            assertThat(plans.getForDate(date).orElseThrow().workoutType()).isEqualTo("UPPER_A");
+        }
     }
 
     @Test
     void deletingARoutineTurnsItsComingDaysIntoRest() throws Exception {
+        LocalDate monday = LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+        jdbc.update("delete from schedule_changes where starts_on > date '1970-01-01'");
         saveRoutine(UUID.fromString(UPPER_A), "{\"name\":\"UPPER_A\",\"exercises\":[],\"archived\":true}")
                 .andExpect(status().isOk());
 
-        LocalDate monday = LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
         assertThat(plans.getForDate(monday).orElseThrow().workoutType()).isEqualTo("REST");
         assertThat(plans.getForDate(monday.minusWeeks(1)).orElseThrow().workoutType())
                 .isEqualTo("UPPER_A");

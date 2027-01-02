@@ -150,7 +150,7 @@ public class TrainingPlanService {
                 date,
                 date.getDayOfWeek(),
                 routine.name(),
-                "workout",
+                WorkoutWeek.isRest(routine.name()) ? "rest" : "workout",
                 routine.title(),
                 routine.subtitle(),
                 routine.warmup(),

@@ -20,6 +20,7 @@ import {
   newRecords,
   numberInWeek,
   planFor,
+  setDay,
   sleepTiming,
   trainingDays,
   usual,
@@ -28,6 +29,7 @@ import {
   workoutVolume,
   type HealthDay,
   type Records,
+  type ScheduleChange,
 } from './rules'
 
 const records = {
@@ -47,6 +49,19 @@ const records = {
 } as unknown as Records
 const goal = { stage1TargetKg: contract.activeTargetKg } as Dashboard['body']['goal']
 const key = (workout: WorkoutSummary | null) => workout?.id ?? null
+
+it('a schedule change also replaces ones that start later', () => {
+  const schedule: ScheduleChange[] = [
+    { dayOfWeek: 'TUESDAY', startsOn: '2027-01-03', routineId: 'ramp' },
+    { dayOfWeek: 'TUESDAY', startsOn: '2027-01-17', routineId: 'full' },
+  ]
+  setDay(schedule, 'TUESDAY', 'other', '2027-01-06')
+  expect(schedule.map(({ startsOn, routineId }) => [startsOn, routineId])).toEqual([
+    ['2027-01-03', 'ramp'],
+    ['2027-01-17', 'other'],
+    ['2027-01-06', 'other'],
+  ])
+})
 
 // The backend runs the same file in PhoneRulesContractTest and SyncScenarios.
 describe('rules shared with the backend', () => {

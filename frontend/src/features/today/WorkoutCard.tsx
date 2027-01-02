@@ -19,7 +19,7 @@ import { forgotten, loggedSets, targetSets, type WorkoutDraft } from '../workout
 import { Elapsed } from '../workout-logger/Elapsed'
 import { counted, highestTotal, setsText } from '../workouts/facts'
 import { startUrl, workoutLogUrl } from '../workouts/links'
-import { isRest } from '../workouts/rest'
+import { isActiveRecovery, isRest } from '../workouts/rest'
 import { WorkoutValues } from '../workouts/WorkoutValues'
 import { DayCard, ExercisePreview, ExerciseRows, LinkButton } from './DayCard'
 import { CheckInLink } from './CheckInLink'
@@ -469,6 +469,9 @@ function Rest({ day, today, week, mobile, activities }: CardProps & Shared) {
   const { date, session } = day
   const isToday = date === today
   const planned = day.status === 'REST'
+  const walk = planned && isActiveRecovery(day.workoutType)
+  const walkPlan = useQuery({ ...queries.plan(date), enabled: walk }).data
+  const kind = walk ? 'Active recovery' : 'Rest day'
   const log = useQuery({ ...queries.dailyLog(date), enabled: date <= today })
   const coming = useComing(date, today)
   // For a day that is over, the next workout is no longer news.
@@ -487,22 +490,30 @@ function Rest({ day, today, week, mobile, activities }: CardProps & Shared) {
     <DayCard
       mobile={mobile}
       tone="plan"
-      label={planned ? 'Rest day' : 'No plan'}
+      label={planned ? kind : 'No plan'}
       title={[
         active
-          ? `${planned ? 'Rest day' : 'A day'} with ${active}.`
-          : planned
-            ? isToday
-              ? 'Rest today.'
-              : date > today
-                ? `Rest ${dayPhrase(date, today)}.`
-                : 'Rest day.'
-            : 'No workout planned.',
+          ? `${planned ? kind : 'A day'} with ${active}.`
+          : walk
+            ? date < today
+              ? 'Active recovery.'
+              : `Active recovery ${dayPhrase(date, today)}.`
+            : planned
+              ? isToday
+                ? 'Rest today.'
+                : date > today
+                  ? `Rest ${dayPhrase(date, today)}.`
+                  : 'Rest day.'
+              : 'No workout planned.',
         next && `${workoutType(next.workoutType!)} is ${dayPhrase(next.date, today)}.`,
       ]}
       text={
         dayFacts(log.data, isToday) ||
-        (planned ? 'No workout is planned for this day.' : 'This day has no workout or rest day in your plan.')
+        (walk && walkPlan?.subtitle
+          ? `${walkPlan.subtitle}.`
+          : planned
+            ? 'No workout is planned for this day.'
+            : 'This day has no workout or rest day in your plan.')
       }
       figure={restFigure}
       main={

@@ -203,6 +203,9 @@ public abstract class Widgets extends AppWidgetProvider {
     /** workoutType in src/utils/format.ts */
     static String typeName(String type) {
         if (type.equals("FULLBODY")) return "Full body";
+        if (type.equals("FULL_BODY_1")) return "Full Body A";
+        if (type.equals("FULL_BODY_2")) return "Full Body B";
+        if (type.equals("FULL_BODY_3")) return "Full Body C";
         if (!type.equals(type.toUpperCase(Locale.ROOT))) return type;
         List<String> words = new ArrayList<>();
         for (String word : type.split("[_\\s]+"))

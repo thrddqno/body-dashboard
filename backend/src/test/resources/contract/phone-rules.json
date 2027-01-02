@@ -1532,6 +1532,22 @@
       "adherencePercentage": null,
       "extraWorkouts": 0,
       "scheduledWorkouts": 3
+    },
+    {
+      "name": "active recovery is no gym day, also when it was not ticked off",
+      "today": "2026-01-27",
+      "workouts": [
+        {
+          "date": "2026-01-26",
+          "workoutType": "ACTIVE_RECOVERY",
+          "status": "PLANNED"
+        }
+      ],
+      "completedWorkouts": 0,
+      "missedWorkouts": 0,
+      "adherencePercentage": null,
+      "extraWorkouts": 0,
+      "scheduledWorkouts": 3
     }
   ],
   "sleepTimings": [

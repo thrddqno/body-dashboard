@@ -328,6 +328,13 @@ describe('the main card', () => {
     expect(await screen.findByRole('heading', { name: 'Tomorrow’s workout' })).toBeVisible()
   })
 
+  it('shows a planned walk as active recovery, not as a gym day', async () => {
+    const walk = { plannedWorkoutType: 'ACTIVE_RECOVERY', workoutType: 'ACTIVE_RECOVERY' }
+    setup({ now: day(today, 'REST', walk) })
+    expect(await screen.findByText(/Active recovery today\./)).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Start workout' })).toBeNull()
+  })
+
   it('leads with a workout on a rest day that has its sleep times', async () => {
     const times = { sleepStart: '2026-01-06T23:30:00', wakeTime: '2026-01-07T06:00:00' }
     setup({

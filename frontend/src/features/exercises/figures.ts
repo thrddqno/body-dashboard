@@ -24,6 +24,7 @@ export const figures: Record<string, string> = {
   legextension: 'leg-extension',
   legpress: 'leg-press',
   machinechestpress: 'chest-press-machine',
+  machinerow: 'chest-supported-machine-row',
   neutralgrippulldown: 'v-bar-lat-pulldown',
   pallofpress: 'cable-pallof-press',
   reversepecdeck: 'machine-reverse-fly',

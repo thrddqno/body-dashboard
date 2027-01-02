@@ -64,6 +64,9 @@ class WorkoutAutoResolveServiceTest {
         Workout futureTraining = save(TODAY.plusDays(1), "LOWER_A", WorkoutStatus.PLANNED);
         Workout futureRest = save(TODAY.plusDays(1), "REST", WorkoutStatus.MISSED);
 
+        // Nobody knows whether the walk was done, so it stays as it is.
+        Workout pastWalk = save(TODAY.minusDays(1), "ACTIVE_RECOVERY", WorkoutStatus.PLANNED);
+
         var result = service.resolvePastWorkouts();
 
         assertThat(result.cutoffDate()).isEqualTo(TODAY);
@@ -81,7 +84,8 @@ class WorkoutAutoResolveServiceTest {
             todayRest,
             todayMissedRest,
             futureTraining,
-            futureRest
+            futureRest,
+            pastWalk
         }) {
             assertStatus(unchanged, unchanged.getStatus());
             assertThat(reload(unchanged).getUpdatedAt()).isEqualTo(ORIGINAL_TIMESTAMP);
@@ -90,7 +94,7 @@ class WorkoutAutoResolveServiceTest {
         var second = service.resolvePastWorkouts();
         assertThat(second.missedTraining()).isZero();
         assertThat(second.completedRest()).isZero();
-        assertThat(repository.count()).isEqualTo(12);
+        assertThat(repository.count()).isEqualTo(13);
     }
 
     @Test

@@ -1,10 +1,14 @@
 package com.antonio.bodydashboard.controller;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -116,6 +120,48 @@ class TrainingPlanControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workoutType").value("LOWER_A"))
                 .andExpect(jsonPath("$.title").value("Lower A"));
+    }
+
+    @Test
+    void usesTheFullBodyWeekFromJanuary2027() throws Exception {
+        String[][] week = {
+            {"2027-01-02", "UPPER_B"},
+            {"2027-01-03", "ACTIVE_RECOVERY"},
+            {"2027-01-04", "REST"},
+            {"2027-01-05", "FULL_BODY_1"},
+            {"2027-01-06", "REST"},
+            {"2027-01-07", "FULL_BODY_2"},
+            {"2027-01-08", "REST"},
+            {"2027-01-09", "FULL_BODY_3"},
+            {"2027-01-16", "FULL_BODY_3"},
+            {"2027-01-19", "FULL_BODY_1"},
+            {"2027-01-21", "FULL_BODY_2"},
+            {"2027-01-23", "FULL_BODY_3"},
+            {"2027-01-24", "ACTIVE_RECOVERY"}
+        };
+        for (String[] day : week) {
+            mockMvc.perform(get("/api/training-plans/{date}", day[0]))
+                    .andExpect(jsonPath("$.workoutType").value(day[1]));
+        }
+        mockMvc.perform(get("/api/training-plans/2027-01-10"))
+                .andExpect(jsonPath("$.type").value("rest"))
+                .andExpect(jsonPath("$.subtitle").value("20-40 minute easy walk"));
+    }
+
+    @Test
+    void usesTwoSetsPerExerciseUntilJanuary16() throws Exception {
+        String[][] expected = {
+            {"2027-01-05", "2,2,2,2,2"}, {"2027-01-14", "2,2,2,2,2"}, {"2027-01-16", "2,2,2,2,2"},
+            {"2027-01-19", "3,3,3,3,2"}, {"2027-01-21", "3,3,3,2,2"}, {"2027-01-23", "2,3,3,2,2"}
+        };
+        for (String[] day : expected) {
+            Integer[] sets =
+                    Arrays.stream(day[1].split(",")).map(Integer::valueOf).toArray(Integer[]::new);
+            mockMvc.perform(get("/api/training-plans/{date}", day[0]))
+                    .andExpect(jsonPath("$.exercises[*].sets", contains(sets)))
+                    .andExpect(jsonPath("$.exercises[*].reps", everyItem(is("8-12"))))
+                    .andExpect(jsonPath("$.exercises[*].rir", everyItem(is("1-3"))));
+        }
     }
 
     @Test

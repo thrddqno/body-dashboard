@@ -81,7 +81,14 @@ export function durationText(minutes: number) {
 
 export const hoursToMinutes = (hours: number) => Math.round(hours * 60)
 
+const fullBodyDays: Record<string, string> = {
+  FULL_BODY_1: 'Full Body A',
+  FULL_BODY_2: 'Full Body B',
+  FULL_BODY_3: 'Full Body C',
+}
+
 export function workoutType(type: string) {
+  if (fullBodyDays[type]) return fullBodyDays[type]
   if (type === 'FULLBODY') return 'Full body'
   if (type !== type.toUpperCase()) return type
   return type

@@ -35,6 +35,8 @@ class WorkoutWeekTest {
     @Test
     void restPlanOrRestRecordIsRestIgnoringCaseAndWhitespace() {
         assertThat(status(PAST, " rest ")).isEqualTo(DayStatus.REST);
+        assertThat(status(PAST, "ACTIVE_RECOVERY", workout("ACTIVE_RECOVERY", WorkoutStatus.PLANNED)))
+                .isEqualTo(DayStatus.REST);
         assertThat(status(FUTURE, null, workout("Rest", WorkoutStatus.COMPLETED)))
                 .isEqualTo(DayStatus.REST);
     }

@@ -473,6 +473,7 @@ const aliases = new Map<string, string>([
   ['cable rows seated', 'seated cable row'],
   ['cable rows wide', 'wide grip cable row'],
   ['chest supported row machine', 'chest supported row'],
+  ['machine row', 'chest supported row'],
   ['incline dumbbell press machine', 'incline chest press machine'],
   ['triceps pressdown', 'triceps pushdown'],
   ['cable curls', 'cable curl'],

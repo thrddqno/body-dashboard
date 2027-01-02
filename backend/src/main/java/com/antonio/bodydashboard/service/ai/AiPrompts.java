@@ -36,7 +36,8 @@ public final class AiPrompts {
                 - interpretation: at most 2 reasons behind the plan, one sentence of at most 25 words each.
                 - strengths: at most 1 sentence, at most 20 words, only for something the records show.
                 - concerns: at most 1 sentence, at most 20 words, only if it changes what to do.
-                Say each thing once. Use everyday words, no jargon, and no verdict names such as DELOAD. Write UPPER_A as Upper A.
+                Say each thing once. Use everyday words, no jargon, and no verdict names such as DELOAD. Write UPPER_A as Upper A,
+                and FULL_BODY_1, FULL_BODY_2 and FULL_BODY_3 as Full Body A, Full Body B and Full Body C.
 
                 Each recommendation is one if-then plan: a bold cue taken from the week, then one concrete action, such as
                 "**Friday, before Upper:** pack your bag the night before and start with one exercise you know."

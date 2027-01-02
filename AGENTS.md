@@ -112,6 +112,9 @@ A missed gym day can move to a rest day of its week (`workout_moves`). `canMoveT
 does not compare a move with today, because an offline one can arrive days later. The schedule always wins over a move,
 and nothing in it changes the schedule or a logged workout.
 
+`ACTIVE_RECOVERY`, an easy walk, is a rest day by type: `isRest` in `WorkoutWeek` and `features/workouts/rest.ts` covers
+both, so it never counts as a gym day, done or missed.
+
 What got in the way of a missed workout (`missed_reasons`) belongs to the day, not to a workout, because many missed
 days have no record. It shows only while the day counts as missed, and is cleared once the day is done. It is not
 `lateReason`, which explains a late bedtime.
